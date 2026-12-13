@@ -170,6 +170,7 @@ History `EventEntity` additive и не требует config-entry migration: st
 | Файл | Статус |
 |---|---|
 | `strings.json` | ✅ source |
+| Адрес API go2rtc | `data_description.go2rtc_base_url` в шагах `config.step.go2rtc` и `options.step.init` поясняет, какой адрес указать для дополнения и отдельного сервера |
 | `translations/ru.json` | ✅ соответствует |
 | `translations/en.json` | ✅ соответствует |
 | **Entity translations** (раздел `strings.json:entity`) | ✅ ru/en |
