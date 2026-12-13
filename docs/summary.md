@@ -1,4 +1,4 @@
-Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-07 (имя интеграции «Дом.ру и Электронный город», ADR-0017)
+Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-13 (звук карточки вызова; 2026-12-07: имя интеграции «Дом.ру и Электронный город», ADR-0017)
 
 Source files:
 - весь репозиторий — это сжатый обзор
@@ -55,6 +55,7 @@ Home Assistant **custom integration** «Дом.ру и Электронный г
 - Корректные миграции `async_migrate_entry` v1→2→3.
 - Опциональная интеграция go2rtc с real-валидацией; operator-camera source writes консолидированы в PATCH-only client/manager, initial keep-warm активирует dedicated preload consumer.
 - Reauth по совпадению `account+subscriber+name`.
+- Карточка вызова направляет звук микрофона в текущий разговор даже после перезагрузки записи. При включённом микрофоне на Android громкость голоса гостя по умолчанию регулируется кнопками громкости разговора.
 - Локализация ru/en.
 - Автоматизированный release workflow (zip + автокоммит версии).
 
