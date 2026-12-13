@@ -96,6 +96,9 @@
       "go2rtc": {
         "title": "go2rtc setup",
         "description": "If you enable go2rtc, video will play with audio via RTSP. External publishing is opt-in; disabled camera entities are never published, and hidden-camera publishing works only with the main publishing option.",
+        "data_description": {
+          "go2rtc_base_url": "Enter the go2rtc API address, for example `http://127.0.0.1:1984` for the Home Assistant add-on. For a separate server, replace `127.0.0.1` with its IP address or hostname. Leave out the camera stream path."
+        },
         "data": {
           "use_go2rtc": "Use go2rtc",
           "go2rtc_base_url": "go2rtc API URL",
@@ -129,6 +132,9 @@
       "init": {
         "title": "go2rtc settings",
         "description": "If you enable go2rtc, video will play with audio. External publishing is opt-in; disabled camera entities are never published, and hidden-camera publishing works only with the main publishing option.",
+        "data_description": {
+          "go2rtc_base_url": "Enter the go2rtc API address, for example `http://127.0.0.1:1984` for the Home Assistant add-on. For a separate server, replace `127.0.0.1` with its IP address or hostname. Leave out the camera stream path."
+        },
         "data": {
           "use_go2rtc": "Use go2rtc",
           "go2rtc_base_url": "go2rtc API URL",
