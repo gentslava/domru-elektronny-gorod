@@ -4,6 +4,8 @@
 
 A free, open-source integration that brings **intercoms, cameras and locks** from Dom.ru (ER-Telecom, the Umnyy Dom.ru app) and Elektronny Gorod (Novotelecom, the My Home app) into Home Assistant. When a guest rings the doorbell you instantly see the video, hear the audio, talk back and open the door with a single tap, even when you're away from home. Installs in a couple of clicks from the Home Assistant Marketplace; there is no need to pick the operator.
 
+> ⚠️ Requires **Home Assistant 2026.12.0+**; upgrading from 4.x includes breaking changes — see [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian). Jump to **[Installation](#installation)**.
+
 <p>
   <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5" alt="Home Assistant Marketplace"/></a>
   <img src="https://img.shields.io/github/v/release/gentslava/domru-elektronny-gorod?label=release&color=blue" alt="Release"/>
@@ -44,9 +46,6 @@ The integration mirrors the APIs of the official My Home and Umnyy Dom.ru apps: 
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Removal](#removal)
-- [What's new in 5.0.0](#whats-new-in-500)
-- [What was in 4.1.0](#what-was-in-410)
-- [Highlights of the 4.0 line](#highlights-of-the-40-line)
 - [Features](#features)
 - [Camera connection via go2rtc](#camera-connection-via-go2rtc)
 - [🔔 Doorbell call event (FCM push)](#-doorbell-call-event-fcm-push)
@@ -56,45 +55,11 @@ The integration mirrors the APIs of the official My Home and Umnyy Dom.ru apps: 
 - [👤 Home invitation](#-home-invitation)
 - [🚪 Temporary access by link](#-temporary-access-by-link)
 - [Automation example: balance](#automation-example-balance)
+- [What's new in 5.0.0](#whats-new-in-500)
+- [What was in 4.1.0](#what-was-in-410)
+- [Highlights of the 4.0 line](#highlights-of-the-40-line)
 - [Issues and Contributions](#issues-and-contributions)
 - [License](#license)
-
-## What's new in 5.0.0
-
-> ⚠️ **Major release.** It requires Home Assistant **2026.12.0** or newer, and some automations need a fix: the `answer` and `hangup` actions, `lock.unlock` and `lock.lock`, do-not-disturb switches, lock and balance attributes. The full list is in [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian).
-
-- **New name:** the integration is now called "Dom.ru and Elektronny Gorod". Devices, entities, automations and the `elektronny_gorod.*` actions stay the same.
-- **Access for family and guests:** a home invitation and a temporary link to selected doors for 1–24 hours, right from Home Assistant.
-- **Neighbouring entrance cameras:** the same ones as in the app's "Neighbouring entrances" section, as separate devices under the address.
-- **The call stops on the panel:** opening the door or "Decline" stops the call on the panel itself, not only in Home Assistant — both before answering and during a conversation.
-- **Cameras without waiting:** the last frame shows immediately, the integration loads noticeably faster, and new cameras appear without a reload.
-- **Honest errors:** the lock, answering a call and do-not-disturb report failures, and a token revoked by the operator leads to a re-authentication prompt instead of removing the integration.
-- **SMS sign-in like the app:** the form names the reason for a refusal — wrong code, rate limit, maintenance, operator refusal, no connection.
-
-To upgrade: first update Home Assistant to 2026.12.0 or newer, then the integration through the Marketplace, and restart. Re-authentication is not required. All changes, breaking changes and what was verified are in [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md).
-
-## What was in 4.1.0
-
-- **Camera archive in the media browser:** a new "Elektronny Gorod" source under Media — account → address → camera → day → motion events.
-- **Playback right in the browser:** a clip opens on click, and seeking works.
-- **Depth follows the operator's retention:** 14 days for intercoms, 7 days for other cameras. A request outside that window gives a clear message instead of a generic camera failure.
-- **Hidden cameras stay hidden:** cameras switched off via "Visible on dashboard" never appear in the archive, neither in the tree nor on playback.
-- **The operator's signed link never leaves the server:** Home Assistant fetches the file itself and serves it over its own short-lived link, so the signed URL reaches neither the browser nor the log.
-
-Details and slice limitations are in [`docs/releases/4.1.0.md`](docs/releases/4.1.0.md); the 4.0.1 fixes are in [`docs/releases/4.0.1.md`](docs/releases/4.0.1.md).
-
-## Highlights of the 4.0 line
-
-- **Calls without polling:** incoming calls arrive through FCM and are immediately available to Home Assistant automations.
-- **Answer and talk:** SIP answer/hangup, guest video and audio, browser microphone uplink, and `elektronny_gorod.answer` / `hangup` services.
-- **Ready-to-use call screen:** `custom:eg-intercom-call-card` combines video, answer controls, microphone, sound and protected door opening across phones, desktops and wall panels.
-- **Event history:** `custom:eg-event-history-card` displays answered and missed calls, groups them by date/device and merges multiple places or accounts.
-- **Automation events:** new answered/missed calls are exposed as HA `event` entities. Camera-motion history is a separate disabled-by-default entity; enabling it starts polling for that camera.
-- **Stable external RTSP:** enabled cameras can be published through go2rtc for an NVR, media player or another local system. Publishing is off by default; hidden cameras require a separate option.
-- **No reconfiguration:** existing Home Assistant entries do not need to be recreated.
-- **Reliability:** FCM reconnect/watchdog, caller replacement, concurrent call-video access and SIP/go2rtc lifecycle handling were hardened.
-
-The full overview of features introduced in 4.0.0, their limitations, and initial setup is available in [`docs/releases/4.0.0.md`](docs/releases/4.0.0.md).
 
 ## Installation
 
@@ -102,18 +67,23 @@ The full overview of features introduced in 4.0.0, their limitations, and initia
 
 <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" target="_blank"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open your Home Assistant instance and open a repository inside the Marketplace." /></a>
 
-Since Home Assistant 2026.11, HACS is built into Home Assistant as the **Marketplace**: go to **Settings → Marketplace**, search for "Дом.ру и Электронный город" (Dom.ru and Elektronny Gorod) and install it. The integration setup opens right away, no restart needed; updates still apply after a restart.
+Since Home Assistant 2026.11, HACS is built into Home Assistant as the **Marketplace**:
+
+1. Open **Settings → Marketplace** via the button above or manually and search for "Дом.ру и Электронный город" (Dom.ru and Elektronny Gorod).
+2. Install the integration. Initial setup opens right away with no restart needed; updates still apply after a restart.
+3. Enter your phone or contract number. If a password is requested, enter it. Otherwise pick a contract if a list appears, and enter the SMS code.
 
 ### Manually
 
-Copy the `custom_components/elektronny_gorod` directory to your Home Assistant `config/custom_components` directory.
+1. Copy the `custom_components/elektronny_gorod` directory to your Home Assistant `config/custom_components` directory:
 
-```bash
-git clone https://github.com/gentslava/domru-elektronny-gorod.git
-cp -r domru-elektronny-gorod/custom_components/elektronny_gorod YOUR_HASS_CONFIG_DIR/custom_components/
-```
+   ```bash
+   git clone https://github.com/gentslava/domru-elektronny-gorod.git
+   cp -r domru-elektronny-gorod/custom_components/elektronny_gorod YOUR_HASS_CONFIG_DIR/custom_components/
+   ```
 
-Restart Home Assistant.
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & Services → Add Integration**, search for "Elektronny" (or "Дом.ру"), select «Дом.ру и Электронный город» and complete the setup.
 
 ### Before you start
 
@@ -127,10 +97,9 @@ go2rtc is optional. Without it cameras work but have no audio; see [Camera conne
 or manually:
 
 1. Go to the Home Assistant UI.
-2. Navigate to Configuration -> Integrations.
-3. Click the "+" button to add a new integration.
-4. Search for "Elektronny" (or "Дом.ру") and select «Дом.ру и Электронный город» — the list shows the Russian name in every UI language.
-5. Follow the on-screen instructions to complete the integration setup.
+2. Navigate to **Settings → Devices & Services → Add Integration**.
+3. Search for "Elektronny" (or "Дом.ру") and select «Дом.ру и Электронный город» — the list shows the Russian name in every UI language.
+4. Follow the on-screen instructions to complete the integration setup.
 
 ### What the setup asks for
 
@@ -162,7 +131,7 @@ External publishing is opt-in and off by default: permanently running streams lo
 
 ## Removal
 
-1. Configuration → Devices & Services → "Dom.ru and Elektronny Gorod".
+1. Settings → Devices & Services → "Dom.ru and Elektronny Gorod".
 2. On the entry, open the "⋮" menu → "Delete".
 
 What happens on removal:
@@ -652,6 +621,43 @@ automation:
         data:
           message: "Your account balance in Elektronny Gorod is below 100 rubles."
 ```
+
+## What's new in 5.0.0
+
+> ⚠️ **Major release.** It requires Home Assistant **2026.12.0** or newer, and some automations need a fix: the `answer` and `hangup` actions, `lock.unlock` and `lock.lock`, do-not-disturb switches, lock and balance attributes. The full list is in [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian).
+
+- **New name:** the integration is now called "Dom.ru and Elektronny Gorod". Devices, entities, automations and the `elektronny_gorod.*` actions stay the same.
+- **Access for family and guests:** a home invitation and a temporary link to selected doors for 1–24 hours, right from Home Assistant.
+- **Neighbouring entrance cameras:** the same ones as in the app's "Neighbouring entrances" section, as separate devices under the address.
+- **The call stops on the panel:** opening the door or "Decline" stops the call on the panel itself, not only in Home Assistant — both before answering and during a conversation.
+- **Cameras without waiting:** the last frame shows immediately, the integration loads noticeably faster, and new cameras appear without a reload.
+- **Honest errors:** the lock, answering a call and do-not-disturb report failures, and a token revoked by the operator leads to a re-authentication prompt instead of removing the integration.
+- **SMS sign-in like the app:** the form names the reason for a refusal — wrong code, rate limit, maintenance, operator refusal, no connection.
+
+To upgrade: first update Home Assistant to 2026.12.0 or newer, then the integration through the Marketplace, and restart. Re-authentication is not required. All changes, breaking changes and what was verified are in [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md).
+
+## What was in 4.1.0
+
+- **Camera archive in the media browser:** a new "Elektronny Gorod" source under Media — account → address → camera → day → motion events.
+- **Playback right in the browser:** a clip opens on click, and seeking works.
+- **Depth follows the operator's retention:** 14 days for intercoms, 7 days for other cameras. A request outside that window gives a clear message instead of a generic camera failure.
+- **Hidden cameras stay hidden:** cameras switched off via "Visible on dashboard" never appear in the archive, neither in the tree nor on playback.
+- **The operator's signed link never leaves the server:** Home Assistant fetches the file itself and serves it over its own short-lived link, so the signed URL reaches neither the browser nor the log.
+
+Details and slice limitations are in [`docs/releases/4.1.0.md`](docs/releases/4.1.0.md); the 4.0.1 fixes are in [`docs/releases/4.0.1.md`](docs/releases/4.0.1.md).
+
+## Highlights of the 4.0 line
+
+- **Calls without polling:** incoming calls arrive through FCM and are immediately available to Home Assistant automations.
+- **Answer and talk:** SIP answer/hangup, guest video and audio, browser microphone uplink, and `elektronny_gorod.answer` / `hangup` services.
+- **Ready-to-use call screen:** `custom:eg-intercom-call-card` combines video, answer controls, microphone, sound and protected door opening across phones, desktops and wall panels.
+- **Event history:** `custom:eg-event-history-card` displays answered and missed calls, groups them by date/device and merges multiple places or accounts.
+- **Automation events:** new answered/missed calls are exposed as HA `event` entities. Camera-motion history is a separate disabled-by-default entity; enabling it starts polling for that camera.
+- **Stable external RTSP:** enabled cameras can be published through go2rtc for an NVR, media player or another local system. Publishing is off by default; hidden cameras require a separate option.
+- **No reconfiguration:** existing Home Assistant entries do not need to be recreated.
+- **Reliability:** FCM reconnect/watchdog, caller replacement, concurrent call-video access and SIP/go2rtc lifecycle handling were hardened.
+
+The full overview of features introduced in 4.0.0, their limitations, and initial setup is available in [`docs/releases/4.0.0.md`](docs/releases/4.0.0.md).
 
 ## Issues and Contributions
 
