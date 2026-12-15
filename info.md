@@ -1,4 +1,4 @@
-[![version](https://img.shields.io/github/manifest-json/v/gentslava/domru-elektronny-gorod/master?filename=custom_components%2Felektronny_gorod%2Fmanifest.json&color=slateblue )](https://github.com/gentslava/domru-elektronny-gorod/releases/latest) ![GitHub all releases](https://img.shields.io/github/downloads/gentslava/domru-elektronny-gorod/total) ![GitHub issues](https://img.shields.io/github/issues/gentslava/domru-elektronny-gorod) [![HACS](https://img.shields.io/badge/HACS-Default-orange.svg?logo=HomeAssistantCommunityStore&logoColor=white)](https://github.com/hacs/integration)
+[![version](https://img.shields.io/github/manifest-json/v/gentslava/domru-elektronny-gorod/master?filename=custom_components%2Felektronny_gorod%2Fmanifest.json&color=slateblue )](https://github.com/gentslava/domru-elektronny-gorod/releases/latest) ![GitHub all releases](https://img.shields.io/github/downloads/gentslava/domru-elektronny-gorod/total) ![GitHub issues](https://img.shields.io/github/issues/gentslava/domru-elektronny-gorod) [![Marketplace / HACS](https://img.shields.io/badge/Marketplace%20%2F%20HACS-Default-orange.svg?logo=HomeAssistantCommunityStore&logoColor=white)](https://github.com/hacs/integration)
 
 ![Logo](https://brands.home-assistant.io/elektronny_gorod/icon.png)
 
@@ -23,9 +23,13 @@ Free, open-source integration for Dom.ru (ER-Telecom, the Umnyy Dom.ru app) and 
 What changed in each version and how to upgrade: [latest release notes](https://github.com/gentslava/domru-elektronny-gorod/releases/latest) and the full [release list](https://github.com/gentslava/domru-elektronny-gorod/releases). Updates install through the Home Assistant Marketplace (formerly HACS) and take effect after a Home Assistant restart. Setup, go2rtc, two-way audio and automation examples are in the full [README](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.en_EN.md).
 
 ## Configuration
-- Use this button:<br>
+
+Use this button:
+
 <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=elektronny_gorod" target="_blank"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Open your Home Assistant instance and start setting up a new integration." /></a>
-<br>or:
-  - Open Settings -> Devices & Services -> Add Integration and search for **Elektronny** (or **Дом.ру**)
-  - Select **Дом.ру и Электронный город** from the list
-  - Confirm form submission
+
+or manually:
+
+1. Open **Settings → Devices & Services → Add Integration** and search for **Elektronny** (or **Дом.ру**).
+2. Select **Дом.ру и Электронный город** from the list (the list shows the Russian name in every UI language).
+3. Follow the on-screen instructions and confirm form submission.
