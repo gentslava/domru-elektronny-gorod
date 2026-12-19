@@ -310,7 +310,7 @@ automation:
 
 Alice announces which of your doors is ringing and plays a ringtone until the door is opened, the call is dropped or it ends. While the call is ringing and for two minutes after, "Алиса, открой" ("Alice, open") opens exactly the door that rang. If the call was answered in the operator's app, Home Assistant cannot see when the conversation ended: the two minutes count from the answer.
 
-"Алиса, отбой" ("Alice, hang up") ends the call in Home Assistant and on the intercom panel. If the integration cannot establish a SIP connection, the panel may keep ringing until it times out. Use your phone or the [call screen card](#-call-screen-card) to speak to the visitor. The speaker microphone is unavailable.
+The Russian phrase "Алиса, сброс" ends the call in Home Assistant and on the intercom panel. If the integration cannot establish a SIP connection, the panel may keep ringing until it times out. Use your phone or the [call screen card](#-call-screen-card) to speak to the visitor. The speaker microphone is unavailable.
 
 Requirements:
 
@@ -318,13 +318,13 @@ Requirements:
 2. A ringtone: any mp3 about a minute long; the call ends earlier on its own. Upload it as `doorbell_ring.mp3`: Media → My media → Manage → Add media. The speaker gets it through Home Assistant, so there is no address to fill in.
 3. Two scenarios in the "Дом с Алисой" app. For each one: Scenarios → +, "If" — "Phrase", "Then" — your speaker → "Run command" with the text `ничего не делай` ("do nothing"). The command then reaches Home Assistant silently as a `yandex_scenario` event. The answer to "Alice, open" comes from the speaker chosen in "Then". The scenario name must match the name in the automation:
    - «Домофон открыть» — phrases «открой», «открой дверь», «открывай»;
-   - «Домофон отбой» — phrases «отбой», «сбрось», «отклони».
+   - «Домофон отбой» — use the phrase «сброс». Alice may treat «отбой» as a system command.
 
 To test the voice scenarios without opening the door, listen for `yandex_scenario` in Developer Tools → Events before enabling the automations. Say both phrases and check that `scenario_name` matches the names above.
 
 Several doors: list the doorbell events of all of them in the trigger of the first automation, one per line. Nothing else needs to be filled in: on a new call, the automation clears the previous door immediately and remembers the new door's lock only after all listed speakers report that speech has started. If any listed speaker is unavailable, was busy before the announcement, or the speakers do not all report speech within three seconds, voice opening stays disabled for that call. You can still open the door in Home Assistant. The automations ask the integration whether a call is on, so "Alice, open" works for the announced door even if the integration was reloaded after the call.
 
-Several speakers: list them the same way, one per line in place of `media_player.YOUR_STATION`. All available speakers announce the call and play the ringtone, and "Alice, open" and "Alice, hang up" stop it everywhere.
+Several speakers: list them the same way, one per line in place of `media_player.YOUR_STATION`. All available speakers announce the call and play the ringtone, and "Алиса, открой" and "Алиса, сброс" stop it everywhere.
 
 Before the announcement, the automation pauses music and raises the volume to 40% if needed. Each speaker returns to its previous volume after the call. Only speakers that were playing music resume playback. The song may restart from the beginning. Enable the call state sensor on each door device for announcements.
 
@@ -600,8 +600,8 @@ automation:
         data:
           speaker: "{{ trigger.event.data.entity_id }}"
 
-  # 3) "Alice, hang up": stop the ringtone and drop the call in Home Assistant
-  - alias: "Doorbell: Alice, hang up"
+  # 3) "Алиса, сброс": stop the ringtone and drop the call in Home Assistant
+  - alias: "Doorbell: Алиса, сброс"
     triggers:
       - trigger: event
         event_type: yandex_scenario
