@@ -322,7 +322,7 @@ Requirements:
 
 To test the voice scenarios without opening the door, listen for `yandex_scenario` in Developer Tools → Events before enabling the automations. Say both phrases and check that `scenario_name` matches the names above.
 
-Several doors: list the doorbell events of all of them in the trigger of the first automation, one per line. Nothing else needs to be filled in: on a new call, the automation clears the previous door immediately and remembers the new door's lock only after all listed speakers report that speech has started. If any listed speaker is unavailable or the speakers do not all report speech within three seconds, voice opening stays disabled for that call. You can still open the door in Home Assistant. The automations ask the integration whether a call is on, so "Alice, open" works for the announced door even if the integration was reloaded after the call.
+Several doors: list the doorbell events of all of them in the trigger of the first automation, one per line. Nothing else needs to be filled in: on a new call, the automation clears the previous door immediately and remembers the new door's lock only after all listed speakers report that speech has started. If any listed speaker is unavailable, was busy before the announcement, or the speakers do not all report speech within three seconds, voice opening stays disabled for that call. You can still open the door in Home Assistant. The automations ask the integration whether a call is on, so "Alice, open" works for the announced door even if the integration was reloaded after the call.
 
 Several speakers: list them the same way, one per line in place of `media_player.YOUR_STATION`. All available speakers announce the call and play the ringtone, and "Alice, open" and "Alice, hang up" stop it everywhere.
 
@@ -383,7 +383,7 @@ script:
               media_content_type: text
               media_content_id: "Открываю"
           - alias: "Wait for Alice to start speaking"
-            wait_template: "{{ is_state_attr(speaker, 'alice_state', 'NONE') }}"
+            wait_template: "{{ state_attr(speaker, 'alice_state') in ['NONE', 'SPEAKING'] }}"
             timeout: 3
         else:
           - condition: template
@@ -491,6 +491,7 @@ automation:
             data: {volume_level: 0.4}
       - variables:
           notified: []
+          ready_for_voice: true
       - if:
           - *still_ringing
           - "{{ state_attr(this.entity_id, 'current') == 1 }}"
@@ -499,6 +500,8 @@ automation:
               for_each: "{{ available_stations }}"
               sequence:
                 - sequence:
+                    - variables:
+                        ready_for_voice: "{{ ready_for_voice and is_state_attr(repeat.item, 'alice_state', 'IDLE') }}"
                     - action: media_player.play_media
                       target:
                         entity_id: "{{ repeat.item }}"
@@ -512,11 +515,12 @@ automation:
         then:
           - alias: "Wait for speech to start on the speakers"
             wait_template: >-
-              {{ notified | reject('is_state_attr', 'alice_state', 'NONE') | list | count == 0
+              {{ notified | map('state_attr', 'alice_state')
+                 | reject('in', ['NONE', 'SPEAKING']) | list | count == 0
                  or state_attr(this.entity_id, 'current') > 1 }}
             timeout: 3
           - if:
-              - "{{ wait.completed and notified | count == stations | count and state_attr(this.entity_id, 'current') == 1 }}"
+              - "{{ wait.completed and ready_for_voice and notified | count == stations | count and state_attr(this.entity_id, 'current') == 1 }}"
               - *still_ringing
             then:
               - action: input_text.set_value

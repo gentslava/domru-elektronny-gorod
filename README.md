@@ -320,7 +320,7 @@ automation:
 
 Чтобы проверить голосовые сценарии без открытия двери, до включения автоматизаций запустите прослушивание события `yandex_scenario` на вкладке «События» в инструментах разработчика. Произнесите обе команды и сверьте `scenario_name` с именами выше.
 
-Дверей несколько — впишите события звонка всех дверей в триггер первой автоматизации, по одному в строке. Больше ничего вписывать не нужно: при новом звонке сценарий сразу сбрасывает прежнюю дверь, а замок новой двери запоминает только после подтверждения начала речи на всех указанных колонках. Если хотя бы одна колонка недоступна или за три секунды не удалось подтвердить начало речи на всех колонках, голосовое открытие для этого вызова останется выключенным. Открыть дверь можно в Home Assistant. Идёт ли звонок, сценарий узнаёт у интеграции, поэтому «Алиса, открой» работает для объявленной двери даже после перезагрузки интеграции.
+Дверей несколько — впишите события звонка всех дверей в триггер первой автоматизации, по одному в строке. Больше ничего вписывать не нужно: при новом звонке сценарий сразу сбрасывает прежнюю дверь, а замок новой двери запоминает только после подтверждения начала речи на всех указанных колонках. Если хотя бы одна колонка недоступна, была занята перед объявлением или за три секунды не удалось подтвердить начало речи на всех колонках, голосовое открытие для этого вызова останется выключенным. Открыть дверь можно в Home Assistant. Идёт ли звонок, сценарий узнаёт у интеграции, поэтому «Алиса, открой» работает для объявленной двери даже после перезагрузки интеграции.
 
 Колонок несколько — перечислите их так же, по одной в строке вместо `media_player.YOUR_STATION`: звонок объявят и мелодию сыграют все доступные, а «Алиса, открой» и «Алиса, отбой» выключат её везде.
 
@@ -381,7 +381,7 @@ script:
               media_content_type: text
               media_content_id: "Открываю"
           - alias: "Дождаться начала ответа Алисы"
-            wait_template: "{{ is_state_attr(speaker, 'alice_state', 'NONE') }}"
+            wait_template: "{{ state_attr(speaker, 'alice_state') in ['NONE', 'SPEAKING'] }}"
             timeout: 3
         else:
           - condition: template
@@ -489,6 +489,7 @@ automation:
             data: {volume_level: 0.4}
       - variables:
           notified: []
+          ready_for_voice: true
       - if:
           - *still_ringing
           - "{{ state_attr(this.entity_id, 'current') == 1 }}"
@@ -497,6 +498,8 @@ automation:
               for_each: "{{ available_stations }}"
               sequence:
                 - sequence:
+                    - variables:
+                        ready_for_voice: "{{ ready_for_voice and is_state_attr(repeat.item, 'alice_state', 'IDLE') }}"
                     - action: media_player.play_media
                       target:
                         entity_id: "{{ repeat.item }}"
@@ -510,11 +513,12 @@ automation:
         then:
           - alias: "Дождаться начала речи на колонках"
             wait_template: >-
-              {{ notified | reject('is_state_attr', 'alice_state', 'NONE') | list | count == 0
+              {{ notified | map('state_attr', 'alice_state')
+                 | reject('in', ['NONE', 'SPEAKING']) | list | count == 0
                  or state_attr(this.entity_id, 'current') > 1 }}
             timeout: 3
           - if:
-              - "{{ wait.completed and notified | count == stations | count and state_attr(this.entity_id, 'current') == 1 }}"
+              - "{{ wait.completed and ready_for_voice and notified | count == stations | count and state_attr(this.entity_id, 'current') == 1 }}"
               - *still_ringing
             then:
               - action: input_text.set_value
