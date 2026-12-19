@@ -127,3 +127,22 @@ def test_every_form_error_is_translated(translation: str) -> None:
     ]
 
     assert sorted(_form_error_keys() - set(errors)) == []
+
+
+@pytest.mark.parametrize("translation", _TRANSLATIONS)
+def test_every_abort_reason_is_translated(translation: str) -> None:
+    """Check literal abort reasons, including multiline calls and the duplicate flow."""
+    tree = ast.parse((_PACKAGE / "config_flow.py").read_text(encoding="utf-8"))
+    reasons = {
+        reason
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "async_abort"
+        for keyword in node.keywords
+        if keyword.arg == "reason" and (reason := _text(keyword.value))
+    }
+    # HA itself detects duplicates, so the key need not occur in config_flow.py.
+    reasons.add("already_configured")
+    messages = json.loads((_PACKAGE / translation).read_text(encoding="utf-8"))
+    assert not reasons.difference(messages["config"]["abort"])

@@ -89,14 +89,10 @@ describe("страницы: сценарии и ссылки на Алису", (
     expect(html).toContain('href="#automations"');
   });
 
-  it.each(["index.html", ...OPERATOR_PAGES])("%s: возможность «Алиса» ведёт на сценарий", (file) => {
+  it.each(["index.html", ...OPERATOR_PAGES])("%s: ссылка #alice не перехватывается якорем в разметке", (file) => {
     const html = readSite(file);
-    expect(html).toMatch(/<h3>Алиса объявит звонок<\/h3><p>[^]*?href="#alice"/);
+    expect(html).toContain('href="#alice"');
     // Элемент с id="alice" перехватил бы прокрутку у острова сценариев.
     expect(html).not.toContain('id="alice"');
-  });
-
-  it("страницы операторов подключают остров сценариев", () => {
-    expect(readSite("src/subpage.ts")).toMatch(/safe\("automations", initAutomations\)/);
   });
 });

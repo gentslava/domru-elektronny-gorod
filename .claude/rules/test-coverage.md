@@ -2,6 +2,9 @@
 paths:
   - "custom_components/elektronny_gorod/**/*.py"
   - "tests/**/*.py"
+  - "frontend/**"
+  - "website/**"
+  - "blueprints/**"
 ---
 
 # Claude rule adapter
