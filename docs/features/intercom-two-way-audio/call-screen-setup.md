@@ -30,7 +30,7 @@ FCM ring ─► [blueprint notify] ─► пуш (снимок + «Открыт�
 | Что | Файл | Сколько |
 |---|---|---|
 | Хелперы | [`examples/doorbell-screen-helpers.yaml`](examples/doorbell-screen-helpers.yaml) | 1× на систему |
-| Blueprint — пуш+экран на дверь | [`doorbell_call_notify.yaml`](../../../blueprints/automation/elektronny_gorod/doorbell_call_notify.yaml) | по 1× на дверь |
+| Blueprint — пуш+экран на дверь | [`doorbell_call_notify.yaml`](../../../blueprints/automation/elektronny_gorod/doorbell_call_notify.yaml) | по 1× на пару «дверь и телефон» |
 | Blueprint — контроллер (SIP/открыть/старт) | [`doorbell_screen_controller.yaml`](../../../blueprints/automation/elektronny_gorod/doorbell_screen_controller.yaml) | 1× на систему |
 | Дашборд экрана | [`examples/doorbell-call-dashboard.yaml`](examples/doorbell-call-dashboard.yaml) | 1× на систему |
 | Карта микрофона | `custom:eg-intercom-mic-card` (раздаётся интеграцией) | — |
@@ -44,7 +44,7 @@ FCM ring ─► [blueprint notify] ─► пуш (снимок + «Открыт�
 
 Импортируйте оба (Настройки → Автоматизации → Blueprints → Import Blueprint, raw-URL файла, либо скопируйте в `config/blueprints/automation/elektronny_gorod/`):
 
-1. **`doorbell_call_notify`** — создайте автоматизацию **по разу на каждую дверь**. Укажите: сущность вызова двери, её камеру, её замок, оба хелпера и телефон.
+1. **`doorbell_call_notify`** — создайте автоматизацию **для каждой пары двери и телефона**. Укажите: сущность вызова двери, её камеру, её замок, оба хелпера и телефон.
 2. **`doorbell_screen_controller`** — создайте автоматизацию **один раз**. Укажите оба хелпера.
 
 ## Шаг 3. Дашборд экрана
@@ -63,16 +63,16 @@ In-call по умолчанию использует `picture-entity`. **Инл�
 
 ## Как это работает (поток состояний)
 
-1. **Вызов** (FCM `ring`) → `doorbell_call_notify`: пишет активный замок в `input_text`, шлёт двухэтапный пуш (мгновенный + снимок) с `clickAction` на экран и кнопкой «Открыть».
+1. **Вызов** (FCM `ring`) → `doorbell_call_notify`: пишет активный замок в `input_text`, шлёт двухэтапный пуш (мгновенный + снимок) со [ссылкой на экран](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url) (`clickAction` на Android, `url` на iOS) и кнопкой «Открыть».
 2. **Тап по пушу** → открывается `/doorbell-call/call`; пока `sip_active=off` — ringing-блок (видео двери, «Ответить»/«Открыть»).
-3. **«Ответить»** (`elektronny_gorod.answer`) → интеграция шлёт `elektronny_gorod_sip_call` `active:true` → контроллер ставит `sip_active=on` → экран → in-call (видео+звук вызова, 🎤, «Сбросить»/«Открыть»).
-4. **«Открыть»** — кнопкой на экране или `OPEN_<lock>` из пуша (контроллер → `lock.unlock`).
-5. **Завершение** — по SIP (`elektronny_gorod_sip_call active:false`) контроллер гасит `sip_active` и чистит `input_text`; по FCM `ended` `doorbell_call_notify` чистит `input_text` и снимает пуш. Экран → «Нет активного вызова».
+3. **«Ответить»** (`elektronny_gorod.answer`) — контроллер включает `sip_active`. Уведомления снимаются на всех настроенных телефонах. Экран показывает разговор с гостем.
+4. **«Открыть»** — кнопкой на экране или из уведомления. Контроллер принимает `OPEN_<lock>` из уведомления только до ответа и только для активного замка интеграции. Кнопка из старого уведомления другой двери не сработает.
+5. **Завершение** — в конце разговора контроллер очищает `input_text`, затем выключает `sip_active`. При отсутствии разговора событие `ended` очищает поле только для своей двери. При очистке или смене двери до ответа каждый телефон получает команду снять прежнее уведомление по метке этой двери.
 6. **Старт HA** — контроллер сбрасывает зависшее состояние.
 
 ## Известные ограничения
 
 - **Звук in-call по умолчанию выключен** (picture-entity + автоплей браузера) — тап по видео или pro-tip `advanced-camera-card` (Шаг 5).
 - **Окно ответа ~30с** (`CallInvalidated`) — иначе домофон сбросит вызов сам.
-- **Несколько телефонов** — `doorbell_call_notify` шлёт на одно устройство; для нескольких используйте notify-группу или по инстансу blueprint на телефон.
+- **Несколько телефонов** — для двух дверей и двух телефонов создайте четыре автоматизации `doorbell_call_notify` и один контроллер. Задайте уникальное имя устройства в настройках Companion App на каждом телефоне.
 - **Один одновременный разговор** (ограничение SIP-слайса).
