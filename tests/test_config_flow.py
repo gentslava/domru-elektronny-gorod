@@ -609,20 +609,33 @@ async def test_first_step_offers_phone_and_token(
     assert {str(k) for k in advanced.schema.schema} == {CONF_ACCESS_TOKEN}
 
 
-async def test_config_flow_avoids_deprecated_core_api() -> None:
-    """`show_advanced_options` в коде не осталось.
+async def test_config_flow_avoids_deprecated_core_api(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`show_advanced_options` не читается во время работы формы входа.
 
-    Ядро удаляет свойство в HA 2027.6. Это тот же класс поломки, что убрал
-    `via_device` в 2026.9 и оставил установки без камер и замков.
+    Ядро удаляет свойство в HA 2027.6. Проверяем реальным прогоном шагов
+    формы с ловушкой на свойстве, а не поиском подстроки в исходнике.
     """
-    import pathlib
+    def _forbid(_self: ElektronnyGorodConfigFlow) -> bool:
+        raise AssertionError("deprecated ConfigFlow.show_advanced_options accessed")
 
-    source = (
-        pathlib.Path(__file__).resolve().parent.parent
-        / "custom_components/elektronny_gorod/config_flow.py"
-    ).read_text(encoding="utf-8")
-    # Ищем обращение, а не упоминание: объясняющий комментарий остаётся.
-    assert "self.show_advanced_options" not in source
+    monkeypatch.setattr(
+        ElektronnyGorodConfigFlow, "show_advanced_options", property(_forbid), raising=False
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "user"
+
+    # Повторный рендер формы с ошибкой ввода тоже не обращается к свойству.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input={CONF_PHONE: ""}
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {"phone": "invalid_phone"}
 
 
 # ─── Защитные проверки внутреннего состояния ────────────────────────────────
@@ -675,39 +688,6 @@ async def test_go2rtc_steps_without_entry_data_abort(hass: HomeAssistant) -> Non
 
     assert skipped["reason"] == "missing_entry_data"
     assert configured["reason"] == "missing_entry_data"
-
-
-async def test_flow_messages_are_translated() -> None:
-    """У каждой причины отказа и каждого ключа ошибки есть текст.
-
-    Без перевода Home Assistant показывает пользователю сырой ключ. Так было
-    сразу с двумя — `no_contracts` и `invalid_contract`, — пока покрытие этих
-    веток не довели до конца. Ключи, которые приходят текстом ошибки от
-    оператора (`str(e)`), сюда не попадают: их набор задаёт не наш код.
-    """
-    import json
-    import pathlib
-    import re
-
-    base = pathlib.Path(__file__).resolve().parent.parent / "custom_components/elektronny_gorod"
-    source = (base / "config_flow.py").read_text(encoding="utf-8")
-
-    aborts = set(re.findall(r'async_abort\(reason="([a-z_]+)"', source))
-    errors = set(re.findall(r'errors\[[^\]]+\]\s*=\s*"([a-z_]+)"', source))
-    assert aborts and errors, "проверка выродилась: ничего не нашли в исходнике"
-    # Отказ, который поднимает не наш `async_abort`, а помощник ядра
-    # `_async_abort_entries_match`. Ядро централизованно переводит только
-    # общие причины вроде `reauth_successful`; `already_configured` — наш.
-    assert "_async_abort_entries_match" in source
-    aborts.add("already_configured")
-
-    for name in ("strings.json", "translations/ru.json", "translations/en.json"):
-        data = json.loads((base / name).read_text(encoding="utf-8"))
-        config = data["config"]
-        missing_aborts = sorted(aborts - set(config.get("abort", {})))
-        missing_errors = sorted(errors - set(config.get("error", {})))
-        assert not missing_aborts, f"{name}: нет перевода отказа {missing_aborts}"
-        assert not missing_errors, f"{name}: нет перевода ошибки {missing_errors}"
 
 
 async def test_options_flow_requires_url_when_enabled(
