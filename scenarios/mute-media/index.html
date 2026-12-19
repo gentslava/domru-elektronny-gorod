@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Тише музыка и телевизор при звонке в домофон — Home Assistant</title>
-  <meta name="description" content="При звонке колонки и телевизор убавят громкость до 20%, чтобы вы услышали гостя. Код для Home Assistant: Дом.ру и Электронный город." />
+  <meta name="description" content="Если музыка или телевизор играют громче 20 %, при звонке громкость снизится до 20 %. Код для Home Assistant: Дом.ру и Электронный город." />
   <link rel="canonical" href="https://gentslava.github.io/domru-elektronny-gorod/scenarios/mute-media/" />
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
   <link rel="icon" type="image/png" href="../../icon-192.png" sizes="192x192" />
@@ -15,12 +15,12 @@
   <meta property="og:locale" content="ru_RU" />
   <meta property="og:site_name" content="Домофон в Home Assistant" />
   <meta property="og:title" content="Тише музыка и телевизор при звонке в домофон" />
-  <meta property="og:description" content="При звонке колонки и телевизор убавят громкость до 20%, чтобы вы услышали гостя. Код для Home Assistant: Дом.ру и Электронный город." />
+  <meta property="og:description" content="Если музыка или телевизор играют громче 20 %, при звонке громкость снизится до 20 %. Код для Home Assistant: Дом.ру и Электронный город." />
   <meta property="og:url" content="https://gentslava.github.io/domru-elektronny-gorod/scenarios/mute-media/" />
   <meta property="og:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Тише музыка и телевизор при звонке в домофон" />
-  <meta name="twitter:description" content="При звонке колонки и телевизор убавят громкость до 20%, чтобы вы услышали гостя. Код для Home Assistant: Дом.ру и Электронный город." />
+  <meta name="twitter:description" content="Если музыка или телевизор играют громче 20 %, при звонке громкость снизится до 20 %. Код для Home Assistant: Дом.ру и Электронный город." />
   <meta name="twitter:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
   <script type="application/ld+json">
 {
@@ -54,7 +54,7 @@
   "@type": "TechArticle",
   "headline": "Тише музыка и телевизор при звонке в домофон",
   "alternativeHeadline": "Приглушить музыку и телевизор",
-  "description": "При звонке колонки и телевизор убавят громкость до 20%, чтобы вы услышали гостя.",
+  "description": "Если музыка или телевизор играют громче 20 %, при звонке громкость снизится до 20 %. Более тихие устройства сохранят свою громкость.",
   "url": "https://gentslava.github.io/domru-elektronny-gorod/scenarios/mute-media/",
   "inLanguage": "ru",
   "dependencies": "Интеграция «Дом.ру и Электронный город» в Home Assistant",
@@ -72,7 +72,7 @@
     "programmingLanguage": "YAML",
     "runtimePlatform": "Home Assistant",
     "codeSampleType": "code snippet",
-    "text": "automation:\n  - alias: \"Домофон: приглушить медиа при звонке\"\n    triggers:\n      - trigger: state\n        # события звонка всех ваших дверей, по одному на дверь\n        entity_id:\n          - event.YOUR_INTERCOM_doorbell_call\n    conditions:\n      - \"{{ trigger.to_state.attributes.event_type == 'ring' }}\"\n    actions:\n      - action: media_player.volume_set\n        target:\n          entity_id:\n            - media_player.YOUR_SPEAKER\n        data:\n          volume_level: 0.2"
+    "text": "automation:\n  - alias: \"Домофон: приглушить медиа при звонке\"\n    triggers:\n      - trigger: state\n        # события звонка всех ваших дверей, по одному на дверь\n        entity_id:\n          - event.YOUR_INTERCOM_doorbell_call\n        not_from: [unavailable, unknown]\n    conditions:\n      - \"{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}\"\n    actions:\n      - variables:\n          players:\n            - media_player.YOUR_SPEAKER\n          loud: >-\n            {{ expand(players) | selectattr('state', 'eq', 'playing')\n               | selectattr('attributes.volume_level', 'number')\n               | selectattr('attributes.volume_level', 'gt', 0.2)\n               | map(attribute='entity_id') | list }}\n      - if: \"{{ loud | count > 0 }}\"\n        then:\n          - action: media_player.volume_set\n            target: {entity_id: \"{{ loud }}\"}\n            data: {volume_level: 0.2}"
   }
 }
 </script>
@@ -80,8 +80,8 @@
   <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
 
-  <script type="module" crossorigin src="../../assets/code-block-DhroZ6ST.js"></script>
-  <script type="module" crossorigin src="../../assets/scenario-page-DGUNGijR.js"></script>
+  <script type="module" crossorigin src="../../assets/code-block-Bn9FED3n.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-yuegiNZt.js"></script>
   <link rel="stylesheet" crossorigin href="../../assets/code-block-BPzZjSjE.css">
 <script type="application/ld+json">
 {
@@ -189,7 +189,7 @@
             </ol>
           </nav>
         <div class="scn-title"><span class="ic lg" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><h1>Тише музыка и телевизор при звонке в домофон</h1></div>
-        <p class="lead">При звонке колонки и телевизор убавят громкость до 20%, чтобы вы услышали гостя.</p>
+        <p class="lead">Если музыка или телевизор играют громче 20 %, при звонке громкость снизится до 20 %. Более тихие устройства сохранят свою громкость.</p>
         <div class="hero-badges"><span class="badge diff-easy">просто</span><span class="chip">Когда звонят в домофон</span><span class="chip">Дом.ру и Электронный город</span></div>
         <ol class="scn-chain" aria-label="Как работает"><li><span>event: ring</span></li><li><span>volume → 20%</span></li></ol>
       </div>
@@ -217,15 +217,23 @@
         # события звонка всех ваших дверей, по одному на дверь
         entity_id:
           - event.YOUR_INTERCOM_doorbell_call
+        not_from: [unavailable, unknown]
     conditions:
-      - &quot;{{ trigger.to_state.attributes.event_type == 'ring' }}&quot;
+      - &quot;{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}&quot;
     actions:
-      - action: media_player.volume_set
-        target:
-          entity_id:
+      - variables:
+          players:
             - media_player.YOUR_SPEAKER
-        data:
-          volume_level: 0.2</code></pre></div>
+          loud: &gt;-
+            {{ expand(players) | selectattr('state', 'eq', 'playing')
+               | selectattr('attributes.volume_level', 'number')
+               | selectattr('attributes.volume_level', 'gt', 0.2)
+               | map(attribute='entity_id') | list }}
+      - if: &quot;{{ loud | count &gt; 0 }}&quot;
+        then:
+          - action: media_player.volume_set
+            target: {entity_id: &quot;{{ loud }}&quot;}
+            data: {volume_level: 0.2}</code></pre></div>
           </div>
         </div>
       </div>
@@ -249,7 +257,7 @@
         <i class="node" aria-hidden="true"></i>
         <h2>Другие сценарии</h2>
         <ul class="scn-cards">
-          <li><a class="scn-card" href="../yandex-station/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></svg></span><span><span class="scn-card-t">Звонок на Яндекс Станции</span><span class="scn-card-s">Колонка назовёт звонящую дверь — любую из ваших — и включит мелодию до открытия.</span></span></a></li>
+          <li><a class="scn-card" href="../yandex-station/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></svg></span><span><span class="scn-card-t">Звонок на Яндекс Станции</span><span class="scn-card-s">Станция поставит музыку на паузу, назовёт дверь и включит мелодию.</span></span></a></li>
           <li><a class="scn-card" href="../family-notify/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span><span class="scn-card-t">Уведомление всей семье</span><span class="scn-card-s">Уведомление приходит на телефоны всех членов семьи.</span></span></a></li>
           <li><a class="scn-card" href="../logbook-entry/"><span class="ic" style="--c:var(--ink-2)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/></svg></span><span><span class="scn-card-t">Записывать звонки в журнал</span><span class="scn-card-s">Каждый звонок сохраняется в журнале Home Assistant.</span></span></a></li>
           <li><a class="scn-card" href="../tablet-call-screen/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/></svg></span><span><span class="scn-card-t">Экран звонка на планшете</span><span class="scn-card-s">При звонке планшет в прихожей сам откроет экран с видео и кнопками ответа и открытия двери.</span></span></a></li>

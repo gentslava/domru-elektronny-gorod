@@ -72,7 +72,7 @@
     "programmingLanguage": "YAML",
     "runtimePlatform": "Home Assistant",
     "codeSampleType": "code snippet",
-    "text": "automation:\n  - alias: \"Электронный город: скоро блокировка\"\n    triggers:\n      - trigger: numeric_state\n        entity_id: sensor.YOUR_PLACE_days_to_block\n        below: 3\n    actions:\n      - action: notify.mobile_app_YOUR_PHONE\n        data:\n          title: \"⚠️ Договор скоро заблокируют\"\n          message: \"Осталось {{ states('sensor.YOUR_PLACE_days_to_block') }} дн. — пополните счёт.\""
+    "text": "automation:\n  - alias: \"Электронный город: скоро блокировка\"\n    triggers:\n      - trigger: numeric_state\n        entity_id: sensor.YOUR_PLACE_days_to_block\n        below: 3\n    conditions:\n      - \"{{ trigger.from_state is not none and trigger.from_state.state != 'unavailable' }}\"\n    actions:\n      - action: notify.mobile_app_YOUR_PHONE\n        data:\n          title: \"⚠️ Договор скоро заблокируют\"\n          message: \"Осталось {{ states('sensor.YOUR_PLACE_days_to_block') }} дн. — пополните счёт.\""
   }
 }
 </script>
@@ -80,8 +80,8 @@
   <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
 
-  <script type="module" crossorigin src="../../assets/code-block-DhroZ6ST.js"></script>
-  <script type="module" crossorigin src="../../assets/scenario-page-DGUNGijR.js"></script>
+  <script type="module" crossorigin src="../../assets/code-block-Bn9FED3n.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-yuegiNZt.js"></script>
   <link rel="stylesheet" crossorigin href="../../assets/code-block-BPzZjSjE.css">
 <script type="application/ld+json">
 {
@@ -216,6 +216,8 @@
       - trigger: numeric_state
         entity_id: sensor.YOUR_PLACE_days_to_block
         below: 3
+    conditions:
+      - &quot;{{ trigger.from_state is not none and trigger.from_state.state != 'unavailable' }}&quot;
     actions:
       - action: notify.mobile_app_YOUR_PHONE
         data:
@@ -249,7 +251,7 @@
           <li><a class="scn-card" href="../push-on-ring/"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></span><span><span class="scn-card-t">Простое уведомление</span><span class="scn-card-s">Когда кто-то звонит, на телефон приходит название подъезда и номер квартиры.</span></span></a></li>
           <li><a class="scn-card" href="../missed-call/"><span class="ic" style="--c:var(--danger)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 2 6 6"/><path d="m22 2-6 6"/><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span><span class="scn-card-t">Уведомление о пропущенном звонке</span><span class="scn-card-s">Если никто не ответил, придёт отдельное уведомление.</span></span></a></li>
           <li><a class="scn-card" href="../hallway-light/"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><span><span class="scn-card-t">Свет в прихожей вечером</span><span class="scn-card-s">Если гость звонит после заката, в прихожей включается свет.</span></span></a></li>
-          <li><a class="scn-card" href="../mute-media/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span><span class="scn-card-t">Приглушить музыку и телевизор</span><span class="scn-card-s">При звонке колонки и телевизор убавят громкость до 20%, чтобы вы услышали гостя.</span></span></a></li>
+          <li><a class="scn-card" href="../mute-media/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span><span class="scn-card-t">Приглушить музыку и телевизор</span><span class="scn-card-s">Если музыка или телевизор играют громче 20 %, при звонке громкость снизится до 20 %.</span></span></a></li>
         </ul>
         <p class="scn-all"><a href="../">Все сценарии — 17</a></p>
       </div>

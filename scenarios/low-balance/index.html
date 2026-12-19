@@ -72,7 +72,7 @@
     "programmingLanguage": "YAML",
     "runtimePlatform": "Home Assistant",
     "codeSampleType": "code snippet",
-    "text": "automation:\n  - alias: \"Уведомление о низком балансе\"\n    triggers:\n      - trigger: numeric_state\n        entity_id: sensor.elektronny_gorod_balance\n        below: 100\n    actions:\n      - action: notify.mobile_app_YOUR_PHONE\n        data:\n          title: \"💳 Электронный город\"\n          message: \"Баланс ниже 100 ₽ — пора пополнить счёт.\""
+    "text": "automation:\n  - alias: \"Уведомление о низком балансе\"\n    triggers:\n      - trigger: numeric_state\n        entity_id: sensor.YOUR_PLACE_account_balance\n        below: 100\n    conditions:\n      - \"{{ trigger.from_state is not none and is_number(trigger.from_state.state) }}\"\n    actions:\n      - action: notify.mobile_app_YOUR_PHONE\n        data:\n          title: \"💳 Электронный город\"\n          message: \"Баланс ниже 100 ₽ — пора пополнить счёт.\""
   }
 }
 </script>
@@ -80,8 +80,8 @@
   <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
 
-  <script type="module" crossorigin src="../../assets/code-block-DhroZ6ST.js"></script>
-  <script type="module" crossorigin src="../../assets/scenario-page-DGUNGijR.js"></script>
+  <script type="module" crossorigin src="../../assets/code-block-Bn9FED3n.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-yuegiNZt.js"></script>
   <link rel="stylesheet" crossorigin href="../../assets/code-block-BPzZjSjE.css">
 <script type="application/ld+json">
 {
@@ -202,7 +202,7 @@
           <div class="scn-side">
             <h2>Замените на свои</h2>
             <p class="scn-ents-lead">Имена устройств в коде — заготовки. Подставьте имена из своего Home Assistant.</p>
-            <ul class="scn-ents"><li><code>sensor.elektronny_gorod_balance</code></li><li><code>notify.mobile_app_YOUR_PHONE</code></li></ul>
+            <ul class="scn-ents"><li><code>sensor.YOUR_PLACE_account_balance</code></li><li><code>notify.mobile_app_YOUR_PHONE</code></li></ul>
             <h2>Что понадобится</h2>
             <ul class="scn-list">
               <li>Интеграция «Дом.ру и Электронный город» в Home Assistant — <a href="../../#install">как установить</a></li>
@@ -214,8 +214,10 @@
   - alias: &quot;Уведомление о низком балансе&quot;
     triggers:
       - trigger: numeric_state
-        entity_id: sensor.elektronny_gorod_balance
+        entity_id: sensor.YOUR_PLACE_account_balance
         below: 100
+    conditions:
+      - &quot;{{ trigger.from_state is not none and is_number(trigger.from_state.state) }}&quot;
     actions:
       - action: notify.mobile_app_YOUR_PHONE
         data:

@@ -72,7 +72,7 @@
     "programmingLanguage": "YAML",
     "runtimePlatform": "Home Assistant",
     "codeSampleType": "code snippet",
-    "text": "automation:\n  - alias: \"Домофон: запись в журнал\"\n    mode: queued\n    triggers:\n      - trigger: state\n        # события звонка всех ваших дверей, по одному на дверь\n        entity_id:\n          - event.YOUR_INTERCOM_doorbell_call\n    conditions:\n      - \"{{ trigger.to_state.attributes.event_type == 'ring' }}\"\n    actions:\n      - action: logbook.log\n        data:\n          name: \"Домофон\"\n          message: >-\n            Звонок: {{ trigger.to_state.attributes.gate_name }},\n            кв. {{ trigger.to_state.attributes.apartment }}"
+    "text": "automation:\n  - alias: \"Домофон: запись в журнал\"\n    mode: queued\n    triggers:\n      - trigger: state\n        # события звонка всех ваших дверей, по одному на дверь\n        entity_id:\n          - event.YOUR_INTERCOM_doorbell_call\n        not_from: [unavailable, unknown]\n    conditions:\n      - \"{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}\"\n    actions:\n      - action: logbook.log\n        data:\n          name: \"Домофон\"\n          message: >-\n            Звонок: {{ trigger.to_state.attributes.gate_name }}{% if trigger.to_state.attributes.apartment %}, кв. {{ trigger.to_state.attributes.apartment }}{% endif %}"
   }
 }
 </script>
@@ -80,8 +80,8 @@
   <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
 
-  <script type="module" crossorigin src="../../assets/code-block-DhroZ6ST.js"></script>
-  <script type="module" crossorigin src="../../assets/scenario-page-DGUNGijR.js"></script>
+  <script type="module" crossorigin src="../../assets/code-block-Bn9FED3n.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-yuegiNZt.js"></script>
   <link rel="stylesheet" crossorigin href="../../assets/code-block-BPzZjSjE.css">
 <script type="application/ld+json">
 {
@@ -218,15 +218,15 @@
         # события звонка всех ваших дверей, по одному на дверь
         entity_id:
           - event.YOUR_INTERCOM_doorbell_call
+        not_from: [unavailable, unknown]
     conditions:
-      - &quot;{{ trigger.to_state.attributes.event_type == 'ring' }}&quot;
+      - &quot;{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}&quot;
     actions:
       - action: logbook.log
         data:
           name: &quot;Домофон&quot;
           message: &gt;-
-            Звонок: {{ trigger.to_state.attributes.gate_name }},
-            кв. {{ trigger.to_state.attributes.apartment }}</code></pre></div>
+            Звонок: {{ trigger.to_state.attributes.gate_name }}{% if trigger.to_state.attributes.apartment %}, кв. {{ trigger.to_state.attributes.apartment }}{% endif %}</code></pre></div>
           </div>
         </div>
       </div>
