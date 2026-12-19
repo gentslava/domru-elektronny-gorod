@@ -1,4 +1,4 @@
-Status: Active Owner: Documentation / AIDD Agent Last reviewed: 2026-12-07 (имя интеграции «Дом.ру и Электронный город», ADR-0017)
+Status: Active Owner: Documentation / AIDD Agent Last reviewed: 2026-12-19 (A-166, автоматизации домофона. имя интеграции «Дом.ру и Электронный город», ADR-0017)
 
 Source files:
 - AIDD-документы в `docs/` (этот каталог и подкаталоги)
@@ -86,6 +86,10 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 | Documentation | весь каталог | — |
 | Release / DevOps | `roadmap.md`, `quality-gates.md`, `../workflow.md` | `releases/4.0.1.md` |
 | Validator | `project-audit.md`, `source-of-truth.md`, все остальные | — |
+
+## Уведомления домофона
+
+[Настройка экрана вызова](features/intercom-two-way-audio/call-screen-setup.md) описывает установку шаблонов на несколько дверей и телефонов. В [README](../README.md) приведены отдельные примеры для уведомлений и Яндекс Станции.
 
 ## Где не AIDD-документация
 

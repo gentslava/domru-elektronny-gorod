@@ -236,7 +236,7 @@ Build automations on top of it: a push with a camera snapshot and an "Open door"
 
 > The channel is private FCM reception (the `firebase-messaging` dependency is installed automatically). The whole FCM flow runs under graceful degradation: if it fails, the rest of the integration (cameras, locks, balance) keeps working.
 >
-> In the examples, replace `YOUR_INTERCOM` / `YOUR_PHONE` with your own entities (Developer Tools → States, filters `event.` / `notify.mobile_app`). The snapshot and action buttons require the **Home Assistant Companion** app (Android/iOS).
+> In Developer Tools, find your intercom entities under States and the `notify.mobile_app_…` action under Actions. Use them in place of the examples containing `YOUR_INTERCOM` and `YOUR_PHONE`. The snapshot and action buttons require the **Home Assistant Companion** app (Android/iOS).
 
 ### Example 1. Push on call
 
@@ -247,16 +247,23 @@ automation:
     triggers:
       - trigger: state
         entity_id: event.YOUR_INTERCOM_doorbell_call
+        not_from: [unavailable, unknown]
     conditions:
-      - "{{ trigger.to_state.attributes.event_type == 'ring' }}"
+      - >-
+          {{ trigger.from_state is not none and trigger.to_state is not none
+             and trigger.to_state.attributes.event_type | default('') == 'ring' }}
     actions:
       - action: notify.mobile_app_YOUR_PHONE
         data:
           title: "🔔 Doorbell call"
-          message: "{{ trigger.to_state.attributes.gate_name }} · apt. {{ trigger.to_state.attributes.apartment }}"
+          message: >-
+            {{ trigger.to_state.attributes.gate_name }}
+            {%- if trigger.to_state.attributes.apartment | default(none) %} · apt. {{ trigger.to_state.attributes.apartment }}{% endif %}
 ```
 
 ### Example 2. Push with a camera snapshot and an "Open door" button
+
+This example covers one door with a camera. Select the event, camera and lock for that door. Replace `lock.YOUR_INTERCOM` with the same lock ID in the button code, the event handler and the unlock action.
 
 ```yaml
 automation:
@@ -266,8 +273,11 @@ automation:
     triggers:
       - trigger: state
         entity_id: event.YOUR_INTERCOM_doorbell_call
+        not_from: [unavailable, unknown]
     conditions:
-      - "{{ trigger.to_state.attributes.event_type == 'ring' }}"
+      - >-
+          {{ trigger.from_state is not none and trigger.to_state is not none
+             and trigger.to_state.attributes.event_type | default('') == 'ring' }}
     actions:
       - action: notify.mobile_app_YOUR_PHONE
         data:
@@ -277,16 +287,17 @@ automation:
             image: "/api/camera_proxy/camera.YOUR_INTERCOM"
             tag: "doorbell"
             actions:
-              - action: "OPEN_DOOR"
+              - action: "EG_OPEN_lock.YOUR_INTERCOM"
                 title: "🔓 Open door"
 
   # 2) Button handler: unlock the intercom door
   - alias: "Doorbell: open door from push button"
+    mode: parallel
     triggers:
       - trigger: event
         event_type: mobile_app_notification_action
         event_data:
-          action: "OPEN_DOOR"
+          action: "EG_OPEN_lock.YOUR_INTERCOM"
     actions:
       - action: lock.unlock
         target:
@@ -297,7 +308,9 @@ automation:
 
 ### Example 3. Yandex Station: announcement, ringtone and "Alice, open"
 
-Alice announces which of your doors is ringing and plays a ringtone until the door is opened, the call is dropped or it ends. While the call is ringing and for two minutes after, "Алиса, открой" ("Alice, open") opens exactly the door that rang. If the call was answered in the operator's app, Home Assistant cannot see when the conversation ended: the two minutes count from the answer. "Алиса, отбой" ("Alice, hang up") stops the ringtone and drops the call in Home Assistant: the call screen card goes away. It does not decline the call on the panel itself: if the call was not answered, the panel is not told and keeps ringing until its own timeout. You cannot talk to the visitor through the speaker either: its microphone is not accessible, so the conversation stays on the phone or in the [call screen card](#-call-screen-card).
+Alice announces which of your doors is ringing and plays a ringtone until the door is opened, the call is dropped or it ends. While the call is ringing and for two minutes after, "Алиса, открой" ("Alice, open") opens exactly the door that rang. If the call was answered in the operator's app, Home Assistant cannot see when the conversation ended: the two minutes count from the answer.
+
+"Алиса, отбой" ("Alice, hang up") ends the call in Home Assistant and on the intercom panel. If the integration cannot establish a SIP connection, the panel may keep ringing until it times out. Use your phone or the [call screen card](#-call-screen-card) to speak to the visitor. The speaker microphone is unavailable.
 
 Requirements:
 
@@ -307,11 +320,17 @@ Requirements:
    - «Домофон открыть» — phrases «открой», «открой дверь», «открывай»;
    - «Домофон отбой» — phrases «отбой», «сбрось», «отклони».
 
-You can test the scenarios without a call: the `yandex_station.send_command` action with `command: sendText` and `text: открой` hands the phrase to the speaker as if it had been spoken, and Alice answers that nobody is ringing.
+To test the voice scenarios without opening the door, listen for `yandex_scenario` in Developer Tools → Events before enabling the automations. Say both phrases and check that `scenario_name` matches the names above.
 
 Several doors: list the doorbell events of all of them in the trigger of the first automation, one per line. Nothing else needs to be filled in: the automations take the ringing door's lock from its device and remember it at the moment of the call, and ask the integration whether a call is on. So "Alice, open" opens the door that rang last even if the integration was reloaded after the call.
 
 Several speakers: list them the same way, one per line in place of `media_player.YOUR_STATION`. All of them announce the call and play the ringtone, and "Alice, open" and "Alice, hang up" stop it everywhere.
+
+Before the announcement, the automation pauses music and raises the volume to 40% if needed. Each speaker returns to its previous volume after the call. Only speakers that were playing music resume playback. The song may restart from the beginning. Enable the call state sensor on each door device for announcements.
+
+The `script.doorbell_open_and_confirm` script opens the door and asks Alice to say “Открываю” (“Opening”). After the ringtone stops, the automation waits up to 10 seconds for Alice to finish speaking and the available speakers to report `IDLE`. If the wait times out, the automation restores the volume and skips music playback.
+
+After the ringtone stops, the automation waits for Alice to finish speaking and the speakers to report `IDLE`. If this takes longer than 10 seconds, the automation restores the volume and leaves the music paused.
 
 ```yaml
 timer:
@@ -329,75 +348,13 @@ input_text:
     # An ID can be longer than 100 characters, the field's default limit;
     # the field would reject it and keep the previous door's lock
     max: 255
+    initial: ""
 
-automation:
-  # 1) A call from any of your doors: announcement and ringtone until the
-  # call is over. The list of doorbell events below is the only place where
-  # the doors are listed: the automations find everything else themselves
-  - alias: "Doorbell: Alice announces the call"
-    mode: restart
-    triggers:
-      - trigger: state
-        # doorbell events of all your doors, one per door
-        entity_id:
-          - event.YOUR_INTERCOM_doorbell_call
-        # a state restored after a reload is not a new call
-        not_from:
-          - unavailable
-          - unknown
-    conditions:
-      - "{{ trigger.from_state is not none and trigger.to_state.attributes.event_type == 'ring' }}"
-    actions:
-      # The lock of the ringing door is on the same device as its doorbell event
-      - variables:
-          door_lock: >-
-            {{ device_entities(device_id(trigger.entity_id))
-               | select('match', 'lock\.') | first }}
-      # Remember it for "Alice, open": only a call sets the door
-      - action: input_text.set_value
-        target:
-          entity_id: input_text.doorbell_last_lock
-        data:
-          value: "{{ door_lock }}"
-      - action: media_player.play_media
-        target:
-          entity_id:
-            - media_player.YOUR_STATION
-        data:
-          media_content_type: text
-          media_content_id: "Звонок в домофон. {{ trigger.to_state.attributes.gate_name }}"
-      - delay: 3
-      - action: media_player.play_media
-        target:
-          entity_id:
-            - media_player.YOUR_STATION
-        data:
-          media_content_type: music
-          # the ringtone from Media → My media: the Yandex.Station
-          # integration fills in the Home Assistant address for the speaker
-          media_content_id: "media-source://media_source/local/doorbell_ring.mp3"
-      # wait for a state, not an event: a door opened during the announcement is caught too
-      - wait_template: >-
-          {{ not is_state(door_lock, 'locked')
-             or state_attr(trigger.entity_id, 'event_type') != 'ring' }}
-        timeout: 75
-      - action: media_player.media_stop
-        target:
-          entity_id:
-            - media_player.YOUR_STATION
-
-  # 2) "Alice, open": opens the door that rang last, while the call is on and
-  # for two minutes after it ends. Only one door rings at a time: while a
-  # call is on, the others get "busy".
-  # Home Assistant sees an answer in the operator's app as the end of the call:
-  # then the two minutes count from the answer
-  - alias: "Doorbell: Alice, open"
-    triggers:
-      - trigger: event
-        event_type: yandex_scenario
-        event_data:
-          scenario_name: Домофон открыть
-    actions:
+script:
+  # Keep the music paused while the door opens and Alice starts speaking.
+  doorbell_open_and_confirm:
+    alias: "Doorbell: open and confirm"
+    sequence:
       - variables:
           # The lock of the door that rang last, remembered by automation 1
           # at the moment of the call. The time of doorbell events or of call
@@ -416,26 +373,183 @@ automation:
              and door_lock.startswith('lock.')
              and (calling or is_state('timer.doorbell_voice_open', 'active')) }}
         then:
-          - action: media_player.media_stop
-            target:
-              entity_id:
-                - media_player.YOUR_STATION
           - action: lock.unlock
             target:
               entity_id: "{{ door_lock }}"
           - action: media_player.play_media
             target:
-              entity_id: "{{ trigger.event.data.entity_id }}"
+              entity_id: "{{ speaker }}"
             data:
               media_content_type: text
               media_content_id: "Открываю"
+          - alias: "Wait for Alice to start speaking"
+            wait_template: "{{ is_state_attr(speaker, 'alice_state', 'NONE') }}"
+            timeout: 3
         else:
           - action: media_player.play_media
             target:
-              entity_id: "{{ trigger.event.data.entity_id }}"
+              entity_id: "{{ speaker }}"
             data:
               media_content_type: text
               media_content_id: "Сейчас никто не звонит в домофон"
+
+automation:
+  # 1) A call from any of your doors: announcement and ringtone until the
+  # call is over. The list of doorbell events below is the only place where
+  # the doors are listed: the automations find everything else themselves
+  - alias: "Doorbell: remember the door for Alice"
+    mode: restart
+    triggers: &doorbell_triggers
+      - trigger: state
+        # doorbell events of all your doors, one per door
+        entity_id:
+          - event.YOUR_INTERCOM_doorbell_call
+        # a state restored after a reload is not a new call
+        not_from:
+          - unavailable
+          - unknown
+    conditions: &doorbell_conditions
+      # Keep the current door selected during a conversation.
+      - >-
+          {{ integration_entities('elektronny_gorod') | select('match', 'sensor\.')
+             | expand | selectattr('state', 'in', ['connecting', 'active']) | list | count == 0 }}
+      - "{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}"
+      - >-
+          {% set deadline = as_timestamp(trigger.to_state.attributes.call_invalidated | default(none), none) %}
+          {{ deadline is none or deadline > as_timestamp(now()) }}
+    actions:
+      # The lock of the ringing door is on the same device as its doorbell event
+      - &find_door
+        variables:
+          door_lock: >-
+            {{ device_entities(device_id(trigger.entity_id))
+               | select('match', 'lock\.') | first }}
+      # Remember the ringing door for "Alice, open".
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.doorbell_last_lock
+        data:
+          value: "{{ door_lock }}"
+
+  # The next announcement waits for volume restoration. The lock updates immediately.
+  - alias: "Doorbell: Alice announces the call"
+    mode: queued
+    triggers: *doorbell_triggers
+    conditions: *doorbell_conditions
+    actions:
+      - *find_door
+      - variables:
+          call_sensors: >-
+            {{ device_entities(device_id(trigger.entity_id)) | select('match', 'sensor\.') | list }}
+      - alias: "Check that the call is still ringing"
+        wait_template: &still_ringing >-
+          {{ not is_state(door_lock, 'unlocked')
+             and states(trigger.entity_id) == trigger.to_state.state
+             and state_attr(trigger.entity_id, 'event_type') == 'ring'
+             and call_sensors | select('is_state', 'ringing') | list | count > 0 }}
+        timeout: 2
+        continue_on_timeout: false
+      - variables:
+          stations:
+            - media_player.YOUR_STATION
+          playing: "{{ stations | select('is_state', 'playing') | list }}"
+          quiet: >-
+            {{ expand(stations) | selectattr('attributes.volume_level', 'number')
+               | selectattr('attributes.volume_level', 'lt', 0.4) | map(attribute='entity_id') | list }}
+          volumes: "{{ dict(zip(quiet, quiet | map('state_attr', 'volume_level'))) }}"
+      - if: "{{ playing | count > 0 }}"
+        then:
+          - action: media_player.media_pause
+            continue_on_error: true
+            target: {entity_id: "{{ playing }}"}
+          - alias: "Wait for playback to pause before raising the volume"
+            wait_template: "{{ playing | reject('is_state', 'paused') | list | count == 0 }}"
+            timeout: 3
+      # Keep the original volume on speakers that did not confirm the pause.
+      - variables:
+          unpaused: "{{ playing | reject('is_state', 'paused') | list }}"
+          raised: "{{ quiet | reject('in', unpaused) | list }}"
+      - if: "{{ raised | count > 0 }}"
+        then:
+          - action: media_player.volume_set
+            continue_on_error: true
+            target: {entity_id: "{{ raised }}"}
+            data: {volume_level: 0.4}
+      - if: *still_ringing
+        then:
+          - action: media_player.play_media
+            continue_on_error: true
+            target:
+              entity_id: "{{ stations }}"
+            data:
+              media_content_type: text
+              media_content_id: "Звонок в домофон. {{ trigger.to_state.attributes.gate_name }}"
+      - alias: "Allow time for the announcement while the call is ringing"
+        wait_template: &ring_finished >-
+          {{ is_state(door_lock, 'unlocked')
+             or states(trigger.entity_id) != trigger.to_state.state
+             or state_attr(trigger.entity_id, 'event_type') != 'ring'
+             or call_sensors | select('is_state', 'ringing') | list | count == 0 }}
+        timeout: 3
+      - if: "{{ not wait.completed }}"
+        then:
+          - action: media_player.play_media
+            continue_on_error: true
+            target:
+              entity_id: "{{ stations }}"
+            data:
+              media_content_type: music
+              media_content_id: "media-source://media_source/local/doorbell_ring.mp3"
+          - alias: "Wait for the door to open or the call to be answered or ended"
+            wait_template: *ring_finished
+            timeout: 75
+          - action: media_player.media_stop
+            continue_on_error: true
+            target:
+              entity_id: "{{ stations }}"
+          - alias: "Wait for the ringtone to stop"
+            wait_template: "{{ stations | select('is_state', 'playing') | list | count == 0 }}"
+            timeout: 3
+      - alias: "Wait for Alice to finish speaking"
+        wait_template: >-
+          {{ is_state('script.doorbell_open_and_confirm', 'off')
+             and stations | reject('is_state', 'unavailable') | reject('is_state', 'unknown')
+                 | reject('is_state_attr', 'alice_state', 'IDLE') | list | count == 0
+             and stations | select('is_state', 'playing') | list | count == 0 }}
+        timeout: 10
+      - repeat:
+          for_each: "{{ raised }}"
+          sequence:
+            - action: media_player.volume_set
+              continue_on_error: true
+              target: {entity_id: "{{ repeat.item }}"}
+              data: {volume_level: "{{ volumes[repeat.item] }}"}
+      # If the wait timed out, skip play. The volume is already restored.
+      - condition: template
+        value_template: "{{ wait.completed }}"
+      # The standard Play button can restart the ringtone MP3.
+      - repeat:
+          for_each: "{{ playing }}"
+          sequence:
+            - action: yandex_station.send_command
+              continue_on_error: true
+              target: {entity_id: "{{ repeat.item }}"}
+              data: {command: play}
+
+  # 2) "Alice, open": opens the door that rang last, while the call is on and
+  # for two minutes after it ends.
+  # Home Assistant sees an answer in the operator's app as the end of the call:
+  # then the two minutes count from the answer
+  - alias: "Doorbell: Alice, open"
+    triggers:
+      - trigger: event
+        event_type: yandex_scenario
+        event_data:
+          scenario_name: Домофон открыть
+    actions:
+      - action: script.doorbell_open_and_confirm
+        data:
+          speaker: "{{ trigger.event.data.entity_id }}"
 
   # 3) "Alice, hang up": stop the ringtone and drop the call in Home Assistant
   - alias: "Doorbell: Alice, hang up"
@@ -445,10 +559,6 @@ automation:
         event_data:
           scenario_name: Домофон отбой
     actions:
-      - action: media_player.media_stop
-        target:
-          entity_id:
-            - media_player.YOUR_STATION
       - action: elektronny_gorod.hangup
         continue_on_error: true
 
@@ -468,7 +578,7 @@ automation:
           entity_id: timer.doorbell_voice_open
 ```
 
-The operator sends the full address in `gate_name`: Alice cannot read it within three seconds, and the ringtone cuts the announcement off, so use a longer `delay`. The speaker hears "Алиса, …" over the ringtone. A scenario with the phrase «открой» catches only that exact phrase, so "Алиса, открой YouTube" works as before.
+The operator sends the full address in `gate_name`: Alice cannot read it within three seconds, and the ringtone cuts the announcement off, so increase `timeout: 3` under `wait_template: &ring_finished`. The speaker hears "Алиса, …" over the ringtone. A scenario with the phrase «открой» catches only that exact phrase, so "Алиса, открой YouTube" works as before.
 
 > Anyone the speaker can hear can open the door by voice, a TV included, and so can any family member through the "Дом с Алисой" app, even away from home. That is why the window is limited to two minutes after a call; make it shorter if that is too long.
 
@@ -607,17 +717,20 @@ Then `{{ pass.message }}` can be forwarded to the guest and `{{ pass.expires_at 
 - **The operator provisions the "Temporary access" service on the address.** Until then, create returns a clear "service not connected" refusal. Reads and revoke are confirmed by a live request; create itself is taken from the app code and will be confirmed by the first user who has the service.
 
 ## Automation example: balance
-Here is an example of automation for low balance notification:
+
+Fill in your balance sensor ID and your phone’s notification action. You’ll receive a notification when the balance drops below 100 rubles.
 
 ```yaml
 automation:
   - alias: "Low balance notification"
-    trigger:
-      - platform: numeric_state
-        entity_id: sensor.elektronny_gorod_balance
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.YOUR_PLACE_account_balance
         below: 100
-    action:
-      - service: notify.notify
+    conditions:
+      - "{{ trigger.from_state is not none and is_number(trigger.from_state.state) }}"
+    actions:
+      - action: notify.mobile_app_YOUR_PHONE
         data:
           message: "Your account balance in Elektronny Gorod is below 100 rubles."
 ```

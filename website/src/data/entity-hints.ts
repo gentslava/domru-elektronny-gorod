@@ -74,7 +74,7 @@ export const ENTITY_HINTS: Readonly<Record<string, EntityHint>> = {
     label: "Датчик «Дней до блокировки»",
     example: "sensor.moi_dom_days_to_block",
   },
-  "sensor.elektronny_gorod_balance": { label: "Датчик «Баланс аккаунта»", example: "sensor.moi_dom_account_balance" },
+  "sensor.YOUR_PLACE_account_balance": { label: "Датчик «Баланс аккаунта»", example: "sensor.moi_dom_account_balance" },
   "switch.YOUR_PLACE_dnd_root": { label: "Выключатель «Не беспокоить»", example: "switch.moi_dom_do_not_disturb" },
   "switch.YOUR_PLACE_dnd_intercom_calls": {
     label: "Выключатель «Без звонков с домофона»",

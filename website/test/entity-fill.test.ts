@@ -314,7 +314,11 @@ describe("страница сценария", () => {
       "        entity_id:\n          - event.podezd_doorbell_call\n          - event.kalitka_doorbell_call\n        # восстановление",
     );
     expect(codeText(code)).toContain(
-      "        target:\n          entity_id:\n            - media_player.stantsiia_kukhnia\n            - media_player.stantsiia_spalnia\n        data:",
+      "          stations:\n            - media_player.stantsiia_kukhnia\n            - media_player.stantsiia_spalnia\n",
+    );
+    // Один список для объявления, мелодии и её остановки.
+    expect([...codeText(code).matchAll(/action: media_player\.(play_media|media_stop)\n\s*continue_on_error: true\n\s*target:\n\s*entity_id: "{{ stations }}"/g)].map((m) => m[1])).toEqual(
+      ["play_media", "play_media", "media_stop"],
     );
     const shown = marks(code);
     const targets = station.yaml.split(STATION).length - 1;
@@ -326,7 +330,7 @@ describe("страница сценария", () => {
     expect(codeText(code)).toContain("scenario_name: Домофон открыть");
     // Строка на каждый перевод строки, с висячим отступом новой строки списка.
     const lines = [...code.querySelectorAll<HTMLElement>("pre code .cl")];
-    // Вторая дверь — пункт в триггере, вторая колонка — пункт у каждой цели.
+    // Вторая дверь — пункт в триггере, вторая колонка — пункт общего списка.
     expect(lines).toHaveLength(station.yaml.split("\n").length + 1 + targets);
     expect(lines.map((l) => l.textContent).join("")).toBe(expected);
     const second = lines.find((l) => l.textContent === "          - event.kalitka_doorbell_call\n")!;

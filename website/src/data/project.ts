@@ -54,7 +54,7 @@ export const entities = {
   doorbellCamera: "camera.YOUR_INTERCOM",
   lock: "lock.YOUR_INTERCOM",
   callState: "sensor.YOUR_INTERCOM_call_state",
-  balance: "sensor.elektronny_gorod_balance",
+  balance: "sensor.YOUR_PLACE_account_balance",
   history: "event.YOUR_ACCOUNT_place_YOUR_PLACE_event_history",
   notify: "notify.mobile_app_YOUR_PHONE",
 } as const;
