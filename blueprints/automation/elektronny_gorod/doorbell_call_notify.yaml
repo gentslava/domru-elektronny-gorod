@@ -42,7 +42,8 @@ blueprint:
       name: Хелпер активной двери (input_text)
       description: >
         Общий input_text, в который пишется активный замок. Дашборд экрана вызова
-        выбирает блок двери по его значению. Один на всю систему (см. хелперы).
+        выбирает блок двери по его значению. Один на всю систему (см. хелперы);
+        при создании через UI задайте min: 0, max: 255 и оставьте pattern пустым.
       selector:
         entity:
           filter:
@@ -71,10 +72,12 @@ blueprint:
       selector:
         text:
 
-# Отбой или смена двери прерывает отправку снимка.
-mode: restart
+# Отбой или смена двери очищает активный замок сразу, не дожидаясь сетевой доставки пуша.
+mode: parallel
+max: 10
 
 variables:
+  doorbell_event: !input doorbell_event
   camera_entity: !input camera_entity
   lock_entity: !input lock_entity
   active_lock: !input active_lock_helper
@@ -97,7 +100,7 @@ triggers:
     to: "on"
     id: answered
 
-# Проверяем до restart, чтобы постороннее событие не прервало текущий вызов.
+# Завершение другой двери не должно сбрасывать активный вызов.
 conditions:
   - >-
     {{ (trigger.id == 'dismissed' and is_state(sip_active, 'off'))
@@ -165,30 +168,44 @@ actions:
           actions:
             - action: "OPEN_{{ lock_entity }}"
               title: "🔓 Открыть дверь"
-      - condition: template
-        value_template: "{{ is_state(active_lock, lock_entity) and is_state(sip_active, 'off') }}"
-      # №2 — тем же tag со снимком камеры (обновляет уже пришедшее уведомление).
-      - device_id: !input notify_device
-        domain: mobile_app
-        type: notify
-        continue_on_error: true
-        title: "🔔 Вызов домофона"
-        message: >-
-          {{ trigger.to_state.attributes.gate_name | default('Кто-то у двери') }}
-          {%- if trigger.to_state.attributes.apartment | default(none) %} · кв. {{ trigger.to_state.attributes.apartment }}{%- endif %}
-        data:
-          tag: "{{ notification_tag }}"
-          image: "/api/camera_proxy/{{ camera_entity }}"
-          url: "{{ dashboard_path }}"
-          clickAction: "{{ dashboard_path }}"
-          channel: "Вызов домофона"
-          importance: high
-          priority: high
-          # Второй пуш не звенит повторно (обновляет первый по tag).
-          alert_once: true
-          ttl: 0
-          push:
-            interruption-level: time-sensitive
-          actions:
-            - action: "OPEN_{{ lock_entity }}"
-              title: "🔓 Открыть дверь"
+      - if: >-
+          {{ is_state(active_lock, lock_entity)
+             and is_state(sip_active, 'off')
+             and states(doorbell_event) == trigger.to_state.state }}
+        then:
+          # №2 — тем же tag со снимком камеры (обновляет уже пришедшее уведомление).
+          - device_id: !input notify_device
+            domain: mobile_app
+            type: notify
+            continue_on_error: true
+            title: "🔔 Вызов домофона"
+            message: >-
+              {{ trigger.to_state.attributes.gate_name | default('Кто-то у двери') }}
+              {%- if trigger.to_state.attributes.apartment | default(none) %} · кв. {{ trigger.to_state.attributes.apartment }}{%- endif %}
+            data:
+              tag: "{{ notification_tag }}"
+              image: "/api/camera_proxy/{{ camera_entity }}"
+              url: "{{ dashboard_path }}"
+              clickAction: "{{ dashboard_path }}"
+              channel: "Вызов домофона"
+              importance: high
+              priority: high
+              # Второй пуш не звенит повторно (обновляет первый по tag).
+              alert_once: true
+              ttl: 0
+              push:
+                interruption-level: time-sensitive
+              actions:
+                - action: "OPEN_{{ lock_entity }}"
+                  title: "🔓 Открыть дверь"
+      # Если вызов завершился, ответили или сменилась дверь во время доставки пуша,
+      # снимаем уведомление этой двери ещё раз, чтобы поздняя доставка не воскресила его.
+      - if: "{{ not (is_state(active_lock, lock_entity) and is_state(sip_active, 'off')) }}"
+        then:
+          - device_id: !input notify_device
+            domain: mobile_app
+            type: notify
+            continue_on_error: true
+            message: clear_notification
+            data:
+              tag: "{{ notification_tag }}"

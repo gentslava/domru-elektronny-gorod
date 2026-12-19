@@ -133,16 +133,33 @@ export const applyEntities = (text: string, placeholders: string[], values: Enti
 
 /* ---------- Общее хранилище ---------- */
 
+function persist(next: Record<string, string>): void {
+  try {
+    if (Object.keys(next).length) localStorage.setItem(KEY, JSON.stringify(next));
+    else localStorage.removeItem(KEY);
+  } catch {
+    // Без хранилища значения живут до перезагрузки страницы.
+  }
+}
+
 function read(): Record<string, string> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    if (!parsed || typeof parsed !== "object") return {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     // Хранилище — чужие данные: берём только то, что прошло бы проверку поля.
     const out: Record<string, string> = {};
     for (const [placeholder, value] of Object.entries(parsed)) {
       if (!/^[a-z_]+\.\w+$/.test(placeholder) || typeof value !== "string") continue;
       const checked = normalizeEntity(placeholder, value).value;
       if (checked) out[placeholder] = checked;
+    }
+    // Переносим только проверенное значение, не затирая более новый выбор.
+    const previous = "sensor.elektronny_gorod_balance";
+    const current = "sensor.YOUR_PLACE_account_balance";
+    if (Object.hasOwn(parsed, previous)) {
+      if (out[previous]) out[current] ??= out[previous];
+      delete out[previous];
+      persist(out);
     }
     return out;
   } catch {
@@ -171,12 +188,7 @@ function refresh(): void {
 }
 
 function changed(): void {
-  try {
-    if (Object.keys(values).length) localStorage.setItem(KEY, JSON.stringify(values));
-    else localStorage.removeItem(KEY);
-  } catch {
-    // Без хранилища значения живут до перезагрузки страницы.
-  }
+  persist(values);
   refresh();
 }
 

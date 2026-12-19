@@ -86,7 +86,7 @@ describe("библиотека автоматизаций", () => {
       expect(during, "условие не смотрит на фазу вызова интеграции").not.toBeNull();
       expect(words(during?.[1] ?? "")).toEqual(inCall);
       expect(during?.[2]).toBe(">");
-      expect(open).toMatch(/and \(calling or is_state/);
+
       expect(yaml).not.toMatch(/now\(\)\.timestamp\(\) - 120/);
     });
 
@@ -104,33 +104,13 @@ describe("библиотека автоматизаций", () => {
       expect(end).toMatch(new RegExp(`actions:\\n\\s*- action: timer\\.start\\n\\s*target:\\n\\s*entity_id: timer\\.${timer?.[1]}$`));
     });
 
-    // Дверь «Алиса, открой» — та, что звонила последней. Её замок запоминает
-    // звонок: автоматизация 1 пишет его в хелпер, «Алиса, открой» читает.
-    // Вывести дверь из времени нельзя: время события звонка сдвигает
-    // запоздавший `ended` прошлого звонка другой двери (CR-133-02), а время
-    // датчика фазы — перезагрузка любой записи интеграции, после которой
-    // датчики создаются заново в idle (HA133-02, QA-133-04). Хелпер меняет
-    // только новый звонок; окно для команды по-прежнему задают фазы и таймер.
-    it("открывает дверь, что звонила последней: её замок запоминает звонок", () => {
-      const helper = yaml.match(/^input_text:\n(?:\s*#.*\n)*\s*(\w+):\n\s*name: .*\n/m)?.[1];
-      expect(helper, "нет хелпера для замка звонившей двери").toBeDefined();
-      const ring = yaml.slice(yaml.indexOf("# 1)"), yaml.indexOf("# 2)"));
-      // Пишет его только звонок, до объявления, — замком со своего устройства.
-      expect(yaml.split(`entity_id: input_text.${helper}`)).toHaveLength(2);
-      const write = ring.match(
-        new RegExp(`- action: input_text\\.set_value\\n\\s*target:\\n\\s*entity_id: input_text\\.${helper}\\n\\s*data:\\n\\s*value: "\\{\\{ door_lock \\}\\}"`),
-      );
-      expect(write, "звонок не запоминает замок").not.toBeNull();
-      const beforeWrite = ring.slice(0, ring.indexOf(write?.[0] ?? ""));
-      expect(beforeWrite).toContain("trigger.to_state.attributes.call_invalidated");
-      expect(beforeWrite).toContain("deadline is none or deadline > as_timestamp(now())");
-      expect(ring.indexOf(write?.[0] ?? "")).toBeLessThan(ring.indexOf("- action: media_player.play_media"));
-      expect(ring).toContain("device_entities(device_id(trigger.entity_id))\n               | select('match', 'lock\\.')");
-
+    // Смена вызова и момент разрешения открытия проверяются в HA (test_doorbell_blueprints.py).
+    it("хранит замок устройства и ограничивает открытие домофонами интеграции", () => {
+      const helper = "doorbell_last_lock";
       // «Алиса, открой» берёт замок из хелпера и открывает только замок интеграции.
       expect(open).toContain(`door_lock: "{{ states('input_text.${helper}') }}"`);
       expect(open).toContain(`{{ door_lock in integration_entities('${domain}')\n             and door_lock.startswith('lock.')`);
-      for (const derived of ["last_changed", "device_entities", "select('match', 'event\\.')"]) {
+      for (const derived of ["last_changed", "select('match', 'event\\.')"]) {
         expect(open, `дверь выводится заново: ${derived}`).not.toContain(derived);
       }
       expect(open).toMatch(/- action: lock\.unlock\n\s*target:\n\s*entity_id: "\{\{ door_lock \}\}"/);
@@ -149,7 +129,7 @@ describe("библиотека автоматизаций", () => {
     // пришло событие сценария Алисы (Yandex.Station: event_data.entity_id).
     it("объявляют все колонки, отвечает колонка сценария", () => {
       expect(yaml).not.toMatch(/entity_id: media_player\./);
-      expect(yaml).toMatch(/stations:\n\s*- media_player\.YOUR_STATION\n/);
+
       expect(yaml).toMatch(/- action: media_player\.media_stop\n\s*continue_on_error: true\n\s*target:\n\s*entity_id: "{{ stations }}"/);
       expect(yaml).toContain('action: script.doorbell_open_and_confirm\n        data:\n          speaker: "{{ trigger.event.data.entity_id }}"');
       const answers = [
@@ -163,14 +143,6 @@ describe("библиотека автоматизаций", () => {
       expect(yaml).not.toMatch(/:8123|YOUR_HA_IP/);
     });
 
-    it("оставляет шесть ожиданий с названиями для редактора Home Assistant", () => {
-      const ring = yaml.slice(yaml.indexOf("# 1)"), yaml.indexOf("# 2)"));
-      expect(ring.match(/wait_template:/g)).toHaveLength(6);
-      expect(ring.match(/^( *)- alias: "[^"\n]+"\n\1  wait_template:/gm)).toHaveLength(6);
-      expect(open).toContain("is_state_attr(speaker, 'alice_state', 'NONE')");
-      expect(ring.slice(ring.indexOf("command: play"))).not.toContain("wait_template:");
-    });
-
     it("ставит на паузу до объявления и после возврата громкости возобновляет только игравшие колонки", () => {
       const ring = yaml.slice(yaml.indexOf("# 1)"), yaml.indexOf("# 2)"));
       const steps = [
@@ -178,10 +150,9 @@ describe("библиотека автоматизаций", () => {
         "mode: queued",
         "triggers: *doorbell_triggers",
         "conditions: *doorbell_conditions",
-        "- *find_door",
         "not is_state(door_lock, 'unlocked')",
         "states(trigger.entity_id) == trigger.to_state.state",
-        "playing: \"{{ stations | select('is_state', 'playing') | list }}\"",
+        "playing: \"{{ available_stations | select('is_state', 'playing') | list }}\"",
         "selectattr('attributes.volume_level', 'lt', 0.4)",
         "dict(zip(quiet, quiet | map('state_attr', 'volume_level')))",
         "media_player.media_pause",

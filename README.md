@@ -320,15 +320,13 @@ automation:
 
 Чтобы проверить голосовые сценарии без открытия двери, до включения автоматизаций запустите прослушивание события `yandex_scenario` на вкладке «События» в инструментах разработчика. Произнесите обе команды и сверьте `scenario_name` с именами выше.
 
-Дверей несколько — впишите события звонка всех дверей в триггер первой автоматизации, по одному в строке. Больше ничего вписывать не нужно: замок звонившей двери сценарий берёт с её устройства и запоминает в момент звонка, а идёт ли звонок, узнаёт у интеграции. Поэтому «Алиса, открой» открывает дверь, что звонила последней, даже если после звонка перезагрузилась интеграция.
+Дверей несколько — впишите события звонка всех дверей в триггер первой автоматизации, по одному в строке. Больше ничего вписывать не нужно: при новом звонке сценарий сразу сбрасывает прежнюю дверь, а замок новой двери запоминает только после подтверждения начала речи на всех указанных колонках. Если хотя бы одна колонка недоступна или за три секунды не удалось подтвердить начало речи на всех колонках, голосовое открытие для этого вызова останется выключенным. Открыть дверь можно в Home Assistant. Идёт ли звонок, сценарий узнаёт у интеграции, поэтому «Алиса, открой» работает для объявленной двери даже после перезагрузки интеграции.
 
-Колонок несколько — перечислите их так же, по одной в строке вместо `media_player.YOUR_STATION`: звонок объявят и мелодию сыграют все, а «Алиса, открой» и «Алиса, отбой» выключат её везде.
+Колонок несколько — перечислите их так же, по одной в строке вместо `media_player.YOUR_STATION`: звонок объявят и мелодию сыграют все доступные, а «Алиса, открой» и «Алиса, отбой» выключат её везде.
 
 Перед объявлением автоматизация ставит музыку на паузу и при необходимости повышает громкость до 40 %. После звонка каждая Станция возвращает прежнюю громкость. Музыка продолжится только на тех колонках, где она играла до звонка. Песня может начаться сначала. Для объявления нужен включённый датчик «Состояние вызова» на устройстве двери.
 
 Скрипт `script.doorbell_open_and_confirm` открывает дверь и передаёт Алисе фразу «Открываю». После остановки мелодии автоматизация ждёт до 10 секунд, пока Алиса договорит и доступные колонки перейдут в состояние `IDLE`. Если время истечёт, автоматизация вернёт громкость и пропустит запуск музыки.
-
-После остановки мелодии автоматизация ждёт, пока Алиса закончит говорить и колонки перейдут в состояние `IDLE`. Если за 10 секунд этого не произойдёт, громкость восстановится, а музыка останется на паузе.
 
 ```yaml
 timer:
@@ -338,9 +336,9 @@ timer:
     duration: "00:02:00"
 
 input_text:
-  # Замок двери, что звонила последней: его записывает звонок, открывает
-  # «Алиса, открой». Само поле дверь не открывает: нужен идущий звонок
-  # или таймер выше
+  # Замок двери, что звонила последней и была объявлена на колонке: его
+  # открывает «Алиса, открой». Само поле дверь не открывает: нужен идущий
+  # звонок или таймер выше
   doorbell_last_lock:
     name: "Домофон: замок звонившей двери"
     # ID бывает длиннее 100 символов — предела поля по умолчанию; такой
@@ -354,11 +352,10 @@ script:
     alias: "Домофон: открыть и подтвердить"
     sequence:
       - variables:
-          # Замок двери, что звонила последней, — его запомнила автоматизация 1
-          # в момент звонка. По времени событий звонка или датчиков фазы дверь
-          # не узнать: его сдвигают запоздавший конец прошлого звонка другой
-          # двери и перезагрузка интеграции. Запомненный замок меняет только
-          # новый звонок
+          # Замок двери, что звонила последней и уже объявлена на колонке.
+          # По времени событий звонка или датчиков фазы дверь не узнать: его
+          # сдвигают запоздавший конец прошлого звонка другой двери и
+          # перезагрузка интеграции
           door_lock: "{{ states('input_text.doorbell_last_lock') }}"
           # Идёт ли звонок: фаза вызова у какой-нибудь двери интеграции
           calling: >-
@@ -369,7 +366,10 @@ script:
       - if: >-
           {{ door_lock in integration_entities('elektronny_gorod')
              and door_lock.startswith('lock.')
-             and (calling or is_state('timer.doorbell_voice_open', 'active')) }}
+             and ((calling and device_entities(device_id(door_lock))
+                   | expand | selectattr('state', 'in', ['ringing', 'connecting', 'active'])
+                   | list | count > 0)
+                  or (not calling and is_state('timer.doorbell_voice_open', 'active'))) }}
         then:
           - action: lock.unlock
             target:
@@ -384,6 +384,8 @@ script:
             wait_template: "{{ is_state_attr(speaker, 'alice_state', 'NONE') }}"
             timeout: 3
         else:
+          - condition: template
+            value_template: "{{ not calling }}"
           - action: media_player.play_media
             target:
               entity_id: "{{ speaker }}"
@@ -395,7 +397,7 @@ automation:
   # 1) Звонок с любой из ваших дверей: объявление и мелодия, пока вызов не
   # закончится. Список событий звонка ниже — единственное место, где
   # перечислены двери: всё остальное сценарий находит сам
-  - alias: "Домофон: запомнить дверь для Алисы"
+  - alias: "Домофон: сбросить прошлую дверь при новом звонке"
     mode: restart
     triggers: &doorbell_triggers
       - trigger: state
@@ -416,45 +418,57 @@ automation:
           {% set deadline = as_timestamp(trigger.to_state.attributes.call_invalidated | default(none), none) %}
           {{ deadline is none or deadline > as_timestamp(now()) }}
     actions:
-      # Замок звонившей двери — на том же устройстве, что и её событие звонка
-      - &find_door
-        variables:
-          door_lock: >-
-            {{ device_entities(device_id(trigger.entity_id))
-               | select('match', 'lock\.') | first }}
-      # Запомнить его для «Алиса, открой»: дверь задаёт только звонок
+      # Пока новый вызов не объявлен на колонке, нельзя открыть ни его, ни прошлую дверь
       - action: input_text.set_value
         target:
           entity_id: input_text.doorbell_last_lock
         data:
-          value: "{{ door_lock }}"
+          value: ""
+      - action: timer.cancel
+        target:
+          entity_id: timer.doorbell_voice_open
 
-  # Следующий вызов ждёт возврата громкости, но замок выше меняется сразу.
+  # Объявления идут по очереди; замок записывается только после подтверждения
+  # начала речи на всех указанных колонках.
   - alias: "Домофон: Алиса объявляет звонок"
     mode: queued
     triggers: *doorbell_triggers
     conditions: *doorbell_conditions
     actions:
-      - *find_door
+      # Замок звонившей двери — на том же устройстве, что и её событие звонка
       - variables:
+          door_lock: >-
+            {{ device_entities(device_id(trigger.entity_id))
+               | select('match', 'lock\.') | first | default('') }}
           call_sensors: >-
             {{ device_entities(device_id(trigger.entity_id)) | select('match', 'sensor\.') | list }}
+      # Если в очереди уже стоит более новый звонок или у двери нет замка, уступаем
+      - condition: template
+        value_template: >-
+          {{ door_lock.startswith('lock.')
+             and state_attr(this.entity_id, 'current') | int(1) == 1 }}
       - alias: "Убедиться, что вызов ещё идёт"
         wait_template: &still_ringing >-
+          {% set deadline = as_timestamp(trigger.to_state.attributes.call_invalidated | default(none), none) %}
           {{ not is_state(door_lock, 'unlocked')
              and states(trigger.entity_id) == trigger.to_state.state
              and state_attr(trigger.entity_id, 'event_type') == 'ring'
-             and call_sensors | select('is_state', 'ringing') | list | count > 0 }}
+             and call_sensors | select('is_state', 'ringing') | list | count > 0
+             and (deadline is none or deadline > as_timestamp(now())) }}
         timeout: 2
         continue_on_timeout: false
       - variables:
-          stations:
+          stations: &doorbell_stations
             - media_player.YOUR_STATION
-          playing: "{{ stations | select('is_state', 'playing') | list }}"
+          available_stations: >-
+            {{ stations | reject('is_state', 'unavailable') | reject('is_state', 'unknown') | list }}
+          playing: "{{ available_stations | select('is_state', 'playing') | list }}"
           quiet: >-
-            {{ expand(stations) | selectattr('attributes.volume_level', 'number')
+            {{ expand(available_stations) | selectattr('attributes.volume_level', 'number')
                | selectattr('attributes.volume_level', 'lt', 0.4) | map(attribute='entity_id') | list }}
           volumes: "{{ dict(zip(quiet, quiet | map('state_attr', 'volume_level'))) }}"
+      - condition: template
+        value_template: "{{ available_stations | count > 0 }}"
       - if: "{{ playing | count > 0 }}"
         then:
           - action: media_player.media_pause
@@ -473,41 +487,68 @@ automation:
             continue_on_error: true
             target: {entity_id: "{{ raised }}"}
             data: {volume_level: 0.4}
-      - if: *still_ringing
+      - variables:
+          notified: []
+      - if:
+          - *still_ringing
+          - "{{ state_attr(this.entity_id, 'current') == 1 }}"
         then:
-          - action: media_player.play_media
-            continue_on_error: true
-            target:
-              entity_id: "{{ stations }}"
-            data:
-              media_content_type: text
-              media_content_id: "Звонок в домофон. {{ trigger.to_state.attributes.gate_name }}"
-      - alias: "Дать Алисе время на объявление, если вызов ещё идёт"
-        wait_template: &ring_finished >-
-          {{ is_state(door_lock, 'unlocked')
-             or states(trigger.entity_id) != trigger.to_state.state
-             or state_attr(trigger.entity_id, 'event_type') != 'ring'
-             or call_sensors | select('is_state', 'ringing') | list | count == 0 }}
-        timeout: 3
-      - if: "{{ not wait.completed }}"
+          - repeat:
+              for_each: "{{ available_stations }}"
+              sequence:
+                - sequence:
+                    - action: media_player.play_media
+                      target:
+                        entity_id: "{{ repeat.item }}"
+                      data:
+                        media_content_type: text
+                        media_content_id: "Звонок в домофон. {{ trigger.to_state.attributes.gate_name }}"
+                    - variables:
+                        notified: "{{ notified + [repeat.item] }}"
+                  continue_on_error: true
+      - if: "{{ notified | count > 0 }}"
         then:
-          - action: media_player.play_media
-            continue_on_error: true
-            target:
-              entity_id: "{{ stations }}"
-            data:
-              media_content_type: music
-              media_content_id: "media-source://media_source/local/doorbell_ring.mp3"
-          - alias: "Дождаться открытия двери, ответа или отбоя"
-            wait_template: *ring_finished
-            timeout: 75
-          - action: media_player.media_stop
-            continue_on_error: true
-            target:
-              entity_id: "{{ stations }}"
-          - alias: "Дождаться остановки мелодии"
-            wait_template: "{{ stations | select('is_state', 'playing') | list | count == 0 }}"
+          - alias: "Дождаться начала речи на колонках"
+            wait_template: >-
+              {{ notified | reject('is_state_attr', 'alice_state', 'NONE') | list | count == 0
+                 or state_attr(this.entity_id, 'current') > 1 }}
             timeout: 3
+          - if:
+              - "{{ wait.completed and notified | count == stations | count and state_attr(this.entity_id, 'current') == 1 }}"
+              - *still_ringing
+            then:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.doorbell_last_lock
+                data:
+                  value: "{{ door_lock }}"
+          - alias: "Дать Алисе время на объявление, если вызов ещё идёт"
+            wait_template: &ring_finished >-
+              {{ is_state(door_lock, 'unlocked')
+                 or states(trigger.entity_id) != trigger.to_state.state
+                 or state_attr(trigger.entity_id, 'event_type') != 'ring'
+                 or call_sensors | select('is_state', 'ringing') | list | count == 0
+                 or state_attr(this.entity_id, 'current') | int(1) > 1 }}
+            timeout: 3
+          - if: "{{ not wait.completed }}"
+            then:
+              - action: media_player.play_media
+                continue_on_error: true
+                target:
+                  entity_id: "{{ stations }}"
+                data:
+                  media_content_type: music
+                  media_content_id: "media-source://media_source/local/doorbell_ring.mp3"
+              - alias: "Дождаться открытия двери, ответа или отбоя"
+                wait_template: *ring_finished
+                timeout: 75
+              - action: media_player.media_stop
+                continue_on_error: true
+                target:
+                  entity_id: "{{ stations }}"
+              - alias: "Дождаться остановки мелодии"
+                wait_template: "{{ stations | select('is_state', 'playing') | list | count == 0 }}"
+                timeout: 3
       - alias: "Дождаться окончания ответа Алисы"
         wait_template: >-
           {{ is_state('script.doorbell_open_and_confirm', 'off')
@@ -544,6 +585,10 @@ automation:
         event_type: yandex_scenario
         event_data:
           scenario_name: Домофон открыть
+    variables:
+      stations: *doorbell_stations
+    conditions:
+      - "{{ trigger.event.data.entity_id | default('') in stations }}"
     actions:
       - action: script.doorbell_open_and_confirm
         data:
