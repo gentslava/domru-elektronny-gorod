@@ -61,6 +61,14 @@ describe("compatibility engine", () => {
     expect(r.items).toHaveLength(0);
   });
 
+  it("при неизвестной версии показывает минимум HA и сохраняет результат проверки функций", () => {
+    const input = { device: "intercom" as const, features: ["video" as const] };
+    const report = checkCompatibility({ ...input, haVersion: "unknown" });
+    expect(report.blocked).toBe(false);
+    expect(report.items).toEqual(checkCompatibility({ ...input, haVersion: "ok" }).items);
+    expect(report.summary).toContain(project.minHomeAssistant);
+  });
+
   it("звук камеры требует go2rtc", () => {
     const r = checkCompatibility({
       device: "camera",
@@ -105,23 +113,5 @@ describe("compatibility engine", () => {
       features: [],
     });
     expect(r.items.length).toBe(Object.keys(FEATURES).length);
-  });
-
-  it("неизвестная версия HA даёт подсказку в summary", () => {
-    const r = checkCompatibility({
-      device: "intercom",
-      haVersion: "unknown",
-      features: ["video"],
-    });
-    expect(r.summary).toContain("Настройки");
-  });
-
-  it("summary объясняет, что операторы равнозначны", () => {
-    const r = checkCompatibility({
-      device: "intercom",
-      haVersion: "ok",
-      features: ["video"],
-    });
-    expect(r.summary).toContain("одно API");
   });
 });

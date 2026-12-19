@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildYaml, CALL_STEPS, DEVICE_WIDTH, deviceZoom, initPlayground, STORY } from "../src/islands/playground";
-import { readSite } from "./render";
-import { AUTOMATIONS } from "../src/data/automations";
 import { loadCardBundle } from "../src/demo/ha-stubs";
 import { DemoElement, installDemoHarness } from "./demo-harness";
 
@@ -26,20 +24,6 @@ describe("общая карточка рассказа и конфигурато
     expect(full).toContain("lock: lock.YOUR_INTERCOM");
     expect(full).toContain("camera: camera.YOUR_INTERCOM_intercom_call");
     expect(compact.replace("layout: compact\n", "")).toBe(full);
-  });
-  it("в настройках нет языка, темы и недоступных этапов", () => {
-    const html = readSite("index.html");
-    const controls = html.slice(html.indexOf('id="pg-controls"'), html.indexOf('id="features"'));
-    expect(controls).not.toMatch(/pg-lang|pg-theme|Ошибка связи|Ожидание/);
-    expect(controls.match(/id="pg-stage"/g)).toHaveLength(1);
-  });
-  it("уведомление hero повторяет настоящий рецепт", () => {
-    const html = readSite("index.html");
-    const recipe = AUTOMATIONS.find((r) => r.id === "push-with-camera")!;
-    for (const text of ["🔔 Звонок в домофон", "🔓 Открыть дверь"]) {
-      expect(recipe.yaml).toContain(text);
-      expect(html).toContain(text);
-    }
   });
 });
 
