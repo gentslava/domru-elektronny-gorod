@@ -313,9 +313,6 @@ describe("страница сценария", () => {
     expect(codeText(code)).toContain(
       "        entity_id:\n          - event.podezd_doorbell_call\n          - event.kalitka_doorbell_call\n        # восстановление",
     );
-    expect(codeText(code)).toContain(
-      "        target:\n          entity_id:\n            - media_player.stantsiia_kukhnia\n            - media_player.stantsiia_spalnia\n        data:",
-    );
     const shown = marks(code);
     const targets = station.yaml.split(STATION).length - 1;
     for (const id of TWO_SPEAKERS.split("\n")) expect(shown.filter((m) => m === id)).toHaveLength(targets);
@@ -326,7 +323,7 @@ describe("страница сценария", () => {
     expect(codeText(code)).toContain("scenario_name: Домофон открыть");
     // Строка на каждый перевод строки, с висячим отступом новой строки списка.
     const lines = [...code.querySelectorAll<HTMLElement>("pre code .cl")];
-    // Вторая дверь — пункт в триггере, вторая колонка — пункт у каждой цели.
+    // Вторая дверь — пункт в триггере, вторая колонка — пункт общего списка.
     expect(lines).toHaveLength(station.yaml.split("\n").length + 1 + targets);
     expect(lines.map((l) => l.textContent).join("")).toBe(expected);
     const second = lines.find((l) => l.textContent === "          - event.kalitka_doorbell_call\n")!;
@@ -804,6 +801,63 @@ describe("хранилище — чужие данные", () => {
     localStorage.setItem(KEY, "{не json");
     await load();
     expect(fill.entityValues()).toEqual({});
+  });
+
+  it("мигрирует прежний ключ sensor.elektronny_gorod_balance без потери нового и без воскрешения после сброса", async () => {
+    const balance = AUTOMATIONS.find((r) => r.id === "low-balance")!;
+    const OLD = "sensor.elektronny_gorod_balance";
+    const NEW = "sensor.YOUR_PLACE_account_balance";
+
+    // 1) Старый ключ без нового — переносится, подставляется в рецепт, старый ключ удалён из хранилища.
+    localStorage.setItem(KEY, JSON.stringify({ [OLD]: "sensor.my_account" }));
+    const mod = await load();
+    expect(mod.entityValues()).toEqual({ [NEW]: "sensor.my_account" });
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ [NEW]: "sensor.my_account" });
+    expect(mod.applyEntities(balance.yaml, balance.entities, mod.entityValues())).toContain("entity_id: sensor.my_account");
+    const page = await scenarioPage(balance);
+    expect(input(page, NEW).value).toBe("sensor.my_account");
+    expect(codeText(page)).toContain("entity_id: sensor.my_account");
+
+    // 2) Старый ключ без домена тоже нормализуется при миграции через reloadEntities.
+    localStorage.setItem(KEY, JSON.stringify({ [OLD]: "dom_balance" }));
+    fill.reloadEntities();
+    expect(fill.entityValues()).toEqual({ [NEW]: "sensor.dom_balance" });
+    expect(codeText(page)).toContain("entity_id: sensor.dom_balance");
+
+    // 3) Если новый ключ уже сохранён — он не перезаписывается (в любом порядке ключей).
+    for (const stored of [
+      { [OLD]: "sensor.old_balance", [NEW]: "sensor.new_balance" },
+      { [NEW]: "sensor.new_balance", [OLD]: "sensor.old_balance" },
+    ]) {
+      localStorage.setItem(KEY, JSON.stringify(stored));
+      fill.reloadEntities();
+      expect(fill.entityValues()).toEqual({ [NEW]: "sensor.new_balance" });
+      expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ [NEW]: "sensor.new_balance" });
+    }
+
+    // 4) После сброса или очистки поля старый ключ не воскресает после перезагрузки.
+    localStorage.setItem(KEY, JSON.stringify({ [OLD]: "sensor.my_account", [LOCK]: "lock.podezd" }));
+    fill.reloadEntities();
+    fill.setEntity(NEW, null);
+    fill.reloadEntities();
+    expect(fill.entityValues()).toEqual({ [LOCK]: "lock.podezd" });
+
+    localStorage.setItem(KEY, JSON.stringify({ [OLD]: "sensor.my_account" }));
+    fill.reloadEntities();
+    fill.resetEntities();
+    await load();
+    expect(fill.entityValues()).toEqual({});
+    expect(localStorage.getItem(KEY)).toBeNull();
+
+    // 5) Невалидные старые данные отбрасываются и не попадают в рецепт.
+    for (const bad of ["camera.wrong", "<img src=x>", "sensor.a\nsensor.b", 42]) {
+      localStorage.setItem(KEY, JSON.stringify({ [OLD]: bad }));
+      fill.reloadEntities();
+      expect(fill.entityValues(), String(bad)).toEqual({});
+      expect(fill.applyEntities(balance.yaml, balance.entities, fill.entityValues())).toContain(
+        "entity_id: sensor.YOUR_PLACE_account_balance",
+      );
+    }
   });
 
   it("без хранилища подстановка работает до перезагрузки", async () => {

@@ -1,4 +1,4 @@
-Status: Active Owner: Security & Privacy Agent Last reviewed: 2026-12-08 (S-36: call stream sources in go2rtc YAML, remediation-in-review on `fix/call-stream-put`; S-37: go2rtc credentials in camera stream_source via HA core provider, accepted; 2026-12-07: release 5.0.0: S-14 remainder resolved via PR #122, S-31 profile-type wording; 2026-11-30: pre-release review 4.1.0..2d065a9: S-31..S-35, S-14 text corrected, archive link boundary and absolute session lifetime in S-21, S-25 method revised; CodeRabbit on PR #115: S-32 shape-1 request id)
+Status: Active Owner: Security & Privacy Agent Last reviewed: 2026-12-19 (A-166, автоматизации домофона. S-36: call stream sources in go2rtc YAML, remediation-in-review on `fix/call-stream-put`; S-37: go2rtc credentials in camera stream_source via HA core provider, accepted; 2026-12-07: release 5.0.0: S-14 remainder resolved via PR #122, S-31 profile-type wording; 2026-11-30: pre-release review 4.1.0..2d065a9: S-31..S-35, S-14 text corrected, archive link boundary and absolute session lifetime in S-21, S-25 method revised; CodeRabbit on PR #115: S-32 shape-1 request id)
 
 Source files:
 - `custom_components/elektronny_gorod/config_flow.py`
@@ -65,6 +65,7 @@ Quality gates:
 | S-35 | ✅ RESOLVED (PR #115) | настоящие accountId/subscriberId абонента из HAR в тестах и комментарии production-кода, forpost-идентификаторы и время события в `api-reference.md` → синтетические (`0dae1b0` и коммит переаттестации) |
 | S-36 | 🟡 REMEDIATION-IN-REVIEW | источники стрима вызова в YAML go2rtc без токена оператора и пароля go2rtc (`fix/call-stream-put`, A-157) |
 | S-37 | 🟢 ACCEPTED P2 | пароль go2rtc в `stream_source()` камер → go2rtc-провайдер ядра пишет его в свой YAML, ошибка регистрации — в журнал; вне контроля интеграции |
+| S-38 | 🟡 REMEDIATION-IN-REVIEW P1 | открытие по устаревшей кнопке уведомления (A-166) |
 
 ## P0 — критичные утечки (все RESOLVED)
 
@@ -198,6 +199,12 @@ Quality gates:
 - **Revised 2026-12-06 (`followup/ha-2026-12-minimum`, [A-151](project-audit.md#a-151-вход-по-sms-отказ-оператора-показывался-как-неизвестный-ответ-неверный-код--как-некорректный-формат)):** номера сверяются прямым сравнением, без строковой нормализации из `abc98b4`. Запись и вход хранят их одного типа — `account_id` строкой, `subscriber_id` числом: так их отдают `auth/v2/login` и `subscriber-places`. Прежние версии писали их из профиля, ответа которого в снимках нет, — там типы прямо не наблюдались, опора та же: поля абонента в этих ответах и модель приложения. Миграции эти поля не трогают (evidence — в A-151 Revised 2026-12-06). Записи с переставленными типами не бывает, поэтому тест `test_reauth_matches_account_across_stored_types`, подставлявший её вручную, удалён.
 - **Остаток:** для старых записей без сохранённых `account_id`/`subscriber_id` сверка пропускается до первого успешного повторного входа — этот вход может привязать запись к любому аккаунту. Успешный вход сохраняет оба номера, и со следующего повторного входа сверка работает.
 - **Проверка:** `test_reauth_into_another_account_leaves_entry_untouched`, `test_reauth_of_entry_without_account_ids_still_works`, `test_reauth_fixes_entry_even_if_operator_renamed_account` (`tests/test_config_flow.py`); перевод abort-причины — в трёх файлах переводов.
+
+### S-38. Кнопка открытия из устаревшего уведомления
+
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** (A-166).
+- В [контроллере экрана](../../blueprints/automation/elektronny_gorod/doorbell_screen_controller.yaml) открытие по кнопке разрешено до ответа по SIP и только для активного замка интеграции. Проверка относится к двери. Два вызова той же панели по ID замка не различаются.
+- В [тестах](../../tests/test_doorbell_blueprints.py) проверяется, что старая кнопка другой двери, неизвестная сущность и команда после ответа не вызывают `lock.unlock`. Реальные замки в тестах не используются.
 
 ## P2 — желательно
 

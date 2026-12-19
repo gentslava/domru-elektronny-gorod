@@ -1,25 +1,14 @@
 blueprint:
   name: Электронный город — вызов домофона на экран (пуш + экран вызова)
   description: >
-    Канонический сценарий «экран вызова» для ОДНОЙ двери домофона.
+    При звонке запоминает дверь и отправляет уведомление. Сначала приходят
+    текст и кнопка «Открыть дверь», затем добавляется снимок. Тап по уведомлению
+    открывает экран вызова. При ответе уведомление исчезает, а экран остаётся
+    до конца разговора.
 
-    При входящем вызове (event-сущность стреляет `ring`):
-    • выставляет активную дверь в input_text (его читает дашборд экрана вызова);
-    • шлёт actionable-пуш двухэтапно — №1 мгновенно (без картинки), №2 тем же
-      `tag` со снимком камеры (Companion грузит картинку ДО показа, поэтому снимок
-      идёт вторым шагом ~через 1-2с). Тап по пушу открывает экран `/doorbell-call/call`
-      в Home Assistant (видео + звук гостя + ответить/говорить — на экране). Кнопка
-      «Открыть дверь» (`OPEN_<lock>`) открывает замок, не открывая экран.
-
-    При завершении вызова (`ended`, если SIP-разговор не активен) — гасит экран
-    (чистит input_text) и снимает пуш (`clear_notification`).
-
-    Обработчик кнопки «Открыть», SIP-состояние и сброс при старте HA вынесены в
-    blueprint `doorbell_screen_controller.yaml` (один на всю систему).
-
-    Инстанцируйте этот blueprint по разу на каждую дверь. На несколько телефонов —
-    укажите notify-группу или создайте по инстансу на телефон. Требует Home Assistant
-    Companion App. Хелперы — examples/doorbell-screen-helpers.yaml.
+    Создайте по одной автоматизации на каждую пару двери и телефона с Home
+    Assistant Companion App. Для всех дверей нужен один общий контроллер
+    `doorbell_screen_controller.yaml` и одна пара хелперов.
   domain: automation
   author: elektronny_gorod
   input:
@@ -53,7 +42,8 @@ blueprint:
       name: Хелпер активной двери (input_text)
       description: >
         Общий input_text, в который пишется активный замок. Дашборд экрана вызова
-        выбирает блок двери по его значению. Один на всю систему (см. хелперы).
+        выбирает блок двери по его значению. Один на всю систему (см. хелперы);
+        при создании через UI задайте min: 0, max: 255 и оставьте pattern пустым.
       selector:
         entity:
           filter:
@@ -70,45 +60,83 @@ blueprint:
     notify_device:
       name: Телефон для уведомления
       description: >
-        Устройство с Home Assistant Companion App. Для нескольких телефонов —
-        notify-группа или отдельный инстанс blueprint на каждый.
+        Выберите телефон с Home Assistant Companion App. Для другого телефона
+        создайте ещё одну автоматизацию с теми же хелперами.
       selector:
         device:
           integration: mobile_app
     dashboard_path:
       name: Путь экрана вызова
-      description: clickAction по пушу открывает этот путь в Home Assistant.
+      description: Тап по уведомлению открывает этот путь в Home Assistant.
       default: /doorbell-call/call
       selector:
         text:
 
-# queued: ring и последующий ended одной двери обрабатываются по очереди
-# (исключаем гонку за общий input_text).
-mode: queued
+# Отбой или смена двери очищает активный замок сразу, не дожидаясь сетевой доставки пуша.
+mode: parallel
 max: 10
 
 variables:
+  doorbell_event: !input doorbell_event
   camera_entity: !input camera_entity
   lock_entity: !input lock_entity
+  active_lock: !input active_lock_helper
+  sip_active: !input sip_active_helper
   dashboard_path: !input dashboard_path
-  # Общий tag — связывает пуш и его снятие (clear_notification).
-  notification_tag: eg_doorbell_call
 
 triggers:
   - trigger: state
     entity_id: !input doorbell_event
+    not_from: [unavailable, unknown]
+
+conditions:
+  - "{{ trigger.from_state is not none and trigger.to_state is not none }}"
+  - condition: state
+    entity_id: !input sip_active_helper
+    state: "off"
 
 actions:
-  - choose:
-      # Входящий вызов → активная дверь + двухэтапный actionable-пуш.
-      - conditions:
-          - "{{ trigger.to_state.attributes.event_type | default('') == 'ring' }}"
-        sequence:
-          - action: input_text.set_value
-            target:
-              entity_id: !input active_lock_helper
+  - if: "{{ trigger.to_state.attributes.event_type | default('') == 'ended' }}"
+    then:
+      - condition: template
+        value_template: "{{ is_state(active_lock, lock_entity) }}"
+      - action: input_text.set_value
+        target:
+          entity_id: !input active_lock_helper
+        data:
+          value: ""
+      - stop: "Вызов завершён"
+
+  - condition: template
+    value_template: >-
+      {% set attrs = trigger.to_state.attributes %}
+      {% set deadline = as_timestamp(attrs.call_invalidated | default(none), none) %}
+      {{ attrs.event_type | default('') == 'ring'
+         and (deadline is none or deadline > as_timestamp(now())) }}
+  - variables:
+      # У каждого звонка собственная метка, общая для обоих этапов доставки.
+      notification_tag: "eg_doorbell_call_{{ lock_entity }}_{{ trigger.to_state.state }}"
+  - action: input_text.set_value
+    target:
+      entity_id: !input active_lock_helper
+    data:
+      value: "{{ lock_entity }}"
+  - parallel:
+      - sequence:
+          # Даже если телефон ещё ждёт первый пуш, экран уже можно закрыть.
+          - wait_template: &finished >-
+              {{ not is_state(active_lock, lock_entity)
+                 or is_state(sip_active, 'on')
+                 or states(doorbell_event) != trigger.to_state.state }}
+          - &clear
+            device_id: !input notify_device
+            domain: mobile_app
+            type: notify
+            continue_on_error: true
+            message: clear_notification
             data:
-              value: "{{ lock_entity }}"
+              tag: "{{ notification_tag }}"
+      - sequence:
           # №1 — мгновенно, без картинки.
           - device_id: !input notify_device
             domain: mobile_app
@@ -117,10 +145,10 @@ actions:
             title: "🔔 Вызов домофона"
             message: >-
               {{ trigger.to_state.attributes.gate_name | default('Кто-то у двери') }}
-              {%- if trigger.to_state.attributes.apartment %} · кв. {{ trigger.to_state.attributes.apartment }}{%- endif %}
+              {%- if trigger.to_state.attributes.apartment | default(none) %} · кв. {{ trigger.to_state.attributes.apartment }}{%- endif %}
             data:
               tag: "{{ notification_tag }}"
-              persistent: true
+              url: "{{ dashboard_path }}"
               clickAction: "{{ dashboard_path }}"
               # Android — высокий приоритет, отдельный канал (звонко-подобно).
               channel: "Вызов домофона"
@@ -133,50 +161,37 @@ actions:
               actions:
                 - action: "OPEN_{{ lock_entity }}"
                   title: "🔓 Открыть дверь"
-          # №2 — тем же tag со снимком камеры (обновляет уже пришедшее уведомление).
-          - device_id: !input notify_device
-            domain: mobile_app
-            type: notify
-            continue_on_error: true
-            title: "🔔 Вызов домофона"
-            message: >-
-              {{ trigger.to_state.attributes.gate_name | default('Кто-то у двери') }}
-              {%- if trigger.to_state.attributes.apartment %} · кв. {{ trigger.to_state.attributes.apartment }}{%- endif %}
-            data:
-              tag: "{{ notification_tag }}"
-              persistent: true
-              image: "/api/camera_proxy/{{ camera_entity }}"
-              clickAction: "{{ dashboard_path }}"
-              channel: "Вызов домофона"
-              importance: high
-              priority: high
-              # Второй пуш не звенит повторно (обновляет первый по tag).
-              alert_once: true
-              ttl: 0
-              push:
-                interruption-level: time-sensitive
-              actions:
-                - action: "OPEN_{{ lock_entity }}"
-                  title: "🔓 Открыть дверь"
-
-      # Завершение вызова (если SIP-разговор не активен) → погасить экран + снять пуш.
-      # from_state is not none — отсекаем baseline/restore `ended` на старте HA.
-      - conditions:
-          - "{{ trigger.from_state is not none and trigger.to_state.attributes.event_type | default('') == 'ended' }}"
-          - condition: state
-            entity_id: !input sip_active_helper
-            state: "off"
-        sequence:
-          - action: input_text.set_value
-            target:
-              entity_id: !input active_lock_helper
-            data:
-              value: ""
-          # Companion: снять висящее уведомление по tag.
-          - device_id: !input notify_device
-            domain: mobile_app
-            type: notify
-            continue_on_error: true
-            message: "clear_notification"
-            data:
-              tag: "{{ notification_tag }}"
+          - if: >-
+              {{ is_state(active_lock, lock_entity)
+                 and is_state(sip_active, 'off')
+                 and states(doorbell_event) == trigger.to_state.state }}
+            then:
+              # №2 — тем же tag со снимком камеры (обновляет уже пришедшее уведомление).
+              - device_id: !input notify_device
+                domain: mobile_app
+                type: notify
+                continue_on_error: true
+                title: "🔔 Вызов домофона"
+                message: >-
+                  {{ trigger.to_state.attributes.gate_name | default('Кто-то у двери') }}
+                  {%- if trigger.to_state.attributes.apartment | default(none) %} · кв. {{ trigger.to_state.attributes.apartment }}{%- endif %}
+                data:
+                  tag: "{{ notification_tag }}"
+                  image: "/api/camera_proxy/{{ camera_entity }}"
+                  url: "{{ dashboard_path }}"
+                  clickAction: "{{ dashboard_path }}"
+                  channel: "Вызов домофона"
+                  importance: high
+                  priority: high
+                  # Второй пуш не звенит повторно (обновляет первый по tag).
+                  alert_once: true
+                  ttl: 0
+                  push:
+                    interruption-level: time-sensitive
+                  actions:
+                    - action: "OPEN_{{ lock_entity }}"
+                      title: "🔓 Открыть дверь"
+          # Отбой во время доставки: убрать опоздавший текст или снимок.
+          - if: *finished
+            then:
+              - *clear

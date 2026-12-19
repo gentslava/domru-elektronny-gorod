@@ -9,7 +9,7 @@ blueprint:
       input_boolean (`active: true` → on, `false` → off). На конце разговора также
       чистит input_text активной двери (экран ведётся по SIP, а не по FCM-окну).
     • Кнопка «Открыть дверь» из пуша — `mobile_app_notification_action` с action
-      `OPEN_<lock>` → `lock.unlock` соответствующего замка. Ограничено замками
+      `OPEN_<lock>` → `lock.unlock` активной двери. Ограничено замками
       интеграции «Дом.ру и Электронный город» (`integration_entities('elektronny_gorod')`) —
       push-кнопка не может открыть посторонние замки Home Assistant.
     • Сброс при старте HA — input_boolean restore'ит состояние; после рестарта во
@@ -34,8 +34,12 @@ blueprint:
           filter:
             - domain: input_boolean
 
-mode: queued
+# Сетевой запрос открытия двери не задерживает изменение фазы SIP.
+mode: parallel
 max: 10
+
+variables:
+  active_lock: !input active_lock_helper
 
 triggers:
   - trigger: event
@@ -62,23 +66,28 @@ actions:
                 target:
                   entity_id: !input sip_active_helper
             else:
-              - action: input_boolean.turn_off
-                target:
-                  entity_id: !input sip_active_helper
               - action: input_text.set_value
                 target:
                   entity_id: !input active_lock_helper
                 data:
                   value: ""
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: !input sip_active_helper
 
       # Кнопка «Открыть дверь» из пуша (OPEN_<lock>) → unlock замка.
       # Ограничено замками интеграции — посторонние lock.* по push-кнопке не открыть.
       - conditions:
           - condition: trigger
             id: open
+          - condition: state
+            entity_id: !input sip_active_helper
+            state: "off"
           - >-
-            {{ (trigger.event.data.action | default('')).startswith('OPEN_lock.')
-               and trigger.event.data.action[5:] in integration_entities('elektronny_gorod') }}
+            {% set action = trigger.event.data.action | default('') %}
+            {{ action is string and action.startswith('OPEN_lock.')
+               and is_state(active_lock, action[5:])
+               and action[5:] in integration_entities('elektronny_gorod') }}
         sequence:
           - action: lock.unlock
             target:
