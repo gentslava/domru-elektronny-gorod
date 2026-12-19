@@ -482,15 +482,17 @@ describe("блок кода", () => {
 });
 
 describe("мастер: кнопка Marketplace в плане", () => {
-  it("считается установкой — data-track=cta_install", () => {
+  it("доходит до установки без ввода учётных данных и отмечает переход в Marketplace", () => {
     document.body.innerHTML = `<div id="wiz-questions"></div><div id="wiz-plan" hidden></div>`;
     initWizard();
     const plan = document.getElementById("wiz-plan")!;
     for (let i = 0; i < 10 && plan.hidden; i++) {
+      expect(document.querySelector("#wiz-questions :is(input, textarea, [contenteditable=true])")).toBeNull();
       document.querySelector<HTMLButtonElement>("#wiz-questions .quiz-b button")!.click();
     }
     expect(plan.hidden).toBe(false);
 
+    expect(plan.querySelector("input, textarea, [contenteditable=true]")).toBeNull();
     const marketplace = plan.querySelector<HTMLAnchorElement>("a[href*='hacs_repository']");
     expect(marketplace).not.toBeNull();
     expect(marketplace?.dataset.track).toBe("cta_install");

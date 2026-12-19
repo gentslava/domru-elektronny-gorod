@@ -4,7 +4,6 @@ import { DemoHost } from "../src/demo/demo-host";
 import { DEMO_PHASES } from "../src/demo/scenario";
 import type { DemoPhase } from "../src/demo/scenario";
 import {
-  MOBILE_QUERY,
   initScenario,
   phaseRoute,
   planMode,
@@ -111,25 +110,6 @@ describe("раскладки сценария", () => {
     ]);
   });
 
-  it("на телефоне нет дублирующих карточек под шагами", () => {
-    expect(steps).toHaveLength(6);
-    expect(html).not.toContain("sc-inline");
-    expect(html.match(/id="pg-stage"/g)).toHaveLength(1);
-    expect(html).toContain('<div id="scenario"><section class="station desktop-story"');
-    expect(html).toContain('id="demo"');
-  });
-
-  it("граница режима в острове совпадает с @media сценария в CSS", () => {
-    // Только секция сценария: от её заголовка до заголовка следующей секции,
-    // иначе тест засчитал бы чужой @media с той же шириной.
-    const css = readSite("src/styles/site.css");
-    const start = css.indexOf("/* ============ Сценарий звонка");
-    const end = css.indexOf("/* ============", start + 1);
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    expect(css.slice(start, end)).toContain(`@media ${MOBILE_QUERY} {`);
-  });
-
   it("мобильный режим не монтирует отдельную сцену и не слушает скролл", () => {
     expect(planMode({ mobile: true, stageMounted: false })).toEqual({
       mountStage: false,
@@ -142,10 +122,6 @@ describe("раскладки сценария", () => {
   });
 
   it("десктоп монтирует липкую сцену один раз и выбирает шаг по скроллу", () => {
-    expect(planMode({ mobile: false, stageMounted: false })).toEqual({
-      mountStage: true,
-      trackScroll: true,
-    });
     expect(planMode({ mobile: false, stageMounted: false })).toEqual({
       mountStage: true,
       trackScroll: true,

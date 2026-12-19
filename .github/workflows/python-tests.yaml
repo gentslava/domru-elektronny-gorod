@@ -6,6 +6,8 @@ on:
       - master
     paths:
       - 'custom_components/**'
+      - 'blueprints/**'
+      - 'website/src/data/automations.ts'
       - 'tests/**'
       - 'pytest.ini'
       - 'requirements_test.txt'
@@ -15,6 +17,8 @@ on:
   pull_request:
     paths:
       - 'custom_components/**'
+      - 'blueprints/**'
+      - 'website/src/data/automations.ts'
       - 'tests/**'
       - 'pytest.ini'
       - 'requirements_test.txt'
