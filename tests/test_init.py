@@ -599,21 +599,31 @@ async def test_broken_cleanup_at_removal_is_reported(
 
 
 def test_package_import_does_not_pull_media_source() -> None:
-    """A-124: `media_source` тянет camera/stream/media_player — только лениво.
+    """A-124: импорт пакета не тянет `media_source` (даже транзитивно).
 
     Модуль пакета импортируется при каждой загрузке интеграции; поток архива
-    нужен только при выгрузке записи, поэтому импорт — внутри
-    `async_unload_entry`, а не на верхнем уровне.
+    нужен только при выгрузке записи, поэтому импорт ленивый.
     """
-    import ast
+    import os
     from pathlib import Path
+    import subprocess
+    import sys
 
-    import custom_components.elektronny_gorod as package
-
-    tree = ast.parse(Path(package.__file__).read_text(encoding="utf-8"))
-    top_level = [
-        node.module
-        for node in tree.body
-        if isinstance(node, ast.ImportFrom) and node.module
-    ]
-    assert "media_source" not in top_level
+    repo_root = str(Path(__file__).resolve().parents[1])
+    env = {**os.environ, "PYTHONPATH": repo_root}
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, custom_components.elektronny_gorod; "
+                "assert 'custom_components.elektronny_gorod.media_source' not in sys.modules, "
+                "'media_source imported eagerly'"
+            ),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
