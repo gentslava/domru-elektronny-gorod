@@ -1,4 +1,4 @@
-Status: Active Owner: Project Cartographer Agent Last reviewed: 2026-12-08 (ADR-0018: downlink_ws.py, test_downlink_ws.py; 2026-12-01: #117: response_schema.py, neighbor camera tests; 2026-11-26: A-92 HTTP, diagnostics and tests)
+Status: Active Owner: Project Cartographer Agent Last reviewed: 2026-12-19 (исполнение рецептов сайта в HA. 2026-12-08: ADR-0018: downlink_ws.py, test_downlink_ws.py; 2026-12-01: #117: response_schema.py, neighbor camera tests; 2026-11-26: A-92 HTTP, diagnostics and tests)
 
 Source files:
 - `custom_components/elektronny_gorod/**`
@@ -271,6 +271,10 @@ elektronny-gorod/
 | [`tests/test_history.py`](../../tests/test_history.py) | per-source silent baseline, bounded dedup/restart, opt-in camera polling, event routing, partial failures, Store/timer lifecycle и backpressure |
 | [`tests/test_history_ws.py`](../../tests/test_history_ws.py) | entity permission, exact source routing, sanitized previous-page response, page bounds и idempotent registration |
 | [`tests/test_history_translations.py`](../../tests/test_history_translations.py) | parity history event types в source/en/ru translations |
+| [`tests/test_doorbell_blueprints.py`](../../tests/test_doorbell_blueprints.py) | загрузка обоих blueprint, смена двери, кнопка уведомления и завершение вызова |
+| [`tests/test_website_recipes.py`](../../tests/test_website_recipes.py) | сценарии сайта в HA, уведомления, кнопка, громкость, расписание, DND и пороги |
+| [`tests/test_station_recipe.py`](../../tests/test_station_recipe.py) | Станция, управление воспроизведением, доступ к замку и таймер голосового открытия |
+| [`tests/website_recipes.py`](../../tests/website_recipes.py) | чтение YAML из каталога и общие фикстуры HA |
 | [`tests/test_sensor_call_state.py`](../../tests/test_sensor_call_state.py) | `sensor.*_call_state` (Slice 3a): создание, дефолт `idle`, отражение `EVENT_CALL_STATE` (ringing/active + `started_at`/`call_id`), сброс `started_at` на `ended`, игнор чужого AC |
 | [`tests/test_api_push.py`](../../tests/test_api_push.py) | `register_push_device` / `unregister_push_device`: HAR 9.9 body split (`deviceType` только subscriberNotifications), DELETE без `pushToken`, graceful False |
 | [`tests/test_api_camera.py`](../../tests/test_api_camera.py) | HAR 9.9 live-stream contract: `LightStream=0&Format=H264` |

@@ -53,7 +53,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 | Добавить новую entity | `architecture/overview.md` → `architecture/ha-compatibility.md` → `architecture/quality-scale.md` → conventions.md |
 | Изменить config flow | `architecture/overview.md` → `architecture/ha-compatibility.md` → `testing/strategy.md` |
 | Исправить security issue | `audit/security.md` → `audit/project-audit.md` → `decisions/0004-token-redaction.md` |
-| Добавить тест | `testing/strategy.md` → `aidd/runbooks/testing.md` |
+| Добавить, заменить или удалить тест | [Критерии выбора](../.agents/rules/test-coverage.md) → [Примеры](testing/strategy.md#проверка-ценности-теста) → [Проверка](aidd/runbooks/testing.md#проверка-при-замене-теста) |
 | Запланировать релиз | `roadmap.md` → `aidd/quality-gates.md` → `aidd/runbooks/release.md` → latest file in `releases/` (`4.0.1.md`) |
 | Найти, где источник правды | `project/source-of-truth.md` |
 | Понять, какой источник использовать для best practices | `aidd/source-base.md` |
