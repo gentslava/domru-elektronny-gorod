@@ -1164,6 +1164,66 @@ async def test_reauth_with_token_of_another_subscriber_is_wrong_account(
     assert dict(entry.data) == before
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "user_input"),
+    [
+        pytest.param("GET", _LOGIN, {CONF_PHONE: _PHONE_DIGITS}, id="phone"),
+        pytest.param(
+            "GET",
+            _PLACES_PATH,
+            {CONF_ADVANCED: {CONF_ACCESS_TOKEN: "MHAT-pasted"}},
+            id="token",
+        ),
+    ],
+)
+async def test_reauth_operator_refusal_with_message_stays_on_reauth_confirm(
+    hass: HomeAssistant,
+    operator: _Operator,
+    method: str,
+    path: str,
+    user_input: dict[str, Any],
+) -> None:
+    """Отказ оператора с текстом при reauth остаётся на `reauth_confirm` с обоими placeholder-ами."""
+    entry = _stored_entry(hass)
+    operator.reply(
+        method,
+        path,
+        403,
+        {"errorCode": "3", "errorMessage": "Вход запрещён оператором"},
+    )
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {CONF_PHONE: "operator_message"}
+    assert result["description_placeholders"]["account"] == entry.title
+    assert result["description_placeholders"]["message"] == "Вход запрещён оператором"
+
+
+async def test_reauth_single_contract_sms_refusal_stays_on_reauth_confirm(
+    hass: HomeAssistant, operator: _Operator
+) -> None:
+    """Ответ 307 и отказ запроса SMS при reauth остаются на `reauth_confirm` с `{account}`."""
+    entry = _stored_entry(hass)
+    operator.reply("GET", _LOGIN, 307, _CONTRACT)
+    operator.reply("POST", _SMS_REQUEST, 429, {"errorCode": "5"})
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PHONE: _PHONE_DIGITS}
+    )
+
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {CONF_PHONE: "limit_exceeded"}
+    assert result["description_placeholders"]["account"] == entry.title
+    assert "message" not in result["description_placeholders"]
+
+
 async def test_several_subscribers_without_filter_is_drift(
     hass: HomeAssistant, operator: _Operator, caplog: pytest.LogCaptureFixture
 ) -> None:

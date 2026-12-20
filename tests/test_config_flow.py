@@ -38,6 +38,7 @@ from custom_components.elektronny_gorod.const import (
     CONF_GO2RTC_USERNAME,
     CONF_GO2RTC_PASSWORD,
 )
+from custom_components.elektronny_gorod.api import OperatorMessageError
 from custom_components.elektronny_gorod.config_flow import ElektronnyGorodConfigFlow
 from custom_components.elektronny_gorod.go2rtc import Go2RtcValidationResult
 
@@ -935,6 +936,204 @@ async def test_reauth_by_sms_keeps_device_and_takes_new_operator(
     assert stored["phone_model"] == _STORED_UA["phone_model"]
     assert stored["operator_id"] == "5"
     assert entry.data[CONF_OPERATOR_ID] == "5"
+
+
+async def test_reauth_by_password_updates_entry_and_keeps_device(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    """Повторный вход по паролю обновляет запись и сохраняет устройство."""
+    entry = _existing_entry(hass, access_token="OLD_AT")
+    mock_api.query_contracts = AsyncMock(return_value={"password": True})
+    mock_api.verify_password = AsyncMock(
+        return_value={"accessToken": "PW_AT", "refreshToken": "PW_RT", "operatorId": 5}
+    )
+
+    result = await entry.start_reauth_flow(hass)
+    assert result["step_id"] == "reauth_confirm"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PHONE: "+79990000000"}
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "password"
+
+    with patch.object(
+        hass.config_entries, "async_reload", new=AsyncMock(return_value=True)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_PASSWORD: "hunter2"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_ACCESS_TOKEN] == "PW_AT"
+    assert entry.data[CONF_REFRESH_TOKEN] == "PW_RT"
+    assert entry.data[CONF_OPERATOR_ID] == "5"
+    stored = json.loads(entry.data[CONF_USER_AGENT])
+    assert stored["uuid"] == _STORED_UA["uuid"]
+    assert stored["phone_model"] == _STORED_UA["phone_model"]
+    assert stored["operator_id"] == "5"
+
+
+@pytest.mark.parametrize(
+    ("user_input", "setup_error", "expected_error"),
+    [
+        pytest.param({}, None, "invalid_phone", id="empty_submit"),
+        pytest.param({CONF_PHONE: "   "}, None, "invalid_phone", id="blank_phone"),
+        pytest.param(
+            {CONF_PHONE: "+79990000000"},
+            ("query_contracts", ValueError("unregistered")),
+            "unregistered",
+            id="unregistered_phone",
+        ),
+        pytest.param(
+            {CONF_PHONE: "+79990000000"},
+            ("query_contracts_empty", None),
+            "no_contracts",
+            id="no_contracts",
+        ),
+        pytest.param(
+            {CONF_PHONE: "+79990000000"},
+            ("query_contracts", ValueError("waf_blocked")),
+            "waf_blocked",
+            id="phone_waf_blocked",
+        ),
+        pytest.param(
+            {CONF_PHONE: "+79990000000"},
+            ("single_contract_sms", ValueError("limit_exceeded")),
+            "limit_exceeded",
+            id="single_contract_sms_limit",
+        ),
+        pytest.param(
+            {CONF_ADVANCED: {CONF_ACCESS_TOKEN: "BAD_TOKEN"}},
+            ("query_login_subscriber", ValueError("unauthorized")),
+            "unauthorized",
+            id="invalid_token",
+        ),
+        pytest.param(
+            {CONF_ADVANCED: {CONF_ACCESS_TOKEN: "BAD_TOKEN"}},
+            ("query_login_subscriber", ValueError("waf_blocked")),
+            "waf_blocked",
+            id="token_waf_blocked",
+        ),
+    ],
+)
+async def test_reauth_form_errors_stay_on_reauth_confirm_with_account(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    user_input: dict,
+    setup_error: tuple[str, Exception | None] | None,
+    expected_error: str,
+) -> None:
+    """Ошибка на шаге повторного входа остаётся на `reauth_confirm` с `{account}` (A-142)."""
+    entry = _existing_entry(hass, access_token="OLD_AT")
+    if setup_error is not None:
+        kind, err = setup_error
+        if kind == "query_contracts":
+            mock_api.query_contracts = AsyncMock(side_effect=err)
+        elif kind == "query_contracts_empty":
+            mock_api.query_contracts = AsyncMock(
+                return_value={"password": False, "contracts": []}
+            )
+        elif kind == "single_contract_sms":
+            mock_api.query_contracts = AsyncMock(
+                return_value={"password": False, "contracts": [_CONTRACT], "single": True}
+            )
+            mock_api.request_sms_code = AsyncMock(side_effect=err)
+        elif kind == "query_login_subscriber":
+            mock_api.query_login_subscriber = AsyncMock(side_effect=err)
+
+    result = await entry.start_reauth_flow(hass)
+    assert result["step_id"] == "reauth_confirm"
+    assert result["description_placeholders"]["account"] == entry.title
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {CONF_PHONE: expected_error}
+    assert result["description_placeholders"]["account"] == entry.title
+    assert "message" not in result["description_placeholders"]
+
+
+@pytest.mark.parametrize(
+    ("user_input", "failing_method"),
+    [
+        pytest.param({CONF_PHONE: "+79990000000"}, "query_contracts", id="phone"),
+        pytest.param(
+            {CONF_ADVANCED: {CONF_ACCESS_TOKEN: "BAD_TOKEN"}},
+            "query_login_subscriber",
+            id="token",
+        ),
+    ],
+)
+async def test_reauth_operator_message_keeps_account_and_message_placeholders(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    user_input: dict,
+    failing_method: str,
+) -> None:
+    """`OperatorMessageError` в reauth сохраняет `{account}` и добавляет `{message}` (A-142)."""
+    entry = _existing_entry(hass, access_token="OLD_AT")
+    setattr(
+        mock_api,
+        failing_method,
+        AsyncMock(side_effect=OperatorMessageError("Доступ ограничен")),
+    )
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {CONF_PHONE: "operator_message"}
+    assert result["description_placeholders"]["account"] == entry.title
+    assert result["description_placeholders"]["message"] == "Доступ ограничен"
+
+    # Следующая ошибка на той же форме не тащит старый `message`, но держит `account`.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PHONE: "   "}
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {CONF_PHONE: "invalid_phone"}
+    assert result["description_placeholders"]["account"] == entry.title
+    assert "message" not in result["description_placeholders"]
+
+
+async def test_reauth_recovers_after_form_error_and_keeps_device(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    """После ошибки на `reauth_confirm` повторная отправка завершает reauth той же записи."""
+    entry = _existing_entry(hass, access_token="OLD_AT")
+    mock_api.query_contracts = AsyncMock(side_effect=ValueError("waf_blocked"))
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PHONE: "+79990000000"}
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {CONF_PHONE: "waf_blocked"}
+    assert result["description_placeholders"]["account"] == entry.title
+
+    with patch.object(
+        hass.config_entries, "async_reload", new=AsyncMock(return_value=True)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_ADVANCED: {CONF_ACCESS_TOKEN: "FRESH_AT"}}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_ACCESS_TOKEN] == "FRESH_AT"
+    assert json.loads(entry.data[CONF_USER_AGENT])["uuid"] == _STORED_UA["uuid"]
+    assert entry.data[CONF_OPERATOR_ID] == "1"
 
 
 # ─── ServicePipe / WAF (A-92) ───────────────────────────────────────────────
