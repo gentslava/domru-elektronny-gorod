@@ -50,7 +50,7 @@ Quality gates:
 | S-10 | 🟡 REMEDIATION-IN-REVIEW | ограниченные повторы идемпотентных non-auth GET (A-21, `gentslava/fix-http-api-reliability`) |
 | S-30 | ✅ RESOLVED | `CONF_GO2RTC_BASE_URL` внесён в `TO_REDACT` для `diagnostics` (`c146870`, PR #109) |
 | S-16 | 🟡 MITIGATED P3 | отдельные поля логина и пароля go2rtc маскируются; секреты в URL см. S-30 |
-| S-17/S-18 | 🟡 OPEN P3 | сырое логирование body/err в go2rtc.py (не активная утечка) |
+| S-17/S-18 | 🟡 REMEDIATION-IN-REVIEW P3 | сырое логирование body/err в `go2rtc.py` заменено на `HTTP <status>` и `type(err).__name__` (`gentslava/fix-admin-authz-and-go2rtc`) |
 | S-19 | 🟢 ACCEPTED-by-design | uplink AuthZ (любой auth HA-юзер) + AudioBridge `0.0.0.0:<порт от ОС>` LAN-exposure (ADR-0013/A-85) |
 | S-20 | ✅ RESOLVED | production credential-like literal удалён из audit evidence; текущие production credentials не совпадают |
 | S-21 | 🟡 DESIGN GATE | access-key code and private-camera writes; archive URL и guest link — контроли реализованы |
@@ -285,17 +285,19 @@ Quality gates:
 
 ### S-17. go2rtc.py — сырой ClientError в логе (NEW)
 
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-admin-authz-and-go2rtc`.
 - **Файл:** `go2rtc.py:cleanup_go2rtc_stream`.
-- **Код:** `LOGGER.debug("go2rtc cleanup request failed: %s", err)`
+- **Код (было):** `LOGGER.debug("go2rtc cleanup request failed: %s", err)`
 - **Impact:** `str(ClientError)` может содержать URL. В **текущем** flow URL = `{base_url}/api/streams?src=ha_check_<uuid>` (validation cleanup, synthetic stream name, креды в Authorization header а не в URL) → реальной утечки нет. Паттерн фрагильный, противоречит defense-in-depth из `camera.py` (`from None`).
-- **Fix:** логировать `type(err).__name__` вместо `err`. НЕ блокер.
+- **Fix:** логируется только `type(err).__name__` вместо `err`; добавлен sentinel-тест в `tests/test_go2rtc_validate.py`.
 
 ### S-18. go2rtc.py — сырой response body в логе (NEW)
 
-- **Файл:** `go2rtc.py:validate_go2rtc`, `cleanup_go2rtc_stream`.
-- **Код:** `LOGGER.debug("...failed: %s %s", resp.status, body)`
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-admin-authz-and-go2rtc`.
+- **Файл:** `go2rtc.py:_check_go2rtc_streams_writable`, `cleanup_go2rtc_stream`.
+- **Код (было):** `LOGGER.debug("...failed: %s %s", resp.status, body)`
 - **Impact:** body от go2rtc в validation/cleanup flow = echo dummy src (`rtsp://127.0.0.1...` / `ha_check_<uuid>`) без operator-токена → безопасно в текущем использовании. Unbounded body-логирование — фрагильно.
-- **Fix:** логировать только `resp.status`. НЕ блокер.
+- **Fix:** тело ответа больше не читается и не логируется — в debug-лог идёт только `HTTP <resp.status>`; добавлены sentinel-тесты в `tests/test_go2rtc_validate.py`.
 
 ### S-19. Uplink-микрофон: AuthZ + AudioBridge LAN-exposure (ADR-0013, A-85)
 
@@ -436,7 +438,7 @@ Quality gates:
 - [x] **S-16 diagnostics mitigation** — go2rtc credentials входят в `TO_REDACT`; plaintext HA storage остаётся accepted backlog.
 - [ ] **S-21** — применить credential constraints и sentinel tests при реализации оставшихся mobile-app-parity slices (key, private camera); archive и guest закрыты.
 - [ ] S-07 (auto-refresh на 401) — Итерация 3 после подтверждения, когда приложение вызывает refresh (HAR или код приложения, см. A-22).
-- [ ] S-17/S-18 (go2rtc.py raw logging) — P3, defense-in-depth, по мере touch.
+- [ ] S-17/S-18 (go2rtc.py raw logging) — P3, defense-in-depth; `REMEDIATION-IN-REVIEW` на `gentslava/fix-admin-authz-and-go2rtc`.
 - [x] S-31, S-32, S-33, S-35 и reauth-часть S-14 — в `master` через [PR #115](https://github.com/gentslava/elektronny-gorod/pull/115) после аттестации `security-auditor` на финальном candidate.
 - [ ] S-10 / S-34 / S-39 (bounded GET retry, транспортный sentinel временного доступа, удаление сырого `response.reason`) — REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`.
 - [x] Остаток S-14 (ручное повторное добавление) — в `master` через [PR #122](https://github.com/gentslava/domru-elektronny-gorod/pull/122) после аттестации `security-auditor` на candidate `a4a7190`.

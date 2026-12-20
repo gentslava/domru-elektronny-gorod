@@ -1548,11 +1548,11 @@ Quality gates:
 
 ### A-143. Отказ не-администратору поднимается как `ServiceValidationError`
 
-- **Status:** 🔴 **OPEN** — `ha-expert`, пред-релизное ревью 2026-11-30.
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-admin-authz-and-go2rtc` (исходно открыт `ha-expert`, пред-релизное ревью 2026-11-30).
 - **Severity:** **P3** — расхождение с конвенцией HA.
-- **Area:** `__init__.py` (`create_home_invite`, `*_temporary_access`).
-- **Evidence:** отказ по правам (`invite_requires_admin`, `temp_access_requires_admin`) поднимается как `ServiceValidationError`; ядро для этого случая использует `homeassistant.exceptions.Unauthorized`, по которому фронтенд и WebSocket различают «нет прав» и «неверный ввод».
-- **Recommended fix:** `Unauthorized` с сохранением переведённого текста причины; проверить, что перевод доходит до пользователя.
+- **Area:** `__init__.py` (`_require_admin`, `create_home_invite`, `*_temporary_access`), `strings.json`, `translations/{ru,en}.json`.
+- **Evidence:** отказ по правам (`invite_requires_admin`, `temp_access_requires_admin`) поднимался как `ServiceValidationError`; ядро для этого случая использует `homeassistant.exceptions.Unauthorized(context=call.context)`, по которому ядро отличает отказ в правах от ошибки ввода (REST API 401, `core.py` warning без трейсбека, WS `call_service` шлёт `home_assistant_error` с `Unauthorized` вместо `service_validation_error`). В HA 2026.12 `Unauthorized` не принимает `translation_domain`/`translation_key` и автоматически берёт `user_id` из `context.user_id`.
+- **Remediation:** `_require_admin` поднимает `Unauthorized(context=call.context)`; неиспользуемые ключи `invite_requires_admin` и `temp_access_requires_admin` удалены из `strings.json` и `translations/{en,ru}.json` (ограничение «только администратор» уже отражено в описаниях всех четырёх сервисов); тесты в `tests/test_home_invite.py` и `tests/test_temporary_access.py` проверяют `Unauthorized`, `context` и `user_id` для не-администратора, вызова без пользователя и неизвестного `user_id`.
 
 ### A-144. Имя устройства вызова захардкожено по-русски
 
@@ -1879,7 +1879,7 @@ Quality gates:
 | A-95 | mobile-app parity: private-camera settings (hardware evidence gate: HAR or live probe, else static-only; enums only observed) |
 | A-27..A-36, A-39..A-41, A-53 | по мере touch / документирование |
 | A-42, A-46 | информация (не задача) |
-| 🟡 A-55, 🟡 A-128 (остаток), 🟡 A-129..A-140, 🟡 A-147..A-149 (`fix/pre-5.0-hardening`); 🟡 A-141 (PR #149); 🟡 A-142 (PR #150); 🟡 A-144, 🟡 A-146 (`gentslava/fix-call-camera-and-card`); 🔴 A-143, 🔴 A-145 | доводка перед 5.0 ([план](../plans/2026-11-30-pre-5.0-hardening.md)); открытые — после релиза, по мере touch |
+| 🟡 A-55, 🟡 A-128 (остаток), 🟡 A-129..A-140, 🟡 A-147..A-149 (`fix/pre-5.0-hardening`); 🟡 A-141 (PR #149); 🟡 A-142 (PR #150); 🟡 A-144, 🟡 A-146 (PR #151); 🟡 A-143 (`REMEDIATION-IN-REVIEW`, `gentslava/fix-admin-authz-and-go2rtc`); 🔴 A-145 | доводка перед 5.0 ([план](../plans/2026-11-30-pre-5.0-hardening.md)); открытые — после релиза, по мере touch |
 | ✅ A-150, ✅ A-140 (slices A и B, PR #122) | подъём минимальной HA до 2026.12.0 в 5.0 отдельным PR ([roadmap](../roadmap.md), [план](../plans/2026-11-30-ha-2026-12-minimum.md)) |
 | ✅ A-151 (PR #119, PR #122) | 5.0, issue #116 ([план](../plans/2026-12-01-issues-116-117.md)) |
 | ✅ A-153 | CI: уборка пререлизов `pr-N` вне итераций, PR #126 |
