@@ -23,7 +23,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from aiohttp import ClientError, ClientResponse
+from aiohttp import ClientError
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -942,10 +942,10 @@ async def test_sections_refusal_reaches_the_coordinator(hass: HomeAssistant) -> 
     Проглоченный отказ координатор считал бы успехом, и камеры соседей
     исчезали бы без строки в журнале.
     """
+    from custom_components.elektronny_gorod.http import OperatorResponseError
+
     api = _api_client(hass)
-    response = MagicMock(spec=ClientResponse)
-    response.status = 500
-    api.http.get = AsyncMock(side_effect=ClientError(response))
+    api.http.get = AsyncMock(side_effect=OperatorResponseError(500))
 
     with pytest.raises(ClientError):
         await api.query_sections(_PLACE)

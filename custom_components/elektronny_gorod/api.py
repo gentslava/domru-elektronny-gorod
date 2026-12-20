@@ -15,8 +15,13 @@ from homeassistant.core import HomeAssistant
 
 from ._logging import redact_path
 from .const import LOGGER
-from .http import error_status, HTTP, is_service_pipe_block, ServicePipeBlockError
+from .http import HTTP, OperatorResponseError, ServicePipeBlockError, error_status, is_service_pipe_block
 from .user_agent import UserAgent
+
+# Узкие классы исключений для API-слоя (A-19): транспорт, таймаут/сеть и
+# разбор тела/типа ответа. `CancelledError` и баги кода не перехватываются.
+_TRANSPORT_ERRORS = (ClientError, TimeoutError, OSError)
+_PARSE_ERRORS = (ClientError, TimeoutError, OSError, ValueError, TypeError)
 
 # Эндпоинты привязки push-токена (зеркало приложения, см. FINDINGS §FCM).
 _DEVICE_INSTALLATIONS = (
@@ -220,17 +225,9 @@ def _operator_text(raw: object) -> str | None:
     return " ".join(printable.split())[:_OPERATOR_TEXT_LIMIT] or None
 
 
-async def _read_refusal(err: BaseException, status: int) -> _Refusal:
-    """Прочитать тело отказа. Не JSON — `errorCode` "unknown", как в приложении."""
-    response = err.args[0] if err.args else None
-    body: object = None
-    if isinstance(response, ClientResponse):
-        try:
-            body = await response.json(content_type=None)
-        except Exception:  # noqa: BLE001 - тело ошибки необязательно
-            body = None
-        finally:
-            response.release()
+def _read_refusal(err: BaseException, status: int) -> _Refusal:
+    """Разобрать JSON-тело отказа оператора. Без тела — `errorCode` "unknown"."""
+    body = err.error_body if isinstance(err, OperatorResponseError) else None
     if not isinstance(body, dict):
         return _Refusal(status, "unknown", None)
     code = body.get("errorCode")
@@ -272,7 +269,7 @@ def _log_refusal(step: str, path: str, status: int | None, error_code: str) -> N
     )
 
 
-async def _raise_auth_error(
+def _raise_auth_error(
     err: Exception,
     *,
     step: str,
@@ -302,7 +299,7 @@ async def _raise_auth_error(
             )
             raise ValueError("cannot_connect") from err
         raise ValueError("unknown_status") from err
-    refusal = await _read_refusal(err, status)
+    refusal = _read_refusal(err, status)
     _log_refusal(step, path, status, refusal.error_code)
     key = _refusal_key(refusal, statuses or {}, error_codes or {})
     if key in _OPERATOR_TEXT_KEYS and refusal.message:
@@ -310,14 +307,9 @@ async def _raise_auth_error(
     raise ValueError(key) from err
 
 
-async def _parse_forpost_error_code(err: ClientError) -> str | None:
+def _parse_forpost_error_code(err: ClientError) -> str | None:
     """Extract a backend `errorCode`/`ErrorCode` string from an error response."""
-    if not (err.args and isinstance(err.args[0], ClientResponse)):
-        return None
-    try:
-        error_body = await err.args[0].json()
-    except Exception:  # noqa: BLE001 - non-JSON bodies degrade
-        return None
+    error_body = err.error_body if isinstance(err, OperatorResponseError) else None
     if not isinstance(error_body, dict):
         return None
     # Две runtime-формы: camelCase errorCode ("11005", retention) и
@@ -393,8 +385,8 @@ class ElektronnyGorodAPI:
 
             raise ValueError("unknown_status")
 
-        except Exception as e:
-            await _raise_auth_error(
+        except _PARSE_ERRORS as e:
+            _raise_auth_error(
                 e,
                 step="login",
                 path=api_url,
@@ -420,10 +412,10 @@ class ElektronnyGorodAPI:
             )
             return await response.json()
 
-        except Exception as e:
+        except _PARSE_ERRORS as e:
             # 400 у приложения — «ошибка входа», 406 — «неверно введено»: для
             # шага пароля оба значат, что пароль не подошёл.
-            await _raise_auth_error(
+            _raise_auth_error(
                 e,
                 step="password",
                 path=api_url,
@@ -449,8 +441,8 @@ class ElektronnyGorodAPI:
             response = _require_client_response(
                 await self.http.post(api_url, payload)
             )
-        except Exception as e:
-            await _raise_auth_error(e, step="sms_request", path=api_url)
+        except _PARSE_ERRORS as e:
+            _raise_auth_error(e, step="sms_request", path=api_url)
 
         # A-55: тело ответа не нужно, но без освобождения соединение общей
         # сессии HA остаётся занятым до сборки мусора. `release()`, а не
@@ -480,10 +472,10 @@ class ElektronnyGorodAPI:
             )
             return await response.json()
 
-        except Exception as e:
+        except _PARSE_ERRORS as e:
             # HAR 2026-12-01: неверный код — 406 с `errorCode` "3001"; приложение
             # узнаёт его по статусу, а `errorCode` "3002" проверяет до статуса.
-            await _raise_auth_error(
+            _raise_auth_error(
                 e,
                 step="sms_confirm",
                 path=api_url,
@@ -507,8 +499,8 @@ class ElektronnyGorodAPI:
         """
         try:
             places = await self.query_places()
-        except Exception as e:
-            await _raise_auth_error(e, step="subscriber", path=_SUBSCRIBER_PLACES)
+        except _PARSE_ERRORS as e:
+            _raise_auth_error(e, step="subscriber", path=_SUBSCRIBER_PLACES)
 
         subscribers: dict[str, dict[str, Any]] = {}
         for place in places if isinstance(places, list) else []:
@@ -543,7 +535,7 @@ class ElektronnyGorodAPI:
         response = _require_client_response(await self.http.get(api_url))
 
         places = await response.json()
-        data = places.get("data") if places else []
+        data = (places.get("data") or []) if isinstance(places, dict) else []
         return data
 
     async def query_events(
@@ -628,7 +620,7 @@ class ElektronnyGorodAPI:
             # из JSON-тела. Транспортные сбои (timeout, 5xx-HTML) — это
             # транзиентные ошибки: пробрасываем исходный ClientError, чтобы
             # media source честно показал "temporarily unavailable".
-            if (code := await _parse_forpost_error_code(ex)) is not None:
+            if (code := _parse_forpost_error_code(ex)) is not None:
                 raise ForpostDownloadError(code) from ex
             raise
         payload = await response.json()
@@ -655,11 +647,10 @@ class ElektronnyGorodAPI:
             response = _require_client_response(await self.http.get(api_url))
 
             cameras = await response.json()
-            data = cameras.get("data") if cameras else []
-            return data
+            return (cameras.get("data") or []) if isinstance(cameras, dict) else []
         except ServicePipeBlockError:
             raise
-        except Exception:
+        except _PARSE_ERRORS:
             return []
 
     async def query_cameras(self, place_id: str) -> list[dict[str, Any]]:
@@ -782,8 +773,12 @@ class ElektronnyGorodAPI:
         )
         try:
             response = await self.http.post(api_url, json.dumps(items))
-            return isinstance(response, ClientResponse) and response.ok
-        except Exception:
+            if not isinstance(response, ClientResponse):
+                return False
+            ok = response.ok
+            response.release()
+            return ok
+        except _TRANSPORT_ERRORS:
             return False
 
     async def create_home_invite(self, place_id: str) -> dict[str, Any]:
@@ -892,7 +887,11 @@ class ElektronnyGorodAPI:
         не кодом ответа.
         """
         api_url = f"/api/mh-temp-pass/mobile/v1/rest/v1/temp-passes/{pass_id}"
-        await self.http.delete(api_url, json.dumps({"placeId": int(place_id)}))
+        response = _require_client_response(
+            await self.http.delete(api_url, json.dumps({"placeId": int(place_id)}))
+        )
+        # A-141: тело ответа не нужно; освобождаем соединение сразу (как A-55).
+        response.release()
 
     async def _temp_pass_list(self, api_url: str) -> list[Any]:
         """GET эндпоинта `mh-temp-pass`, возвращающего массив.
@@ -916,12 +915,11 @@ class ElektronnyGorodAPI:
 
         try:
             response = _require_client_response(await self.http.get(api_url))
-
             camera_stream = await response.json()
-            return camera_stream["data"]["URL"] if camera_stream else None
-
-        except Exception:
+        except _PARSE_ERRORS:
             return None
+        data = camera_stream.get("data") if isinstance(camera_stream, dict) else None
+        return data.get("URL") if isinstance(data, dict) else None
 
     async def query_camera_archive_stream(
         self, camera_id: str, start_ts: int, tz_offset: int
@@ -947,7 +945,7 @@ class ElektronnyGorodAPI:
             if not isinstance(response, ClientResponse):
                 return None
             payload = await response.json()
-        except (ClientError, TimeoutError, ValueError):
+        except (ClientError, TimeoutError, OSError, ValueError):
             # Транспорт уже записал метод, путь и статус на debug; тело ответа
             # (в нём может быть ссылка) сюда не попадает.
             return None
@@ -1058,7 +1056,7 @@ class ElektronnyGorodAPI:
             await self.http.post(_DEVICE_INSTALLATIONS, device_body)
             await self.http.post(_SUBSCRIBER_NOTIFICATIONS, subscriber_body)
             return True
-        except Exception:
+        except _TRANSPORT_ERRORS:
             return False
 
     async def unregister_push_device(self) -> bool:
@@ -1070,5 +1068,5 @@ class ElektronnyGorodAPI:
         try:
             await self.http.delete(_SUBSCRIBER_NOTIFICATIONS, json.dumps(self._push_body()))
             return True
-        except Exception:
+        except _TRANSPORT_ERRORS:
             return False

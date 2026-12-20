@@ -15,7 +15,10 @@ import pytest
 from aiohttp import ClientError, ClientResponse
 
 from custom_components.elektronny_gorod.api import ElektronnyGorodAPI
-from custom_components.elektronny_gorod.http import ServicePipeBlockError
+from custom_components.elektronny_gorod.http import (
+    OperatorResponseError,
+    ServicePipeBlockError,
+)
 from custom_components.elektronny_gorod.user_agent import UserAgent
 
 # Логин в том виде, в каком его передаёт config flow: `normalize_login`
@@ -41,9 +44,9 @@ def _response(status: int = 200, payload: Any = None) -> MagicMock:
     return response
 
 
-def _refusal(status: int) -> ClientError:
+def _refusal(status: int) -> OperatorResponseError:
     """Отказ оператора в том виде, в каком его создаёт `http.py`."""
-    return ClientError(_response(status))
+    return OperatorResponseError(status)
 
 
 # ─── Вход: телефон ──────────────────────────────────────────────────────────
@@ -715,3 +718,51 @@ async def test_bool_and_optional_helpers_preserve_contract_on_servicepipe(hass) 
     assert await api.query_camera_stream("CAM") is None
     assert await api.register_push_device("FCMTOKEN") is False
     assert await api.unregister_push_device() is False
+
+
+# ─── A-19: узкие исключения в api.py ────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "verb"),
+    [
+        ("query_contracts", (_PHONE,), "get"),
+        ("verify_password", ("TS", "H1", "H2"), "post"),
+        ("request_sms_code", (_CONTRACT,), "post"),
+        ("verify_sms_code", (_CONTRACT, "1234"), "post"),
+        ("query_login_subscriber", (), "get"),
+        ("query_old_cameras", (), "get"),
+        ("post_dnd_settings", ("PLACE", []), "post"),
+        ("query_camera_stream", ("CAM",), "get"),
+        ("register_push_device", ("FCMTOKEN",), "post"),
+        ("unregister_push_device", (), "delete"),
+    ],
+)
+@pytest.mark.parametrize(
+    "exc_factory",
+    [
+        pytest.param(lambda: RuntimeError("unexpected bug"), id="runtime-error"),
+        pytest.param(lambda: __import__("asyncio").CancelledError(), id="cancelled"),
+    ],
+)
+async def test_api_methods_do_not_swallow_unexpected_or_cancelled_errors(
+    hass, method: str, args: tuple[Any, ...], verb: str, exc_factory
+) -> None:
+    """A-19: баги кода (RuntimeError) и CancelledError не проглатываются в api.py."""
+    api = _api(hass)
+    api._phone = _PHONE
+    setattr(api.http, verb, AsyncMock(side_effect=exc_factory()))
+
+    with pytest.raises((RuntimeError, __import__("asyncio").CancelledError)):
+        await getattr(api, method)(*args)
+
+
+async def test_post_dnd_settings_releases_response_on_success(hass) -> None:
+    """Успешный POST DND освобождает ClientResponse."""
+    api = _api(hass)
+    resp = _response(200)
+    resp.ok = True
+    api.http.post = AsyncMock(return_value=resp)
+
+    assert await api.post_dnd_settings("PLACE", []) is True
+    resp.release.assert_called_once_with()

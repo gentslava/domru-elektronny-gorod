@@ -46,11 +46,10 @@ async def test_query_events_posts_exact_contract_and_returns_typed_page(hass) ->
 
 async def test_query_events_does_not_immediately_retry_502(hass) -> None:
     """The caller owns recovery after a failed history request."""
-    failed_response = MagicMock(spec=ClientResponse)
-    failed_response.status = 502
+    from custom_components.elektronny_gorod.http import OperatorResponseError
 
     api = ElektronnyGorodAPI(hass, UserAgent())
-    api.http.post = AsyncMock(side_effect=ClientError(failed_response))
+    api.http.post = AsyncMock(side_effect=OperatorResponseError(502, method="POST"))
 
     with pytest.raises(ClientError):
         await api.query_events([1001], page=0)

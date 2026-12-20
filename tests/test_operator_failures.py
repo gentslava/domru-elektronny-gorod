@@ -10,13 +10,12 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from aiohttp import (
     ClientConnectionError,
     ClientError,
-    ClientResponse,
     ServerDisconnectedError,
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -32,16 +31,15 @@ from custom_components.elektronny_gorod.const import (
     DOMAIN,
 )
 from custom_components.elektronny_gorod.http import (
+    OperatorResponseError,
     ServicePipeBlockError,
     is_unauthorized,
 )
 from custom_components.elektronny_gorod.user_agent import UserAgent
 
 
-def _response(status: int) -> MagicMock:
-    response = MagicMock(spec=ClientResponse)
-    response.status = status
-    return response
+def _http_error(status: int) -> OperatorResponseError:
+    return OperatorResponseError(status)
 
 
 def _make_config_entry() -> MockConfigEntry:
@@ -67,9 +65,9 @@ def _make_config_entry() -> MockConfigEntry:
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (ClientError(_response(401)), True),
-        (ClientError(_response(500)), False),
-        (ClientError(_response(531)), False),
+        (_http_error(401), True),
+        (_http_error(500), False),
+        (_http_error(531), False),
         (ClientError("нет ответа вовсе"), False),
         (TimeoutError(), False),
     ],
@@ -94,7 +92,7 @@ async def test_revoked_token_starts_reauth(hass: HomeAssistant) -> None:
         api = cls.return_value
         api.http = AsyncMock()
         api.http.user_agent = AsyncMock()
-        api.query_places = AsyncMock(side_effect=ClientError(_response(401)))
+        api.query_places = AsyncMock(side_effect=_http_error(401))
 
         assert not await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -122,7 +120,7 @@ async def test_operator_outage_does_not_ask_for_credentials(
         api = cls.return_value
         api.http = AsyncMock()
         api.http.user_agent = AsyncMock()
-        api.query_places = AsyncMock(side_effect=ClientError(_response(500)))
+        api.query_places = AsyncMock(side_effect=_http_error(500))
 
         assert not await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -165,7 +163,7 @@ async def test_persistent_failure_logs_once_not_every_cycle(
         api.query_sections = AsyncMock(return_value=[])
         api.query_public_cameras = AsyncMock(return_value=[])
         api.query_dnd_settings = AsyncMock(return_value=[])
-        api.query_balance = AsyncMock(side_effect=ClientError(_response(500)))
+        api.query_balance = AsyncMock(side_effect=_http_error(500))
 
         coordinator = ElektronnyGorodUpdateCoordinator(hass, entry=entry)
 
@@ -254,8 +252,6 @@ async def test_one_broken_kind_of_data_does_not_sink_the_rest(
     Оператор регулярно молчит про что-то одно; терять из-за этого камеры и
     замки было бы несоразмерно.
     """
-    from aiohttp import ClientError
-
     from custom_components.elektronny_gorod.coordinator import (
         ElektronnyGorodUpdateCoordinator,
     )
@@ -273,8 +269,8 @@ async def test_one_broken_kind_of_data_does_not_sink_the_rest(
             "subscriber": {"id": "S1", "accountId": "A1", "name": "Test"},
             "place": {"id": "1000000", "address": "addr"},
         }])
-        api.query_balance = AsyncMock(side_effect=ClientError(_response(500)))
-        api.query_screens_settings = AsyncMock(side_effect=ClientError(_response(500)))
+        api.query_balance = AsyncMock(side_effect=_http_error(500))
+        api.query_screens_settings = AsyncMock(side_effect=_http_error(500))
         api.query_access_controls = AsyncMock(return_value=[{
             "id": "AC1",
             "name": "Intercom",
@@ -283,7 +279,7 @@ async def test_one_broken_kind_of_data_does_not_sink_the_rest(
         api.query_cameras = AsyncMock(return_value=[])
         api.query_sections = AsyncMock(return_value=[])
         api.query_public_cameras = AsyncMock(return_value=[])
-        api.query_dnd_settings = AsyncMock(side_effect=ClientError(_response(500)))
+        api.query_dnd_settings = AsyncMock(side_effect=_http_error(500))
 
         data = await ElektronnyGorodUpdateCoordinator(hass, entry=entry)._async_update_data()
 
@@ -304,8 +300,6 @@ async def test_every_kind_of_data_degrades_on_its_own(
     """
     import logging
 
-    from aiohttp import ClientError
-
     from custom_components.elektronny_gorod.coordinator import (
         ElektronnyGorodUpdateCoordinator,
     )
@@ -324,10 +318,10 @@ async def test_every_kind_of_data_degrades_on_its_own(
             "place": {"id": "1000000", "address": "addr"},
         }])
         api.query_screens_settings = AsyncMock(return_value={})
-        api.query_access_controls = AsyncMock(side_effect=ClientError(_response(500)))
-        api.query_cameras = AsyncMock(side_effect=ClientError(_response(500)))
+        api.query_access_controls = AsyncMock(side_effect=_http_error(500))
+        api.query_cameras = AsyncMock(side_effect=_http_error(500))
         api.query_sections = AsyncMock(return_value=[])
-        api.query_public_cameras = AsyncMock(side_effect=ClientError(_response(500)))
+        api.query_public_cameras = AsyncMock(side_effect=_http_error(500))
         api.query_dnd_settings = AsyncMock(return_value=[])
         api.query_balance = AsyncMock(return_value={"balance": 1.0})
 
@@ -975,8 +969,6 @@ async def test_operator_http_failure_stays_an_update_error(
 
     entry = _make_config_entry()
     entry.add_to_hass(hass)
-    response = MagicMock(spec=ClientResponse)
-    response.status = 503
 
     with patch(
         "custom_components.elektronny_gorod.coordinator.ElektronnyGorodAPI"
@@ -984,7 +976,7 @@ async def test_operator_http_failure_stays_an_update_error(
         api = cls.return_value
         api.http = AsyncMock()
         api.http.user_agent = AsyncMock()
-        api.query_places = AsyncMock(side_effect=ClientError(response))
+        api.query_places = AsyncMock(side_effect=_http_error(503))
         coordinator = ElektronnyGorodUpdateCoordinator(hass, entry=entry)
 
         with caplog.at_level(logging.INFO):
