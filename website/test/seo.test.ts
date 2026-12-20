@@ -402,13 +402,14 @@ describe("приглашение в дом", () => {
   });
 
   it("страница Дом.ру и главная уточняют, что приглашение для Дом.ру появится в 5.1", () => {
-    const domru = rendered.find(({ page }) => page.path === "domru/")!;
-    const home = rendered.find(({ page }) => page.path === "")!;
-    const eg = rendered.find(({ page }) => page.path === "elektronny-gorod/")!;
-    expect(domru.html).toContain("для Дом.ру — с версии 5.1");
-    expect(domru.html).toContain("появится в версии 5.1");
-    expect(home.html).toContain("для Дом.ру — с версии 5.1");
-    expect(eg.source).not.toContain("с версии 5.1");
+    const visibleText = (html: string) => htmlToText(html.replace(/<script[\s\S]*?<\/script>/g, ""));
+    const domru = visibleText(rendered.find(({ page }) => page.path === "domru/")!.html);
+    const home = visibleText(rendered.find(({ page }) => page.path === "")!.html);
+    const eg = visibleText(rendered.find(({ page }) => page.path === "elektronny-gorod/")!.html);
+    expect(domru).toContain("для Дом.ру — с версии 5.1");
+    expect(domru).toContain("Для Дом.ру эта возможность появится в версии 5.1.");
+    expect(home).toContain("приглашение в дом (для Дом.ру — с версии 5.1)");
+    expect(eg).not.toContain("с версии 5.1");
   });
 
   it("нигде нет оговорки, что приглашение только для Электронного города", () => {

@@ -371,14 +371,9 @@ class DoorbellFcmListener:
             and now < self._binding_next_retry_at
         ):
             return
-        try:
-            bound = await self._api.register_push_device(self.fcm_token)
-        except Exception as err:  # noqa: BLE001
-            LOGGER.warning(
-                "FCM: повторная привязка push-токена не удалась (%s)",
-                type(err).__name__,
-            )
-            bound = False
+        bound = await self._api.register_push_device(self.fcm_token)
+        if self._stopping:
+            return
         if bound:
             self._reset_binding_state()
             LOGGER.info("FCM: привязка push-токена у оператора восстановлена")

@@ -1229,16 +1229,30 @@ async def test_rejected_binding_retries_on_next_healthy_watchdog_tick_and_stops_
     await listener.async_stop()
 
 
-async def test_pending_binding_retry_respects_backoff_and_survives_exceptions(
+async def test_pending_binding_retry_respects_backoff_on_real_api_rejections(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Повтор привязки держит backoff и не роняет живой MTalk-сокет при исключении."""
+    """Повтор привязки через настоящий API держит backoff и не трогает живой сокет."""
+    from custom_components.elektronny_gorod.api import ElektronnyGorodAPI
     from custom_components.elektronny_gorod.brand import SMART_DOMRU
+    from custom_components.elektronny_gorod.user_agent import UserAgent
 
-    listener, api = _branded_listener(hass, SMART_DOMRU)
-    api.register_push_device = AsyncMock(
-        side_effect=[False, RuntimeError("SECRET_BIND_ERR"), False, True]
+    ua = UserAgent()
+    ua.brand = SMART_DOMRU
+    api = ElektronnyGorodAPI(hass, ua)
+    # 1-я (старт), 2-я (первый тик) и 3-я (через 15 мин) попытки падают на
+    # транспорте и возвращают False; 4-я (через час) проходит оба POST.
+    api.http.post = AsyncMock(
+        side_effect=[
+            TimeoutError("SECRET_NET_ERR"),
+            TimeoutError("SECRET_NET_ERR"),
+            TimeoutError("SECRET_NET_ERR"),
+            MagicMock(),
+            MagicMock(),
+        ]
     )
+    listener, _ = _listener(hass)
+    listener._api = api
     client = _fake_client()
     client.is_started.return_value = True
     caplog.set_level(logging.WARNING, logger=LOGGER.name)
@@ -1247,33 +1261,75 @@ async def test_pending_binding_retry_respects_backoff_and_survives_exceptions(
          patch("firebase_messaging.FcmRegisterConfig"):
         await listener.async_start()
 
-    # Первый healthy-тик: исключение поймано, секрет и токен не утекли, сокет жив.
+    assert api.http.post.await_count == 1
+    assert listener._client is client
+
+    # Первый healthy-тик: отказ оператора → сокет жив, пауза 15 минут.
     await listener._async_watchdog(NOW)
-    assert api.register_push_device.await_count == 2
+    assert api.http.post.await_count == 2
     assert listener._client is client
     client.stop.assert_not_awaited()
-    assert "RuntimeError" in caplog.text
-    assert "SECRET_BIND_ERR" not in caplog.text
+    assert "SECRET_NET_ERR" not in caplog.text
     assert "FCMTOKEN" not in caplog.text
 
     # Внутри первого backoff (15 минут) повторных вызовов нет.
     await listener._async_watchdog(NOW + timedelta(minutes=2))
     await listener._async_watchdog(NOW + timedelta(minutes=14))
-    assert api.register_push_device.await_count == 2
+    assert api.http.post.await_count == 2
 
     # Через 15 минут — попытка, снова False → следующая пауза 1 час.
     await listener._async_watchdog(NOW + timedelta(minutes=15))
-    assert api.register_push_device.await_count == 3
+    assert api.http.post.await_count == 3
 
     await listener._async_watchdog(NOW + timedelta(minutes=74))
-    assert api.register_push_device.await_count == 3
+    assert api.http.post.await_count == 3
 
-    # Через час — успех, дальше healthy-тики не дёргают оператора.
+    # Через час — успех (оба POST: device-installations и subscriberNotifications),
+    # дальше healthy-тики не дёргают оператора.
     await listener._async_watchdog(NOW + timedelta(minutes=75))
-    assert api.register_push_device.await_count == 4
+    assert api.http.post.await_count == 5
     await listener._async_watchdog(NOW + timedelta(minutes=77))
-    assert api.register_push_device.await_count == 4
+    assert api.http.post.await_count == 5
     await listener.async_stop()
+
+
+async def test_pending_binding_retry_skips_state_and_log_when_stopped_in_flight(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Если async_stop() пришёл во время повторной привязки, backoff не пишется."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def gated_register(_token: str) -> bool:
+        if api.register_push_device.await_count == 1:
+            return False
+        entered.set()
+        await release.wait()
+        return False
+
+    api.register_push_device = AsyncMock(side_effect=gated_register)
+    client = _fake_client()
+    client.is_started.return_value = True
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    caplog.clear()
+    caplog.set_level(logging.WARNING, logger=LOGGER.name)
+    watchdog_task = asyncio.create_task(listener._async_watchdog(NOW))
+    await entered.wait()
+    stop_task = asyncio.create_task(listener.async_stop())
+    await asyncio.sleep(0)
+    release.set()
+    await asyncio.gather(watchdog_task, stop_task)
+
+    assert listener._binding_pending is False
+    assert listener._binding_next_retry_at is None
+    assert not any("следующая попытка" in r.getMessage() for r in caplog.records)
 
 
 async def test_successful_initial_binding_is_not_retried_on_healthy_ticks(
