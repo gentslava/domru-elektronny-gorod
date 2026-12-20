@@ -466,7 +466,7 @@ HA service call switch.turn_on / turn_off
 | `ElektronnyGorodLock` | `CoordinatorEntity[..]`, `LockEntity` | `f"{DOMAIN}_lock_{place}_{ac}_{eid|main}"` (см. `entity_migration.lock_unique_id`) | ✅ shared `entrance_{place}_{ac}_{eid|main}` |
 | `ElektronnyGorodBalanceSensor` | `CoordinatorEntity[..]`, `SensorEntity` | `f"{DOMAIN}_{place_id}_balance"` | ✅ `place_{place_id}` |
 | `ElektronnyGorodDNDSwitch` | `CoordinatorEntity[..]`, `SwitchEntity` | `f"{DOMAIN}_dnd_{place_id}_{key}"` (key ∈ root / intercom_calls / management_company_calls) | ✅ `place_{place_id}` |
-| `ElektronnyGorodCallCamera` | `Camera` (НЕ CoordinatorEntity — нет coordinator-данных; вызов отслеживает DoorbellCallController) | `f"{DOMAIN}_{entry_id}_intercom_call"` | ✅ `{entry_id}_intercom_call` (отдельное устройство «Вызов домофона») |
+| `ElektronnyGorodCallCamera` | `Camera` (НЕ CoordinatorEntity — нет coordinator-данных; вызов отслеживает DoorbellCallController) | `f"{DOMAIN}_{entry_id}_intercom_call"` | ✅ `{entry_id}_intercom_call` (`translation_key="intercom_call"`: «Вызов домофона» / «Intercom call») |
 
 Legacy формат (`f"{id}_{name}"` для camera, `f"{place}_{ac}_{eid}_{name}"` для lock) мигрируется в `async_setup_entry` через `entity_migration.async_migrate_entity_unique_ids` (A-12).
 
