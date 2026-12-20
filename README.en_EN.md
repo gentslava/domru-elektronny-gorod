@@ -2,7 +2,7 @@
 
 # Dom.ru and Elektronny Gorod Intercom for Home Assistant
 
-A free, open-source integration that connects **intercoms, cameras, gates, and locks** from **Dom.ru** (ER-Telecom, **Umnyy Dom.ru** app) and **Elektronny Gorod** (Novotelecom, **My Home** app) to **Home Assistant**. When a visitor rings the bell, Home Assistant receives an instant **FCM push event** with no polling, lets you watch live video, talk back over **SIP** from your browser, and unlock the door with one tap or by voice via **Yandex Station ("Alice, open")**. The operator is detected automatically, and installation takes two minutes via the **Home Assistant Marketplace**.
+A free, open-source integration that connects **intercoms, cameras, gates, and locks** from **Dom.ru** (ER-Telecom, **Umnyy Dom.ru** app) and **Elektronny Gorod** (Novotelecom, **My Home** app) to **Home Assistant**. When a visitor rings the bell, Home Assistant receives an instant **FCM push event** with no polling, lets you watch live video, talk back over **SIP** from your browser, and unlock the door with one tap or by voice via **Yandex Station ("Alice, open")**. Installation takes two minutes via the **Home Assistant Marketplace**.
 
 > [!IMPORTANT]
 > Requires **Home Assistant 2026.12.0+**. Upgrading from 4.x includes breaking changes — see [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian). Jump to **[Quick Installation](#quick-installation)**.
@@ -15,6 +15,19 @@ A free, open-source integration that connects **intercoms, cameras, gates, and l
   <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Support-FF6F31?style=flat-square" alt="Support on Boosty"/></a>
   <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Support-8B3FFD?style=flat-square" alt="Support via YooMoney"/></a>
 </p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://gentslava.github.io/domru-elektronny-gorod/domru/"><img src="docs/assets/logos/domru.png" alt="Dom.ru (ER-Telecom, Umnyy Dom.ru app)" height="56" /></a><br/>
+      <sub><b>Dom.ru</b> · ER-Telecom · Umnyy Dom.ru</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/"><img src="docs/assets/logos/elektronny-gorod.png" alt="Elektronny Gorod (Novotelecom, My Home app)" height="56" /></a><br/>
+      <sub><b>Elektronny Gorod</b> · Novotelecom · My Home</sub>
+    </td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -159,7 +172,7 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
 ## FAQ, Limitations & Removal
 
 - **Does it work with both Umnyy Dom.ru (ER-Telecom) and My Home (Novotelecom)?**
-  Yes — both operators work out of the box in one integration with automatic operator detection, SMS or password login, and unlimited contracts in a single Home Assistant instance.
+  Yes — both operators work out of the box in one integration, supporting SMS or password login and unlimited contracts in a single Home Assistant instance.
 - **Do Dom.ru doorbell calls arrive in real time?**
   Yes — incoming calls arrive immediately via FCM push without cloud polling. Account data and balances refresh every 5 minutes.
 - **How do I invite a family member from Home Assistant?**
