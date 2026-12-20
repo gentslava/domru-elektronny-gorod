@@ -1,4 +1,4 @@
-Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-12-20 (A-142: reauth form errors stay on `reauth_confirm` with `{account}` / `{message}` placeholders; 2026-12-03: HA 2026.12 minimum slice B: `hacs.json` 2026.12.0, CI on one core 2026.12.0 over PHC, `typings/` stub removed, 2026.12.0b3 → 2026.12.0 core diff checked; 2026-11-30: pre-5.0 hardening: reauth account check, deprecated core APIs, CI matrix 2026.8/2026.10, archive memory budget; checked on HA 2026.11.3 and 2026.12.0b2; HA 2026.12 minimum slice A: legacy compatibility removed, checked on 2026.12.0b2)
+Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-12-20 (post-merge reconciliation on `master` `645ecc7a`: PR #149 A-19..A-21/A-141, PR #150 A-142, PR #151 A-144/A-146, PR #152 A-143/S-17/S-18 merged; 2026-12-03: HA 2026.12 minimum slice B: `hacs.json` 2026.12.0, CI on one core 2026.12.0 over PHC)
 
 Source files:
 - `custom_components/elektronny_gorod/manifest.json`
@@ -106,8 +106,8 @@ async_step_user
 | `VERSION` | `=3` | `config_flow.py:ElektronnyGorodConfigFlow.VERSION` |
 | Миграции | ✅ v1→2→3 | `__init__.py:async_migrate_entry` |
 | Проверка соединения до сохранения | ⚠️ Частично: `query_profile` ходит до create_entry; `validate_go2rtc` отдельно | `config_flow.py:get_account`, `async_step_go2rtc` |
-| Защита от дубликатов | ✅ `_async_abort_entries_match`: тот же `access_token` или тот же `account_id`+`subscriber_id` → abort `already_configured`, запись не меняется; чинят её только нативным reauth ([S-14](../audit/security.md#s-14-uuid-не-привязан-к-ha-install_id), ветка `feat/ha-2026-12-minimum`) | `config_flow.py:get_account` |
-| Обработка ошибок | 🟡 `errors`-словарь + узкие транспортные/парсинговые исключения в `api.py` и типизированный `OperatorResponseError(ClientResponseError)` в `http.py` (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`) | `api.py`, `http.py` (A-19, A-20) |
+| Защита от дубликатов | ✅ `_async_abort_entries_match`: тот же `access_token` или тот же `account_id`+`subscriber_id` → abort `already_configured`, запись не меняется; чинят её только нативным reauth ([S-14](../audit/security.md#s-14-uuid-не-привязан-к-ha-install_id), PR #122) | `config_flow.py:get_account` |
+| Обработка ошибок | ✅ `errors`-словарь + узкие транспортные/парсинговые исключения в `api.py` и типизированный `OperatorResponseError(ClientResponseError)` в `http.py` (PR #149) | `api.py`, `http.py` (A-19, A-20) |
 | Translations всех steps | ✅ ru/en | `translations/*.json` |
 | **Native reauth step** (`async_step_reauth`) | ✅ — при 401 координатор поднимает `ConfigEntryAuthFailed`, HA запускает `async_step_reauth` → `async_step_reauth_confirm`. Успешный вход перезагружает запись ровно один раз ([A-148](../audit/project-audit.md#a-148-повторный-вход-перезагружал-запись-дважды-и-вызывал-предупреждение-ядра)). Reauth входит от имени устройства записи (User-Agent и `operator_id` восстанавливаются из `entry.data`) и сверяет `account_id`/`subscriber_id`: вход в другой аккаунт → abort `wrong_account`, запись не меняется ([S-31](../audit/security.md#s-31-повторный-вход-молча-перепривязывал-запись-к-другому-аккаунту)). Ошибки валидации и API на шаге повторного входа остаются на шаге `reauth_confirm` с подстановкой `{account}` (и `{message}` при `OperatorMessageError`, [A-142](../audit/project-audit.md#a-142-ошибки-повторного-входа-показываются-на-шаге-user-без-описания-аккаунта)) | `coordinator.py`, `config_flow.py`; тесты `test_operator_failures.py`, `test_config_flow.py`, `test_config_flow_operator_refusals.py` |
 | **Reconfigure flow** | ❌ | требуется `async_step_reconfigure` |
@@ -127,14 +127,14 @@ async_step_user
 | `UpdateFailed` при ошибке | ✅ fatal places; per-place partial data. Таймаут и обрыв сети на списке адресов — `UpdateFailedUnreachable` (переход в журнале на `info`), ответ оператора с ошибкой — `UpdateFailed` (A-150) | `coordinator.py:_fetch_places` |
 | Timeout per request | ✅ REST 30с / binary 60с / connect 10с; DELETE стрима go2rtc — 10с (A-132) | `http.py:_REST_TIMEOUT`, `_BINARY_TIMEOUT`; `go2rtc.py:_STREAM_API_TIMEOUT` |
 | Битые строки ответа оператора | ✅ одна граница нормализации: от списков камер, домофонов и подъездов остаются только объекты, не-список считается пустым (A-128) | `coordinator.py:_dict_rows`, `_access_control_rows` |
-| Retry / backoff | 🟡 ограниченный application-level retry/backoff (до 2 повторов: 0.5с, 1.0с) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`; `POST`/`DELETE`/`/auth/*`/`4xx`/`500`/`531`/WAF не повторяются (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`); history error изолируется до следующего poll/UI refresh | `http.py`, `history.py`, `history_ws.py`, A-21/S-10 |
+| Retry / backoff | ✅ ограниченный application-level retry/backoff (до 2 повторов: 0.5с, 1.0с) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`; `POST`/`DELETE`/`/auth/*`/`4xx`/`500`/`531`/WAF не повторяются (PR #149); history error изолируется до следующего poll/UI refresh | `http.py`, `history.py`, `history_ws.py`, A-21/S-10 |
 | Rate limiting | 🔴 нет | — |
 | Caching | 🔴 нет | — |
 | Никаких blocking ops в loop | ✅ async I/O; blocking subprocess не используется | integration code |
 | `async_unsubscribe` вызывается при unload | ✅ через `entry.async_on_unload` | `__init__.py:async_setup_entry` |
 | History interval cleanup | ✅ `HistoryManager.async_stop` через config-entry unload; overlapping tick пропускается | `history.py`, `__init__.py` |
 | Camera-history request bound | ✅ motion entities disabled-by-default; API poll выполняется только для enabled registry entries | `__init__.py`, `event.py`, `history.py` |
-| Использование `async_get_clientsession(hass)` | ✅ shared HA session; ответы без тела (`request_sms_code` — A-55; `delete_temp_pass`, `post_dnd_settings`, `open_lock`, `query_contracts` 200/204, push — REMEDIATION-IN-REVIEW, A-141) и ответы с ошибками/отменой освобождаются/закрываются немедленно | `http.py`, `api.py` |
+| Использование `async_get_clientsession(hass)` | ✅ shared HA session; ответы без тела (`request_sms_code` — A-55; `delete_temp_pass`, `post_dnd_settings`, `open_lock`, `query_contracts` 200/204, push — A-141, PR #149) и ответы с ошибками/отменой освобождаются/закрываются немедленно | `http.py`, `api.py` |
 | External RTSP lifecycle | ✅ HA-managed tasks/timers/listeners; manager stopped on unload | `stream_manager.py`, `__init__.py`, `test_stream_manager_lifecycle.py` |
 
 ## Entities
@@ -154,7 +154,7 @@ async_step_user
 | Корректное обновление через coordinator | ✅ | ✅ (+ локальный synthetic unlock timer) | ✅ |
 | Хардкод русского имени | нет | нет | нет — translation key ru/en |
 
-Устройство камеры вызова `camera.*_intercom_call` локализуется через HA 2026.12 `DeviceInfo(translation_key="intercom_call")` с разделом `device.intercom_call.name` в `strings.json` и `translations/{en,ru}.json` («Intercom call» / «Вызов домофона»), при этом `unique_id` и `identifiers` сохраняются, поэтому существующие `entity_id` в реестре не меняются ([A-144](../audit/project-audit.md#a-144-имя-устройства-вызова-захардкожено-по-русски), REMEDIATION-IN-REVIEW).
+Устройство камеры вызова `camera.*_intercom_call` локализуется через HA 2026.12 `DeviceInfo(translation_key="intercom_call")` с разделом `device.intercom_call.name` в `strings.json` и `translations/{en,ru}.json` («Intercom call» / «Вызов домофона»), при этом `unique_id` и `identifiers` сохраняются, поэтому существующие `entity_id` в реестре не меняются ([A-144](../audit/project-audit.md#a-144-имя-устройства-вызова-захардкожено-по-русски), PR #151).
 
 History `EventEntity` additive и не требует config-entry migration: stable unique IDs строятся из place/access-control или camera ID, device identity совпадает с существующим intercom/camera device. `_trigger_event` получает только allowlisted attributes; backend message не копируется. Durable accepted/missed streams не объявляют `device_class=doorbell`, потому что этот HA-класс требует поддержку `ring`; doorbell-класс остаётся только у realtime сущности вызова. Dispatcher signal включает config-entry ID, baseline хранится по source, а camera-motion history по умолчанию отключена и не создаёт API нагрузку до явного включения entity.
 

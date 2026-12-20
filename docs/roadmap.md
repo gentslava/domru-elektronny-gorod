@@ -1,4 +1,4 @@
-Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-07 (A-156: Дом.ру entries present as «Умный Дом.ру», with A-93 Дом.ру home invitation, in review, release TBD; 5.1 scope: A-155 + A-154, no 5.0.1; 5.0.0 released, hacs/default rename PR #15842 opened; 2026-12-06: project name «Дом.ру и Электронный город» in 5.0, repo rename after release — ADR-0017; 2026-11-30: backlog reconciled with master d4e0512; HA minimum raise to 2026.12.0 in 5.0 as a separate PR)
+Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-20 (post-merge reconciliation on `master` `645ecc7a`: PR #131 `e2b51e20` A-156/A-93 Дом.ру, PR #149 `7347b446` A-19/A-20/A-21/A-141, PR #150 `b52751f2` A-142, PR #151 `19a5f3fc` A-144/A-146, PR #152 `645ecc7a` A-143/S-17/S-18 merged; 5.1 scope: A-155 + A-156 + reliability/UX fixes + A-154 after Labs exit; 5.0.0 released)
 
 Source files:
 - `audit/project-audit.md` (источник find-ов)
@@ -88,9 +88,9 @@ Quality gates:
 - [x] **A-16** ✅ slice 3a — `coordinator.async_unsubscribe()` зарегистрирован через `entry.async_on_unload` в `async_setup_entry`.
 - [x] **A-17** ✅ Извлечены `_collect_cameras_for_place` / `_collect_locks_for_place`.
 - [x] **A-18** ✅ Неиспользуемый `query_sections` удалён из coordinator.
-- [ ] **A-19** (остаток) Сузить `except Exception` в `api.py` до `ClientResponseError`/`ClientError`/`asyncio.TimeoutError`. Небезопасная распаковка `e.args[0]` убрана — статус ответа читается через `http.error_status()`, оставшиеся два обращения защищены `isinstance` (PR #96).
-- [ ] **A-20** Заменить `raise ClientError(response)` на корректное `ClientResponseError`.
-- [ ] **A-21** 🟡 Timeout закрыт (REST 30с / binary 60с / connect 10с); остаётся retry/backoff только для идемпотентных GET.
+- [x] **A-19** ✅ Сужены все `except Exception` в `api.py` до явных транспортных/парсинговых исключений (`_TRANSPORT_ERRORS`/`_PARSE_ERRORS`), `err.args[0]` удалён полностью (PR #149 `7347b446`).
+- [x] **A-20** ✅ Заменён `raise ClientError(response)` на санитизированный `OperatorResponseError(ClientResponseError)` с bounded ≤64 KiB JSON error body и немедленным освобождением/закрытием ответа (PR #149 `7347b446`).
+- [x] **A-21** ✅ Timeout (`3885bb0`) + ограниченный application-level retry/backoff (`0.5s`, `1.0s`) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError` (PR #149 `7347b446`).
 - [x] **A-23 + A-45** ✅ `diagnostics.py` redacts secrets/PII; `TO_REDACT` покрывает `SENSITIVE_KEYS`, включая go2rtc credentials.
 - [x] **A-44** ✅ Legacy `async_update` камеры удалён при переходе на CoordinatorEntity.
 - [x] **Tests-1..N** ✅ Реальные config-flow/init/migration/coordinator/API/SIP/ frontend тесты добавлены; release-candidate suite — 392 backend + 48 frontend.
@@ -142,7 +142,7 @@ Quality gates:
 - [x] **A-50 + A-58 remainder** ✅ Access-call и verified camera-motion events реализованы в `feat/durable-event-history` с baseline/dedup и PII-safe DTO; camera-motion polling начинается только после включения entity.
 - [x] **A-59 / Slice 2** Archive Media Source, retention mapping и on-demand signed URL resolution — выпущено в 4.1.0.
 - [x] **A-93** Guest invitation: NTK `app=2`, response-only admin action addressed by the place device; the link never persists in the integration. Admin gate is deliberate — an automation drops the caller, so the action is unavailable there by design.
-- [ ] **A-156 + A-93 Дом.ру** Запись договора Дом.ру представляется «Умным Дом.ру» целиком (UA, `appId`, Firebase, SIP `app-id`), и приглашение в дом уходит с его `app=4` (PR #131, в ревью). Релиз — решение владельца позже. Приёмка — первое живое подтверждение на договоре Дом.ру: привязка push, звонок, разговор, приглашение.
+- [x] **A-156 + A-93 Дом.ру** ✅ В `master` ([PR #131](https://github.com/gentslava/domru-elektronny-gorod/pull/131), merge `e2b51e20`): запись договора Дом.ру представляется «Умным Дом.ру» целиком (UA, `appId`, Firebase, SIP `app-id`), и приглашение в дом уходит с его `app=4`. Живая приёмка на реальном договоре Дом.ру (привязка push, звонок, разговор, приглашение) остаётся в очереди полевых проверок.
 - [ ] **A-94** Access keys: read-only inventory first, notification switch only after an enabled-account HAR or live probe; key code is never HA state/ID.
 - [ ] **A-95** Private-camera settings: feature-gated sensitivity/volume first; record/mirror/PTZ after a hardware HAR or live probe confirms enums/actions.
 
@@ -318,13 +318,13 @@ Quality gates:
 
 **Revised 2026-12-07 (решение владельца):** каждый пункт — отдельный PR. Владелец проверяет каждый на своей установке, PR вливаются по очереди, а релиз — отдельным шагом после всех. Встроенную кнопку разговора готовим заранее и проверяем с включённым Labs, но держим отдельными PR. Если ядро отложит выход из Labs или изменит контракт, остальное не ждёт: A-154 доделаем позже.
 
-1. [ ] [PR #131](https://github.com/gentslava/domru-elektronny-gorod/pull/131): запись Дом.ру представляется «Умным Дом.ру», приглашение в дом для Дом.ру (A-156, A-93). Ревью закрыты, ждёт живой проверки владельца на договоре Дом.ру.
+1. [x] [PR #131](https://github.com/gentslava/domru-elektronny-gorod/pull/131) (влито `e2b51e20`): запись Дом.ру представляется «Умным Дом.ру», приглашение в дом для Дом.ру (A-156, A-93). Живая проверка на договоре Дом.ру ожидается.
 2. [x] «Работоспособность», часть 1 — влито [PR #134](https://github.com/gentslava/domru-elektronny-gorod/pull/134) 2026-12-08 после проверки владельца. [A-155](audit/project-audit.md#a-155-работоспособность-интеграции-в-ha-202612-показывает-штатные-состояния-как-проблему). `days_to_block` со значением `unknown` вместо недоступности; WARNING без совета про учётные данные после `preload_timeout` и других сбоев источника.
 3. [x] «Работоспособность», часть 2 — влито [PR #135](https://github.com/gentslava/domru-elektronny-gorod/pull/135) 2026-12-08 после проверки владельца. [A-155](audit/project-audit.md#a-155-работоспособность-интеграции-в-ha-202612-показывает-штатные-состояния-как-проблему), [план](plans/2026-12-08-a155-call-camera-idle.md): вне вызова камера доступна в `idle`, `STREAM` объявляется только при готовом media.
 4. [ ] Встроенная кнопка разговора ядра на `camera.intercom_call` — [A-154](audit/project-audit.md#a-154-встроенный-two-way-audio-камеры-ядра-как-замена-своего-микрофона). Сначала прототип: обратный канал WebRTC через go2rtc до SIP uplink и сравнение с каналом ADR-0013. Затем PR и правка ADR-0013. План утверждён 2026-12-08: [`2026-12-07-a154-native-talk.md`](plans/2026-12-07-a154-native-talk.md) — свой RTSP-backchannel приёмник, CI-проверка с настоящим go2rtc 1.9.15 и 1.10.0; одновременная передача с нескольких устройств не поддерживается, отдельного PR под арбитраж микрофона нет.
 5. [ ] Релиз 5.1: `release-check`, CHANGELOG, заметки. Тег — только по команде владельца.
 
-Вне 5.1: переход CI на PHC под 2026.12, когда он выйдет; A-21 (retry); полевые проверки A-120, A-124, A-118/A-84.
+Вне 5.1: переход CI на PHC под 2026.12, когда он выйдет; полевые проверки A-156/A-93 (Дом.ру), A-166 (устройства), A-120, A-124, A-118/A-84.
 
 ## Принципы
 
