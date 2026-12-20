@@ -234,6 +234,9 @@ class DoorbellFcmListener:
         self._recovery_phase = _FcmRecoveryPhase.HEALTHY
         self._next_probe_at: datetime | None = None
         self._backoff_index = 0
+        self._binding_pending = False
+        self._binding_next_retry_at: datetime | None = None
+        self._binding_backoff_index = 0
         # FCM push-токен (после checkin_or_register). Нужен SIP-ответу для
         # push-params REGISTER (pn-tok=...) — см. sip/call_controller.py.
         self.fcm_token: str | None = None
@@ -333,6 +336,7 @@ class DoorbellFcmListener:
                 return
             await client.start()
             self._client = client
+            self._reset_binding_state(pending=not bound)
             # Обезличенная строка для живой проверки бренда (A-156): какое
             # приложение, какой Firebase-проект и принял ли оператор токен.
             LOGGER.info(
@@ -350,6 +354,44 @@ class DoorbellFcmListener:
                 "FCM: не удалось запустить listener (%s) — событие вызова отключено",
                 type(err).__name__,
             )
+
+    @callback
+    def _reset_binding_state(self, *, pending: bool = False) -> None:
+        """Сбросить состояние отложенной привязки push-токена у оператора."""
+        self._binding_pending = pending
+        self._binding_next_retry_at = None
+        self._binding_backoff_index = 0
+
+    async def _async_retry_pending_binding(self, now: datetime) -> None:
+        """Повторить отклонённую привязку push-токена при живом MTalk-сокете."""
+        if not self._binding_pending or not self.fcm_token or self._stopping:
+            return
+        if (
+            self._binding_next_retry_at is not None
+            and now < self._binding_next_retry_at
+        ):
+            return
+        try:
+            bound = await self._api.register_push_device(self.fcm_token)
+        except Exception as err:  # noqa: BLE001
+            LOGGER.warning(
+                "FCM: повторная привязка push-токена не удалась (%s)",
+                type(err).__name__,
+            )
+            bound = False
+        if bound:
+            self._reset_binding_state()
+            LOGGER.info("FCM: привязка push-токена у оператора восстановлена")
+            return
+        delay, delay_text = FCM_RETRY_BACKOFFS[self._binding_backoff_index]
+        self._binding_backoff_index = min(
+            self._binding_backoff_index + 1, len(FCM_RETRY_BACKOFFS) - 1
+        )
+        self._binding_next_retry_at = now + delay
+        LOGGER.warning(
+            "FCM: повторная привязка push-токена не принята; следующая попытка через %s",
+            delay_text,
+        )
 
     @callback
     def _async_mark_healthy(self) -> None:
@@ -406,12 +448,12 @@ class DoorbellFcmListener:
         async with self._transition_lock:
             if self._stopping:
                 return
+            now = _now or dt_util.utcnow()
             client = self._client
             if client is not None and client.is_started():
                 self._async_mark_healthy()
+                await self._async_retry_pending_binding(now)
                 return
-
-            now = _now or dt_util.utcnow()
 
             match self._recovery_phase:
                 case _FcmRecoveryPhase.HEALTHY:
@@ -442,6 +484,7 @@ class DoorbellFcmListener:
         """Остановить текущий MTalk-сокет (watchdog НЕ трогаем)."""
         client = self._client
         if client is None:
+            self._reset_binding_state()
             return True
         try:
             await client.stop()
@@ -453,11 +496,13 @@ class DoorbellFcmListener:
             return False
         if self._client is client:
             self._client = None
+        self._reset_binding_state()
         return True
 
     async def async_stop(self) -> bool:
         """Полная остановка на unload entry: отменить watchdog + закрыть сокет."""
         self._stopping = True
+        self._reset_binding_state()
         if self._watchdog_unsub is not None:
             self._watchdog_unsub()
             self._watchdog_unsub = None

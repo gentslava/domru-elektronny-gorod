@@ -142,7 +142,7 @@ Quality gates:
 - [x] **A-50 + A-58 remainder** ✅ Access-call и verified camera-motion events реализованы в `feat/durable-event-history` с baseline/dedup и PII-safe DTO; camera-motion polling начинается только после включения entity.
 - [x] **A-59 / Slice 2** Archive Media Source, retention mapping и on-demand signed URL resolution — выпущено в 4.1.0.
 - [x] **A-93** Guest invitation: NTK `app=2`, response-only admin action addressed by the place device; the link never persists in the integration. Admin gate is deliberate — an automation drops the caller, so the action is unavailable there by design.
-- [ ] **A-156 + A-93 Дом.ру** Запись договора Дом.ру представляется «Умным Дом.ру» целиком (UA, `appId`, Firebase, SIP `app-id`), и приглашение в дом уходит с его `app=4` (`feat/domru-home-invite`, PR #131, в ревью). Релиз — решение владельца позже. Приёмка — первое живое подтверждение на договоре Дом.ру: привязка push, звонок, разговор, приглашение.
+- [ ] **A-156 + A-93 Дом.ру** Запись договора Дом.ру представляется «Умным Дом.ру» целиком (UA, `appId`, Firebase, SIP `app-id`), и приглашение в дом уходит с его `app=4` (PR #131, в ревью). Релиз — решение владельца позже. Приёмка — первое живое подтверждение на договоре Дом.ру: привязка push, звонок, разговор, приглашение.
 - [ ] **A-94** Access keys: read-only inventory first, notification switch only after an enabled-account HAR or live probe; key code is never HA state/ID.
 - [ ] **A-95** Private-camera settings: feature-gated sensitivity/volume first; record/mirror/PTZ after a hardware HAR or live probe confirms enums/actions.
 

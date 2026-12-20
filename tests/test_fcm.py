@@ -1195,3 +1195,105 @@ async def test_start_line_names_the_app_without_secrets(
     )
     assert "FCMTOKEN" not in caplog.text
     await listener.async_stop()
+
+
+async def test_rejected_binding_retries_on_next_healthy_watchdog_tick_and_stops_after_success(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Отклонённая привязка повторяется на следующем healthy-тике и затихает после успеха."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    api.register_push_device = AsyncMock(side_effect=[False, True])
+    client = _fake_client()
+    client.is_started.return_value = True
+    caplog.set_level(logging.INFO, logger=LOGGER.name)
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    assert api.register_push_device.await_count == 1
+    assert listener._client is client
+
+    await listener._async_watchdog(NOW)
+    assert api.register_push_device.await_count == 2
+    api.register_push_device.assert_awaited_with("FCMTOKEN")
+    assert any(
+        "привязка push-токена у оператора восстановлена" in r.getMessage()
+        for r in caplog.records
+    )
+
+    await listener._async_watchdog(NOW + timedelta(minutes=2))
+    assert api.register_push_device.await_count == 2
+    await listener.async_stop()
+
+
+async def test_pending_binding_retry_respects_backoff_and_survives_exceptions(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Повтор привязки держит backoff и не роняет живой MTalk-сокет при исключении."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    api.register_push_device = AsyncMock(
+        side_effect=[False, RuntimeError("SECRET_BIND_ERR"), False, True]
+    )
+    client = _fake_client()
+    client.is_started.return_value = True
+    caplog.set_level(logging.WARNING, logger=LOGGER.name)
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    # Первый healthy-тик: исключение поймано, секрет и токен не утекли, сокет жив.
+    await listener._async_watchdog(NOW)
+    assert api.register_push_device.await_count == 2
+    assert listener._client is client
+    client.stop.assert_not_awaited()
+    assert "RuntimeError" in caplog.text
+    assert "SECRET_BIND_ERR" not in caplog.text
+    assert "FCMTOKEN" not in caplog.text
+
+    # Внутри первого backoff (15 минут) повторных вызовов нет.
+    await listener._async_watchdog(NOW + timedelta(minutes=2))
+    await listener._async_watchdog(NOW + timedelta(minutes=14))
+    assert api.register_push_device.await_count == 2
+
+    # Через 15 минут — попытка, снова False → следующая пауза 1 час.
+    await listener._async_watchdog(NOW + timedelta(minutes=15))
+    assert api.register_push_device.await_count == 3
+
+    await listener._async_watchdog(NOW + timedelta(minutes=74))
+    assert api.register_push_device.await_count == 3
+
+    # Через час — успех, дальше healthy-тики не дёргают оператора.
+    await listener._async_watchdog(NOW + timedelta(minutes=75))
+    assert api.register_push_device.await_count == 4
+    await listener._async_watchdog(NOW + timedelta(minutes=77))
+    assert api.register_push_device.await_count == 4
+    await listener.async_stop()
+
+
+async def test_successful_initial_binding_is_not_retried_on_healthy_ticks(
+    hass: HomeAssistant,
+) -> None:
+    """Если привязка прошла на старте, healthy watchdog-тики не повторяют её."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    api.register_push_device = AsyncMock(return_value=True)
+    client = _fake_client()
+    client.is_started.return_value = True
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    await listener._async_watchdog(NOW)
+    await listener._async_watchdog(NOW + timedelta(minutes=2))
+    await listener._async_watchdog(NOW + timedelta(minutes=20))
+
+    assert api.register_push_device.await_count == 1
+    await listener.async_stop()

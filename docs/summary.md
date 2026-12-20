@@ -1,4 +1,4 @@
-Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-19 (A-166, автоматизации домофона. звук карточки вызова; 2026-12-07: имя интеграции «Дом.ру и Электронный город», ADR-0017)
+Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-20 (A-156 + A-93: бренд приложения по оператору и приглашение в дом для Дом.ру; 2026-12-19: A-166, автоматизации домофона, звук карточки вызова; 2026-12-07: имя интеграции «Дом.ру и Электронный город», ADR-0017)
 
 Source files:
 - весь репозиторий — это сжатый обзор
@@ -27,7 +27,7 @@ Home Assistant **custom integration** «Дом.ру и Электронный г
 
 - **Платформы:** `camera`, `lock`, `sensor`, `binary_sensor`, `switch`, `event`; realtime FCM/SIP-контроллер и Lovelace-карта вызова.
 - **Дистрибуция:** HACS (`hacs.json`, GitHub Releases zip).
-- **API:** `myhome.proptech.ru` (закрытое API мобильного приложения «Мой дом», эмуляция Android-клиента).
+- **API:** `myhome.proptech.ru` (закрытое API мобильных приложений «Мой Дом» для Электронного города и «Умный Дом.ру» для Дом.ру, эмуляция Android-клиента).
 - **Опция:** прокси видео через [go2rtc](https://github.com/AlexxIT/go2rtc) и default-off публикация enabled камер по stable external RTSP (A-96/ADR-0014); go2rtc API/RTSP Basic Auth поддерживается.
 - **Версия:** см. [`manifest.json`](../custom_components/elektronny_gorod/manifest.json).
 - **Codeowner:** [@gentslava](https://github.com/gentslava).
@@ -55,6 +55,7 @@ Home Assistant **custom integration** «Дом.ру и Электронный г
 - Корректные миграции `async_migrate_entry` v1→2→3.
 - Опциональная интеграция go2rtc с real-валидацией; operator-camera source writes консолидированы в PATCH-only client/manager, initial keep-warm активирует dedicated preload consumer.
 - Reauth по совпадению `account+subscriber+name`.
+- Эмуляция родного приложения по оператору договора («Мой Дом» / «Умный Дом.ру»: UA, `appId`, Firebase-проект, SIP `app-id`) и приглашение в дом (`create_home_invite`) для обоих операторов.
 - Карточка вызова направляет звук микрофона в текущий разговор даже после перезагрузки записи. При включённом микрофоне на Android громкость голоса гостя по умолчанию регулируется кнопками громкости разговора.
 - Локализация ru/en.
 - Автоматизированный release workflow (zip + автокоммит версии).

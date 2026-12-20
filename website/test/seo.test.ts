@@ -401,6 +401,16 @@ describe("приглашение в дом", () => {
     expect(html).toContain("create_home_invite");
   });
 
+  it("страница Дом.ру и главная уточняют, что приглашение для Дом.ру появится в 5.1", () => {
+    const domru = rendered.find(({ page }) => page.path === "domru/")!;
+    const home = rendered.find(({ page }) => page.path === "")!;
+    const eg = rendered.find(({ page }) => page.path === "elektronny-gorod/")!;
+    expect(domru.html).toContain("для Дом.ру — с версии 5.1");
+    expect(domru.html).toContain("появится в версии 5.1");
+    expect(home.html).toContain("для Дом.ру — с версии 5.1");
+    expect(eg.source).not.toContain("с версии 5.1");
+  });
+
   it("нигде нет оговорки, что приглашение только для Электронного города", () => {
     const texts = [
       ...rendered.map(({ page, html }) => ({ name: page.file, text: htmlToText(html) })),
