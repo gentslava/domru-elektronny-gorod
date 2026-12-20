@@ -271,7 +271,7 @@ async_unload_entry:
 - ✅ Compatible publication-policy saves update the current manager in place; existing eligible producers and HA platform lifecycle are preserved.
 - ✅ `LOGGER.exception(...)` вместо блокирующего `traceback.format_exc()` в hot path.
 - ⚠️ **Serial-per-place refresh** в `_async_update_data`: parallelize нельзя без рефакторинга, т.к. `self._api.http.user_agent.place_id` — shared state, читаемое в момент построения HTTP-headers. См. module docstring `coordinator.py`. Race-free, но не оптимально по latency.
-- ✅ Operator API использует явные REST/binary `ClientTimeout` (A-21/S-09); retry/backoff для идемпотентных GET остаётся follow-up.
+- ✅ Operator API использует явные REST/binary `ClientTimeout` (A-21/S-09) и короткий ограниченный application-level retry/backoff (2 повтора: 0.5с, 1.0с, независимо от встроенного однократного retry `aiohttp` на keep-alive disconnect) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError` (REMEDIATION-IN-REVIEW, A-21/S-10).
 - ✅ History interval не наслаивает запросы: новый tick пропускается, пока предыдущий poll активен; сбои general/camera stream изолируются.
 
 ## Data flow
@@ -449,11 +449,11 @@ HA service call switch.turn_on / turn_off
 
 | Слой | Стратегия |
 |---|---|
-| `api.py` | широкий `except Exception`, переброс как `ValueError("invalid_login"/"unauthorized"/...)` |
+| `api.py` | узкие исключения (`ClientError`/`TimeoutError`/`OSError`/`ValueError`/`TypeError`), без `except Exception` и `err.args[0]`; `http.py` поднимает санитизированный `OperatorResponseError(ClientResponseError)` без сырого server `reason` и освобождает/закрывает `ClientResponse` при отказе и отмене (A-19, A-20, S-39 — REMEDIATION-IN-REVIEW); auth-шаги переводят отказы в `ValueError("invalid_login"/"unauthorized"/...)` |
 | `coordinator._async_update_data` | `UpdateFailed(ex) from ex` на fatal (places); per-place failure — `LOGGER.warning` + partial data |
 | `config_flow` | словарь `errors={key: translation_key}` или `async_abort(reason=...)` |
 | `lock.async_unlock` | `except ClientError` → state = JAMMED + reset через `async_call_later` |
-| Внешние тайм-ауты | ✅ REST 30с / binary 60с, connect 10с (`http.py`, A-21/S-09); retry/backoff остаётся follow-up |
+| Внешние тайм-ауты и retry | ✅ REST 30с / binary 60с, connect 10с (`http.py`, A-21/S-09) + ограниченный application-level retry/backoff (0.5с, 1.0с, поверх встроенного disconnect-retry `aiohttp`) строго для non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`; `POST`/`DELETE`/`/auth/*`/`4xx`/`500`/`531`/WAF не повторяются (A-21/S-10 — REMEDIATION-IN-REVIEW) |
 | 429 rate limit | ловится в `request_sms_code` → `limit_exceeded`; в остальных местах не специально |
 | 401 unauthorized | `query_places` в координаторе → `is_unauthorized` → `ConfigEntryAuthFailed` → HA запускает `async_step_reauth` → `async_step_reauth_confirm`. Bearer на pre-auth endpoints больше не отправляется (см. `http.py`), поэтому reauth login проходит без коллизий. Auto-refresh access_token — отложен (см. A-22, [ADR-0006](../decisions/0006-mirror-app-behavior.md)) |
 | ServicePipe / WAF | `http.py` (`_raise_if_service_pipe_block`, bounded read ≤64 KiB) → `ServicePipeBlockError` с `redact_request_id` → в auth/profile `ValueError("waf_blocked")` (`config_flow` показывает ошибку `waf_blocked`), в `coordinator` `UpdateFailed` (places) / `_note_failure` (subcalls) без reauth + `last_waf_block` (`at`, redacted `request_id`) для `diagnostics.py` (A-92) |
@@ -505,7 +505,7 @@ const + go2rtc ← config_flow
 2. **`screen-sections` игнорировались** — снято в #117: ответ снова запрашивается в тике места и потребляется, секция `ACCESS_CONTROL_CAMERA` даёт камеры соседних подъездов (`source = "neighbor"`, #117, A-18 Revised, A-152).
 3. **Сильная связанность `coordinator` ↔ `api` ↔ `http`** — coordinator unit-тестируется только с mock HTTP-сессии (см. `tests/`); inject-абстракции пока нет.
 4. **UA shared state в `user_agent.place_id`** — кросс-слойная связанность через `self._api.http.user_agent.place_id = place_id`. Из-за этого refresh идёт сериально по places (см. async-паттерны). Лучше прокидывать `place_id` через параметры HTTP-вызовов; рефакторинг open.
-5. **Нет retry/backoff для идемпотентных GET** (остаток A-21). Явный `ClientTimeout` уже есть; POST/login/open_lock намеренно не ретраятся автоматически.
+5. **Retry/backoff для идемпотентных GET** (A-21/S-10 — REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`): добавлен application-level retry/backoff (до 2 повторов: 0.5с, 1.0с, независимо от встроенного disconnect-retry `aiohttp`) строго на non-auth GET (`502`/`503`/`504`, `ClientConnectionError`, `ClientPayloadError`, `TimeoutError`); `POST`/`DELETE`/`/auth/*`/`4xx`/`500`/`531`/WAF намеренно не повторяются.
 6. **FCM опирается на приватные API Google** (A-80) — realtime-вызов работает под graceful degradation, но долгосрочная совместимость не гарантирована. Фатальные ошибки зависимости теперь ограничены per-entry circuit breaker: они временно отключают только realtime-уведомления затронутого аккаунта и не создают бесконечный двухминутный restart-loop. Startup, watchdog и unload проходят под одним transition lock; если dependency-клиент не подтвердил остановку, интеграция не теряет ссылку на него, возвращает failed unload и не позволяет HA запустить замену. Claim и start происходят только после последнего fallible setup-await. Если прежний owner не остановился, entry остаётся loaded, но realtime FCM для него отключён с Repairs warning — без setup-retry loop. Removal после failed unload повторяет stop; при повторном failure HA требует restart, а ownership сохраняется до него.
 7. **go2rtc config persistence после повторных PATCH требует live check** (остаток A-84) — preload/lifecycle и external idle RTSP приняты live в A-96, но ещё нужно доказать, что конкретная сборка go2rtc не накапливает duplicate YAML после длительных циклов обновления source.
 

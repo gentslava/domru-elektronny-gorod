@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -742,7 +743,7 @@ async def test_bool_and_optional_helpers_preserve_contract_on_servicepipe(hass) 
     "exc_factory",
     [
         pytest.param(lambda: RuntimeError("unexpected bug"), id="runtime-error"),
-        pytest.param(lambda: __import__("asyncio").CancelledError(), id="cancelled"),
+        pytest.param(lambda: asyncio.CancelledError(), id="cancelled"),
     ],
 )
 async def test_api_methods_do_not_swallow_unexpected_or_cancelled_errors(
@@ -751,10 +752,13 @@ async def test_api_methods_do_not_swallow_unexpected_or_cancelled_errors(
     """A-19: баги кода (RuntimeError) и CancelledError не проглатываются в api.py."""
     api = _api(hass)
     api._phone = _PHONE
-    setattr(api.http, verb, AsyncMock(side_effect=exc_factory()))
+    injected = exc_factory()
+    setattr(api.http, verb, AsyncMock(side_effect=injected))
 
-    with pytest.raises((RuntimeError, __import__("asyncio").CancelledError)):
+    with pytest.raises(type(injected)) as exc_info:
         await getattr(api, method)(*args)
+
+    assert exc_info.value is injected
 
 
 async def test_post_dnd_settings_releases_response_on_success(hass) -> None:
@@ -766,3 +770,35 @@ async def test_post_dnd_settings_releases_response_on_success(hass) -> None:
 
     assert await api.post_dnd_settings("PLACE", []) is True
     resp.release.assert_called_once_with()
+
+
+async def test_unread_success_responses_are_released(hass) -> None:
+    """Ответы без чтения тела (login 200/204/418, open_lock, push) освобождаются."""
+    api = _api(hass)
+
+    login_200 = _response(200)
+    api.http.get = AsyncMock(return_value=login_200)
+    assert await api.query_contracts(_PHONE) == {"password": True, "contracts": []}
+    login_200.release.assert_called_once_with()
+
+    login_204 = _response(204)
+    api.http.get = AsyncMock(return_value=login_204)
+    with pytest.raises(ValueError, match="unregistered"):
+        await api.query_contracts(_PHONE)
+    login_204.release.assert_called_once_with()
+
+    lock_resp = _response(200)
+    api.http.post = AsyncMock(return_value=lock_resp)
+    await api.open_lock("PLACE", "AC", "ENT")
+    lock_resp.release.assert_called_once_with()
+
+    reg_a, reg_b = _response(200), _response(200)
+    api.http.post = AsyncMock(side_effect=[reg_a, reg_b])
+    assert await api.register_push_device("FCMTOKEN") is True
+    reg_a.release.assert_called_once_with()
+    reg_b.release.assert_called_once_with()
+
+    unreg = _response(200)
+    api.http.delete = AsyncMock(return_value=unreg)
+    assert await api.unregister_push_device() is True
+    unreg.release.assert_called_once_with()

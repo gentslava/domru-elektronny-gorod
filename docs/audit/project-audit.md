@@ -180,24 +180,25 @@ Quality gates:
 
 ### A-19. Широкий `except Exception` в API + `e.args[0]`
 
-- **Status:** 🟡 ЧАСТИЧНО ЗАКРЫТО — чтение HTTP-статуса через `e.args[0]` заменили на `http.error_status()`. Остаток — сужение исключений в API вместе с A-20.
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — все широкие `except Exception` в `api.py` сужены до явных транспортных/парсинговых исключений (`_TRANSPORT_ERRORS`/`_PARSE_ERRORS`), проброс `ServicePipeBlockError` (A-92) и `CancelledError`/`RuntimeError` сохранён, `err.args[0]` полностью удалён из `api.py` и `http.py`.
 - **Area:** Robustness
-- **Evidence:** [`api.py:61-66`](../../custom_components/elektronny_gorod/api.py#L61-L66), [`api.py:88-91`](../../custom_components/elektronny_gorod/api.py#L88-L91) и пр.
-- **Impact:** `e.args[0]` может бросить `IndexError` для исключений без args.
-- **Recommended fix:** ловить узкие исключения (`ClientResponseError`, `ClientError`, `asyncio.TimeoutError`); использовать `response.status` напрямую через try/finally.
+- **Evidence:** [`api.py`](../../custom_components/elektronny_gorod/api.py), [`http.py`](../../custom_components/elektronny_gorod/http.py), регрессии в `tests/test_api_auth.py`.
+- **Impact:** `e.args[0]` может бросить `IndexError` для исключений без args; широкий `except Exception` маскировал программные ошибки.
+- **Recommended fix:** ловить узкие исключения (`ClientResponseError`, `ClientError`, `TimeoutError`, `OSError`, `ValueError`, `TypeError`); использовать типизированные атрибуты исключения.
 
 ### A-20. `raise ClientError(response)` — некорректное использование
 
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — `http.py` поднимает `OperatorResponseError(ClientResponseError)` с отредактированным URL, пустыми заголовками и без сырого server `reason` (S-39), читает JSON error body с лимитом 64 KiB (`application/json`, `+json`, `text/plain`) и немедленно освобождает/закрывает `ClientResponse` (включая `CancelledError` при чтении WAF HTML и сохранение уже полученных чанков при усечённом `503 text/html` WAF).
 - **Area:** Robustness
-- **Evidence:** [`http.py:72`](../../custom_components/elektronny_gorod/http.py#L72)
-- **Recommended fix:** `raise ClientResponseError(response.request_info, ...)`.
+- **Evidence:** [`http.py`](../../custom_components/elektronny_gorod/http.py), регрессии в `tests/test_http.py` (включая реальный `aiohttp` `TCPConnector(limit=1)` и усечённый 503 WAF сокет).
+- **Recommended fix:** `OperatorResponseError(ClientResponseError)` с безопасным `RequestInfo`, `error_body` и гарантированным освобождением/закрытием ответа.
 
 ### A-21. Нет timeout/retry/backoff
 
-- **Status:** 🟡 **PARTIALLY RESOLVED** — timeout закрыт (merged в master, commit `3885bb0`): `http.py` шлёт явный `ClientTimeout` (`_REST_TIMEOUT` total=30/connect=10; `_BINARY_TIMEOUT` total=60/connect=10 для snapshot). **Остаётся открытым:** retry/backoff (вынесен в follow-up — POST/login/ open_lock не идемпотентны, ADR-0006 mirror-app). Тесты — `tests/test_http.py`.
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — timeout в `master` (`3885bb0`); добавлен короткий ограниченный application-level retry/backoff (до 2 повторов: `0.5s`, `1.0s`, независимо от встроенного disconnect-retry `aiohttp`) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`, с освобождением/закрытием ответа на каждой попытке. `POST`, `DELETE`, `/auth/*`, `4xx`, `500` (архив `11005`), `531` (снимок busy) и `ServicePipeBlockError` не повторяются никогда.
 - **Area:** Reliability
-- **Evidence:** `http.py`, `api.py`
-- **Recommended fix (остаток):** helper для retry с backoff только для идемпотентных GET (5xx / connection errors).
+- **Evidence:** `http.py`, `api.py`, регрессии в `tests/test_http.py`.
+- **Recommended fix (остаток):** helper для retry с backoff только для идемпотентных GET (502/503/504 и connection/payload/timeout errors).
 
 ### A-22. Поведение при 401 (auto-refresh — unknown)
 
@@ -1530,10 +1531,10 @@ Quality gates:
 
 ### A-141. Ответ на отзыв временного доступа не освобождается
 
-- **Status:** 🔴 **OPEN** — найдено пред-релизным ревью 2026-11-30, вне scope ветки.
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — `api.py:delete_temp_pass` проверяет `ClientResponse` и вызывает `response.release()` на success-path (по образцу A-55), а также освобождаются непрочитанные ответы `post_dnd_settings`, `query_contracts` (200/204/fallback), `open_lock`, `register_push_device`, `unregister_push_device`; регрессии в `tests/test_temporary_access.py` и `tests/test_api_auth.py`.
 - **Severity:** **P3** — тот же класс, что [A-55](#a-55-unread-response-body-в-request_sms_code).
 - **Area:** `api.py:delete_temp_pass`.
-- **Evidence:** метод делает `await self.http.delete(...)` и не освобождает ответ; соединение общей сессии HA возвращается в pool только при сборке мусора.
+- **Evidence:** метод делал `await self.http.delete(...)` и не освобождал ответ; соединение общей сессии HA возвращалось в pool только при сборке мусора.
 - **Recommended fix:** как в A-55 — `release()` ответа на success-path; регрессия по образцу `test_sms_request_releases_response`.
 
 ### A-142. Ошибки повторного входа показываются на шаге `user` без описания аккаунта
@@ -1867,7 +1868,7 @@ Quality gates:
 | ✅ A-81 (register-on-ring ADR-0012 + downlink AudioBridge + call_camera.py, master/PR #69) — закрывает практическую часть A-49 (`sipdevices` используется) | Итерация 4 (two-way audio: приём вызова + downlink-вывод + экран вызова) |
 | ✅ A-85 (uplink-микрофон ADR-0013: HA WS-binary #1, дрейф-фикс rtp.py, Lovelace-карта; live-прод 2026-06-24, master/PR #69) — завершает two-way audio (говорить гостю) | Итерация 4 (two-way audio: uplink-микрофон; #2/#3/#4 эмпирически отвергнуты) |
 | ✅ A-82 (resolved in PR #71) + 🔴 A-83 (A-71 triggers intentionally remain in camera) + 🟡 A-84 (PATCH-only source mitigation, live persistence check open) + ✅ A-96 (preload revision accepted live after restart) | external RTSP stream-manager track, ADR-0014; 4.0.0 release gate closed |
-| ✅ A-73 (config_flow/миграции — тесты, `3a60b15`) + ✅ A-74 (helpers golden vectors, `362237b`) + 🟡 A-21 (ClientTimeout, `3885bb0`; retry — follow-up) | Итерация 3 (test-debt + reliability; closed 2026-07-07) |
+| ✅ A-73 (config_flow/миграции — тесты, `3a60b15`) + ✅ A-74 (helpers golden vectors, `362237b`) + 🟡 A-19/A-20/A-21 (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`; ClientTimeout в master `3885bb0`) | Итерация 3 (test-debt + reliability) |
 | ✅ A-87 (ring/idle watchdog, PR #68) + ✅ A-88 (video anti-churn) + ✅ A-90 (FCM-ended guard), merged PR #69 | Итерация 4 (UI + надёжность видео/жизненного цикла вызова) |
 | ✅ A-89 (смена звонящего домофона во время held) + ✅ A-91 (штатная pre-answer SIP-модель подтверждена PCAP), merged PR #69 | Итерация 4 (мульти-вызов + production diagnostics) |
 | ✅ A-92 (ServicePipe/WAF detection + `waf_blocked` + diagnostics `last_waf_block`, merged PR #108) | P2 reliability |
@@ -1877,7 +1878,7 @@ Quality gates:
 | A-95 | mobile-app parity: private-camera settings (hardware evidence gate: HAR or live probe, else static-only; enums only observed) |
 | A-27..A-36, A-39..A-41, A-53 | по мере touch / документирование |
 | A-42, A-46 | информация (не задача) |
-| 🟡 A-55, 🟡 A-128 (остаток), 🟡 A-129..A-140, 🟡 A-147..A-149 (`fix/pre-5.0-hardening`); 🔴 A-141..A-146 | доводка перед 5.0 ([план](../plans/2026-11-30-pre-5.0-hardening.md)); открытые — после релиза, по мере touch |
+| 🟡 A-55, 🟡 A-128 (остаток), 🟡 A-129..A-140, 🟡 A-147..A-149 (`fix/pre-5.0-hardening`); 🟡 A-141 (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`); 🔴 A-142..A-146 | доводка перед 5.0 ([план](../plans/2026-11-30-pre-5.0-hardening.md)); открытые — после релиза, по мере touch |
 | ✅ A-150, ✅ A-140 (slices A и B, PR #122) | подъём минимальной HA до 2026.12.0 в 5.0 отдельным PR ([roadmap](../roadmap.md), [план](../plans/2026-11-30-ha-2026-12-minimum.md)) |
 | ✅ A-151 (PR #119, PR #122) | 5.0, issue #116 ([план](../plans/2026-12-01-issues-116-117.md)) |
 | ✅ A-153 | CI: уборка пререлизов `pr-N` вне итераций, PR #126 |

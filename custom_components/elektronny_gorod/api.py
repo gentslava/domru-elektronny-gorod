@@ -177,6 +177,12 @@ def _require_client_response(response: Any) -> ClientResponse:
     return response
 
 
+def _release_if_response(response: object) -> None:
+    """Release an unread aiohttp `ClientResponse` back to the shared HA pool."""
+    if isinstance(response, ClientResponse):
+        response.release()
+
+
 # Отказ оператора на шагах входа разбирается так же, как в приложении 9.12.0
 # (static: обработчики ответа `confirmation`, `password` и запроса SMS; таблица
 # в docs/architecture/api-reference.md, «Ошибки подтверждения кода»). Общие
@@ -377,6 +383,7 @@ class ElektronnyGorodAPI:
                     raise ValueError("unknown_status")
                 return {"password": False, "contracts": [contract], "single": True}
 
+            response.release()
             if response.status == 200:
                 return {"password": True, "contracts": []}
 
@@ -773,10 +780,8 @@ class ElektronnyGorodAPI:
         )
         try:
             response = await self.http.post(api_url, json.dumps(items))
-            if not isinstance(response, ClientResponse):
-                return False
-            ok = response.ok
-            response.release()
+            ok = isinstance(response, ClientResponse) and response.ok
+            _release_if_response(response)
             return ok
         except _TRANSPORT_ERRORS:
             return False
@@ -984,7 +989,7 @@ class ElektronnyGorodAPI:
             api_url = f"/rest/v1/places/{place_id}/accesscontrols/{access_control_id}/entrances/{entrance_id}/actions"
 
         payload = {"name": "accessControlOpen"}
-        await self.http.post(api_url, json.dumps(payload))
+        _release_if_response(await self.http.post(api_url, json.dumps(payload)))
 
     async def mint_sip_device(
         self, place_id: str, access_control_id: str
@@ -1049,12 +1054,10 @@ class ElektronnyGorodAPI:
         только размер тела, см. no-secret-logs).
         """
         try:
-            device_body = json.dumps(
-                self._push_body(fcm_token, include_device_type=False)
-            )
+            device_body = json.dumps(self._push_body(fcm_token, include_device_type=False))
             subscriber_body = json.dumps(self._push_body(fcm_token))
-            await self.http.post(_DEVICE_INSTALLATIONS, device_body)
-            await self.http.post(_SUBSCRIBER_NOTIFICATIONS, subscriber_body)
+            _release_if_response(await self.http.post(_DEVICE_INSTALLATIONS, device_body))
+            _release_if_response(await self.http.post(_SUBSCRIBER_NOTIFICATIONS, subscriber_body))
             return True
         except _TRANSPORT_ERRORS:
             return False
@@ -1066,7 +1069,7 @@ class ElektronnyGorodAPI:
         `pushToken` (наблюдалось в HAR: приложение шлёт DELETE с телом).
         """
         try:
-            await self.http.delete(_SUBSCRIBER_NOTIFICATIONS, json.dumps(self._push_body()))
+            _release_if_response(await self.http.delete(_SUBSCRIBER_NOTIFICATIONS, json.dumps(self._push_body())))
             return True
         except _TRANSPORT_ERRORS:
             return False

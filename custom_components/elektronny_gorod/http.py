@@ -9,6 +9,7 @@ from typing import Any, Literal, assert_never
 from aiohttp import (
     ClientConnectionError,
     ClientError,
+    ClientPayloadError,
     ClientResponse,
     ClientResponseError,
     ClientTimeout,
@@ -28,20 +29,27 @@ from .const import (
 )
 from .user_agent import UserAgent
 
-# A-21 / S-10: явные таймауты и короткий ограниченный retry/backoff строго для
-# идемпотентных non-auth GET. Без таймаутов shared HA-сессия использует дефолт
-# aiohttp (total≈5 мин), а refresh coordinator-а сериальный (~6 HTTP на place).
-# REST — короткий кап; binary (snapshot JPEG) — щедрее по total; connect-кап
-# даёт быстрый fail на недоступный хост. Повторы допускаются только на
-# транзиентных шлюзовых 502/503/504 и сетевых обрывах/таймаутах: 500 (архив
-# 11005, неизвестный temp-pass) и 531 (снимок busy) — штатные ответы оператора
-# и повторяться не должны; POST, DELETE, /auth/*, 4xx и ServicePipe WAF не
+# A-21 / S-10: явные таймауты и короткий ограниченный application-level
+# retry/backoff строго для идемпотентных non-auth GET (независимо от
+# встроенного однократного retry aiohttp на keep-alive disconnect). Без
+# таймаутов shared HA-сессия использует дефолт aiohttp (total≈5 мин), а
+# refresh coordinator-а сериальный (~6 HTTP на place). REST — короткий кап;
+# binary (snapshot JPEG) — щедрее по total; connect-кап даёт быстрый fail на
+# недоступный хост. Повторы допускаются только на транзиентных шлюзовых
+# 502/503/504 и сетевых обрывах/таймаутах/усечённом теле: 500 (архив 11005,
+# неизвестный temp-pass) и 531 (снимок busy) — штатные ответы оператора и
+# повторяться не должны; POST, DELETE, /auth/*, 4xx и ServicePipe WAF не
 # повторяются никогда.
 _REST_TIMEOUT = ClientTimeout(total=30, connect=10)
 _BINARY_TIMEOUT = ClientTimeout(total=60, connect=10)
 _GET_RETRY_DELAYS: tuple[float, ...] = (0.5, 1.0)
 _TRANSIENT_RETRY_STATUSES: frozenset[int] = frozenset({502, 503, 504})
-_TRANSIENT_RETRY_EXCEPTIONS = (ClientConnectionError, TimeoutError)
+_TRANSIENT_RETRY_EXCEPTIONS = (
+    ClientConnectionError,
+    ClientPayloadError,
+    TimeoutError,
+)
+_JSON_ERROR_MIME_TYPES: frozenset[str] = frozenset({"application/json", "text/plain"})
 
 # Endpoints that the stock 9.9.0 client calls before authentication. Keep this
 # narrow: `/rest/v2/.../public/cameras` contains `public` but still requires a
@@ -114,14 +122,14 @@ async def _log_response(response: ClientResponse) -> None:
         )
         return
     # Не читаем body здесь — иначе streaming-ответы будут consumed.
-    # Размер берём из Content-Length, если есть.
+    # Размер берём из Content-Length, если есть. Сырой `response.reason`
+    # от сервера не логируем (S-39).
     content_length = response.headers.get("Content-Length", "?")
     LOGGER.debug(
-        "Response %s %s [%s %s] content-length=%s",
+        "Response %s %s [%s] content-length=%s",
         response.method,
         url,
         response.status,
-        response.reason,
         content_length,
     )
 
@@ -187,7 +195,6 @@ class OperatorResponseError(ClientResponseError):
         *,
         method: str = "GET",
         endpoint: str = "",
-        message: str = "",
         error_body: dict[str, Any] | None = None,
     ) -> None:
         safe_path = redact_path(endpoint.split("?", 1)[0])
@@ -198,11 +205,13 @@ class OperatorResponseError(ClientResponseError):
             headers=CIMultiDictProxy(CIMultiDict()),
             real_url=safe_url,
         )
+        # Сырой server `reason` сюда намеренно не передаётся (S-39): он попадал
+        # бы в `str`/`repr`/traceback.
         super().__init__(
             request_info,
             (),
             status=status,
-            message=message,
+            message="",
             headers=None,
         )
         self.error_body: dict[str, Any] | None = error_body
@@ -245,12 +254,31 @@ def _release_response(response: Any) -> None:
         release_fn()
 
 
-async def _read_stream_bounded(content: StreamReader, limit: int) -> bytes:
-    """Прочитать не более `limit` байт из aiohttp `StreamReader`."""
+def _close_response(response: Any) -> None:
+    """Закрыть `ClientResponse` немедленно (освобождает слот пула при отмене/обрыве)."""
+    close_fn = getattr(response, "close", None)
+    if callable(close_fn):
+        close_fn()
+
+
+async def _read_stream_bounded(
+    content: StreamReader, limit: int, *, allow_partial: bool = False
+) -> bytes:
+    """Прочитать не более `limit` байт из aiohttp `StreamReader`.
+
+    При `allow_partial=True` сохраняет уже полученные байты, если соединение
+    оборвалось до EOF (например усечённая WAF-страница ServicePipe с завышенным
+    Content-Length).
+    """
     chunks: list[bytes] = []
     total = 0
     while total < limit:
-        chunk = await content.read(limit - total)
+        try:
+            chunk = await content.read(limit - total)
+        except (ClientError, TimeoutError, OSError):
+            if allow_partial and chunks:
+                break
+            raise
         if not chunk:
             break
         chunks.append(bytes(chunk))
@@ -265,7 +293,7 @@ async def _read_error_json(response: ClientResponse) -> dict[str, Any] | None:
             _find_header_ci(getattr(response, "headers", None), "Content-Type") or ""
         )
         mime_type = content_type.split(";", 1)[0].strip().lower()
-        if mime_type != "application/json" and not mime_type.endswith("+json"):
+        if mime_type not in _JSON_ERROR_MIME_TYPES and not mime_type.endswith("+json"):
             return None
         content = getattr(response, "content", None)
         if isinstance(content, StreamReader):
@@ -296,7 +324,9 @@ async def _read_bounded_body(response: ClientResponse) -> tuple[str, bytes]:
         content_read = getattr(content, "read", None)
         if inspect.iscoroutinefunction(content_read):
             if isinstance(content, StreamReader):
-                prefix = await _read_stream_bounded(content, _MAX_BLOCK_BODY_BYTES)
+                prefix = await _read_stream_bounded(
+                    content, _MAX_BLOCK_BODY_BYTES, allow_partial=True
+                )
                 return prefix.decode("utf-8", errors="replace"), prefix
             raw = await content_read(_MAX_BLOCK_BODY_BYTES)
             if isinstance(raw, (bytes, bytearray)):
@@ -388,9 +418,7 @@ async def _raise_if_service_pipe_block(
     if not matched:
         return uncached_prefix
 
-    close_fn = getattr(response, "close", None)
-    if callable(close_fn):
-        close_fn()
+    _close_response(response)
 
     redacted_id = redact_request_id(raw_id)
     LOGGER.debug(
@@ -427,7 +455,6 @@ def _build_response_error(
         response.status,
         method=str(getattr(response, "method", None) or "GET"),
         endpoint=endpoint,
-        message=str(getattr(response, "reason", None) or ""),
         error_body=error_body,
     )
 
@@ -473,25 +500,26 @@ async def _handle_binary_response(
     can_retry_status: bool,
 ) -> bytes | int:
     """Разобрать бинарный ответ или вернуть retryable-статус, освободив ответ."""
-    uncached_prefix = await _raise_if_service_pipe_block(response, endpoint)
-    # Статус проверяем и здесь: иначе тело ошибки оператора уходит вызывающему
-    # как «данные» (например JSON-ошибка вместо кадра снимка).
-    if not response.ok:
-        _release_response(response)
-        if can_retry_status and response.status in _TRANSIENT_RETRY_STATUSES:
-            return response.status
-        LOGGER.debug(
-            "API binary request failed: %s [%s]",
-            redact_path(endpoint),
-            response.status,
-        )
-        raise _build_response_error(response, endpoint)
     try:
+        uncached_prefix = await _raise_if_service_pipe_block(response, endpoint)
+        # Статус проверяем и здесь: иначе тело ошибки оператора уходит
+        # вызывающему как «данные» (например JSON-ошибка вместо кадра снимка).
+        if not response.ok:
+            _release_response(response)
+            if can_retry_status and response.status in _TRANSIENT_RETRY_STATUSES:
+                return response.status
+            LOGGER.debug(
+                "API binary request failed: %s [%s]",
+                redact_path(endpoint),
+                response.status,
+            )
+            raise _build_response_error(response, endpoint)
         tail = await response.read()
-    except _TRANSIENT_RETRY_EXCEPTIONS:
-        _release_response(response)
+        return uncached_prefix + tail if uncached_prefix else tail
+    except BaseException as exc:
+        if not isinstance(exc, (OperatorResponseError, ServicePipeBlockError)):
+            _close_response(response)
         raise
-    return uncached_prefix + tail if uncached_prefix else tail
 
 
 async def _handle_rest_response(
@@ -501,21 +529,26 @@ async def _handle_rest_response(
     can_retry_status: bool,
 ) -> ClientResponse | int:
     """Разобрать REST-ответ, вернуть retryable-статус или поднять ошибку."""
-    await _log_response(response)
-    await _raise_if_service_pipe_block(response, endpoint)
-    if response.ok:
-        return response
-    if can_retry_status and response.status in _TRANSIENT_RETRY_STATUSES:
-        _release_response(response)
-        return response.status
-    error_body = await _read_error_json(response)
-    # `debug`, как и у бинарной ветки: транспорт не знает, значим ли отказ;
-    # решает вызывающий (координатор ограничивает жалобы по фронту, config flow
-    # показывает причину в форме).
-    LOGGER.debug(
-        "API request failed: %s [%s]", redact_path(endpoint), response.status
-    )
-    raise _build_response_error(response, endpoint, error_body=error_body)
+    try:
+        await _log_response(response)
+        await _raise_if_service_pipe_block(response, endpoint)
+        if response.ok:
+            return response
+        if can_retry_status and response.status in _TRANSIENT_RETRY_STATUSES:
+            _release_response(response)
+            return response.status
+        error_body = await _read_error_json(response)
+        # `debug`, как и у бинарной ветки: транспорт не знает, значим ли отказ;
+        # решает вызывающий (координатор ограничивает жалобы по фронту, config
+        # flow показывает причину в форме).
+        LOGGER.debug(
+            "API request failed: %s [%s]", redact_path(endpoint), response.status
+        )
+        raise _build_response_error(response, endpoint, error_body=error_body)
+    except BaseException as exc:
+        if not isinstance(exc, (OperatorResponseError, ServicePipeBlockError)):
+            _close_response(response)
+        raise
 
 
 class HTTP:

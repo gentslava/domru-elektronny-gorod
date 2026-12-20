@@ -10,13 +10,16 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import traceback
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from aiohttp import ClientResponse
+from aiohttp import ClientResponse, StreamReader
+from aiohttp.base_protocol import BaseProtocol
 
 from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -143,8 +146,17 @@ def _wire_response(
     payload: Any = None,
     content_type: str = "application/json",
 ) -> MagicMock:
-    """Ответ уровня aiohttp для сквозных проверок через настоящий `http.py`."""
+    """Ответ уровня aiohttp с настоящим `StreamReader` сырых байт для проверок через `http.py`."""
     from custom_components.elektronny_gorod.const import BASE_API_URL
+
+    raw = b"" if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    stream = StreamReader(
+        MagicMock(spec=BaseProtocol),
+        limit=2**16,
+        loop=asyncio.get_running_loop(),
+    )
+    stream.feed_data(raw)
+    stream.feed_eof()
 
     response = MagicMock(spec=ClientResponse)
     response.url = f"https://{BASE_API_URL}{path}"
@@ -152,8 +164,22 @@ def _wire_response(
     response.status = status
     response.reason = "OK" if 200 <= status < 300 else "Error"
     response.ok = 200 <= status < 300
-    response.headers = {"Content-Type": content_type, "Content-Length": "128"}
-    response.json = AsyncMock(return_value=payload)
+    response.headers = {"Content-Type": content_type, "Content-Length": str(len(raw))}
+    response.content = stream
+
+    async def _read() -> bytes:
+        return await stream.read()
+
+    async def _text() -> str:
+        return (await _read()).decode("utf-8")
+
+    async def _json(**_kwargs: Any) -> Any:
+        data = await _read()
+        return json.loads(data) if data else None
+
+    response.read = AsyncMock(side_effect=_read)
+    response.text = AsyncMock(side_effect=_text)
+    response.json = AsyncMock(side_effect=_json)
     return response
 
 
@@ -181,8 +207,9 @@ async def test_delete_temp_pass_releases_response(hass, monkeypatch) -> None:
 async def test_temp_pass_link_never_reaches_journal_through_wire(
     hass, monkeypatch, caplog, via: str
 ) -> None:
-    """Ссылка временного доступа не утекает в debug-лог через настоящий `http.py` (S-34)."""
+    """Ссылка временного доступа (сырые байты `StreamReader`) не утекает в debug-лог `http.py` (S-34)."""
     link_message = f"Временный доступ: https://example.invalid/pass?code={_SECRET}"
+    pass_item = {**_pass(message=link_message), "link": f"https://example.invalid/direct/{_SECRET}"}
     caplog.set_level(logging.DEBUG)
     session = MagicMock()
     if via == "create":
@@ -190,7 +217,7 @@ async def test_temp_pass_link_never_reaches_journal_through_wire(
             return_value=_wire_response(
                 method="POST",
                 path="/api/mh-temp-pass/mobile/v1/rest/v1/temp-passes",
-                payload=_pass(message=link_message),
+                payload=pass_item,
             )
         )
     else:
@@ -198,7 +225,7 @@ async def test_temp_pass_link_never_reaches_journal_through_wire(
             return_value=_wire_response(
                 method="GET",
                 path=f"/api/mh-temp-pass/mobile/v1/rest/v1/temp-passes?placeId={_PLACE}",
-                payload=[_pass(message=link_message)],
+                payload=[pass_item],
             )
         )
     monkeypatch.setattr(
@@ -210,9 +237,11 @@ async def test_temp_pass_link_never_reaches_journal_through_wire(
     if via == "create":
         created = await api.create_temp_pass(_PLACE, 3600, [11])
         assert _SECRET in created["sharedLinkMessage"]
+        assert _SECRET in created["link"]
     else:
         passes = await api.query_temp_passes(_PLACE)
         assert _SECRET in passes[0]["sharedLinkMessage"]
+        assert _SECRET in passes[0]["link"]
 
     assert _SECRET not in caplog.text
 
@@ -220,7 +249,7 @@ async def test_temp_pass_link_never_reaches_journal_through_wire(
 async def test_temp_pass_error_response_never_leaks_link_through_wire(
     hass, monkeypatch, caplog
 ) -> None:
-    """Отказ `mh-temp-pass` с `sharedLinkMessage`/`link` в JSON не утекает в логи и repr (S-34)."""
+    """Отказ `mh-temp-pass` с `sharedLinkMessage`/`link` в сыром `StreamReader` не утекает (S-34)."""
     caplog.set_level(logging.DEBUG)
     err_response = _wire_response(
         method="POST",
@@ -245,9 +274,12 @@ async def test_temp_pass_error_response_never_leaks_link_through_wire(
 
     err = exc_info.value
     err_response.release.assert_called_once_with()
+    assert err.error_body is not None and _SECRET in err.error_body["sharedLinkMessage"]
+    formatted_tb = "".join(traceback.format_exception(err))
     assert _SECRET not in caplog.text
     assert _SECRET not in str(err)
     assert _SECRET not in repr(err)
+    assert _SECRET not in formatted_tb
 
 
 # ─── Действия ─────────────────────────────────────────────────────────────────

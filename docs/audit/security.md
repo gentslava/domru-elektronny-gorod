@@ -47,7 +47,7 @@ Quality gates:
 | S-A71-01 | ✅ RESOLVED (new) | operator-токен в traceback при go2rtc PUT — оборван `from None` |
 | S-08 | ✅ RESOLVED | `diagnostics.py` redacts secrets/PII; coordinator snapshot — counters-only |
 | S-09 | ✅ RESOLVED | REST/binary `ClientTimeout` на GET/POST/DELETE operator API |
-| S-10 | 🟡 OPEN | ограниченные повторы идемпотентных GET (A-21) |
+| S-10 | 🟡 REMEDIATION-IN-REVIEW | ограниченные повторы идемпотентных non-auth GET (A-21, `gentslava/fix-http-api-reliability`) |
 | S-30 | ✅ RESOLVED | `CONF_GO2RTC_BASE_URL` внесён в `TO_REDACT` для `diagnostics` (`c146870`, PR #109) |
 | S-16 | 🟡 MITIGATED P3 | отдельные поля логина и пароля go2rtc маскируются; секреты в URL см. S-30 |
 | S-17/S-18 | 🟡 OPEN P3 | сырое логирование body/err в go2rtc.py (не активная утечка) |
@@ -61,11 +61,12 @@ Quality gates:
 | S-31 | ✅ RESOLVED (PR #115) | reauth молча перепривязывал запись к другому аккаунту → abort `wrong_account` (`abc98b4`) |
 | S-32 | ✅ RESOLVED (PR #115) | квадратичные регэкспы ServicePipe блокировали event loop (`d778fcb`) |
 | S-33 | ✅ RESOLVED (PR #115) | настоящий идентификатор запроса WAF из публичного issue в тестах → синтетический (`84246b5`) |
-| S-34 | 🔴 OPEN P3 | sentinel ссылки временного доступа не проходит через настоящий `http.py` |
+| S-34 | 🟡 REMEDIATION-IN-REVIEW P3 | wire-level sentinel ссылки временного доступа через настоящий `http.py` и `StreamReader` (`gentslava/fix-http-api-reliability`) |
 | S-35 | ✅ RESOLVED (PR #115) | настоящие accountId/subscriberId абонента из HAR в тестах и комментарии production-кода, forpost-идентификаторы и время события в `api-reference.md` → синтетические (`0dae1b0` и коммит переаттестации) |
 | S-36 | 🟡 REMEDIATION-IN-REVIEW | источники стрима вызова в YAML go2rtc без токена оператора и пароля go2rtc (`fix/call-stream-put`, A-157) |
 | S-37 | 🟢 ACCEPTED P2 | пароль go2rtc в `stream_source()` камер → go2rtc-провайдер ядра пишет его в свой YAML, ошибка регистрации — в журнал; вне контроля интеграции |
 | S-38 | 🟡 REMEDIATION-IN-REVIEW P1 | открытие по устаревшей кнопке уведомления (A-166) |
+| S-39 | 🟡 REMEDIATION-IN-REVIEW P2 | сырой HTTP `response.reason` убран из `OperatorResponseError` и `_log_response` (`gentslava/fix-http-api-reliability`) |
 
 ## P0 — критичные утечки (все RESOLVED)
 
@@ -151,10 +152,10 @@ Quality gates:
 
 ### S-10. Нет retry / backoff на 5xx / network errors
 
-- **Status:** 🟡 **OPEN** — timeout уже закрыт в S-09; это отдельный остаток.
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — timeout закрыт в S-09; добавлен ограниченный application-level retry/backoff (`0.5s`, `1.0s`) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`, без повторов для `POST`, `DELETE`, `/auth/*`, `4xx`, `500`, `531` и `ServicePipeBlockError`.
 - **Файл:** `http.py`, `api.py`
 - **Impact:** временные сбои API → entry не загружается, требуется reload.
-- **Fix:** обернуть critical-запросы в `tenacity`-подобный retry (или ручной exponential backoff).
+- **Fix:** короткий bounded exponential backoff в `http.py` строго для non-auth GET.
 
 ### S-20. Production credential-like literal в публичном audit evidence
 
@@ -350,11 +351,19 @@ Quality gates:
 
 ### S-34. Sentinel-тест ссылки временного доступа не проходит через транспорт
 
-- **Status:** 🔴 **OPEN** — QA-пробел, найден на пред-релизном ревью 2026-11-30; поведение кода не затронуто.
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — добавлены сквозные wire-level sentinel-тесты (`test_temp_pass_link_never_reaches_journal_through_wire`, `test_temp_pass_error_response_never_leaks_link_through_wire`) через настоящий `http.py` и реальный `StreamReader` (create, list и JSON-отказ с проверкой логов, `str`, `repr` и traceback).
 - **Severity:** P3.
 - **Файлы:** `tests/test_temporary_access.py`, `http.py`.
-- **Что не так:** sentinel `sharedLinkMessage` для временного доступа ([A-118](project-audit.md#a-118-временный-доступ-по-выбранным-объектам)) проверяется с замоканным API, то есть мимо настоящего `http.py`, который и пишет запрос и ответ в журнал. У приглашения в дом sentinel идёт двумя слоями — через транспорт и через действие (S-21); у временного доступа транспортного слоя нет, и регрессия, начавшая логировать тело ответа `mh-temp-pass`, этим тестом не поймается.
+- **Что не так:** sentinel `sharedLinkMessage` для временного доступа ([A-118](project-audit.md#a-118-временный-доступ-по-выбранным-объектам)) ранее проверялся только с замоканным API, мимо настоящего `http.py`.
 - **Recommended fix:** добавить sentinel через настоящий `http.py` по образцу приглашения в дом, с ASCII-маркером.
+
+### S-39. Сырой HTTP `response.reason` попадал в исключения и debug-логи
+
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — найдено `security-auditor` в раунде 1 ревью A-20.
+- **Severity:** P2.
+- **Файлы:** `http.py` (`_log_response`, `OperatorResponseError`, `_build_response_error`), `tests/test_http.py`.
+- **Что было:** `_build_response_error` пробрасывал сырой `response.reason` от сервера в `OperatorResponseError.message` (`str`/`repr`/traceback), а `_log_response` писал `response.reason` в debug-лог на не-auth ответах.
+- **Как исправлено:** `response.reason` убран из `OperatorResponseError` (`message=""`) и из `_log_response`; добавлен sentinel `test_raw_http_reason_never_leaks_into_logs_or_exception`.
 
 ### S-35. Настоящие accountId и subscriberId абонента из HAR в тестах
 
@@ -413,7 +422,7 @@ Quality gates:
 | S-07 | Auto-refresh на 401 | P1 | требует код | Architecture |
 | S-08 | `diagnostics.py` с redaction | P1 | мелкая работа | HA Expert |
 | S-09 | `ClientTimeout` | P1 | none | Architecture |
-| S-10 | Retry/backoff | P1 | требует код | Architecture |
+| S-10 | Retry/backoff (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`) | P1 | bounded non-auth GET only | Architecture |
 
 ## Definition of done для SECURITY_OK gate
 
@@ -429,7 +438,7 @@ Quality gates:
 - [ ] S-07 (auto-refresh на 401) — Итерация 3 после подтверждения, когда приложение вызывает refresh (HAR или код приложения, см. A-22).
 - [ ] S-17/S-18 (go2rtc.py raw logging) — P3, defense-in-depth, по мере touch.
 - [x] S-31, S-32, S-33, S-35 и reauth-часть S-14 — в `master` через [PR #115](https://github.com/gentslava/elektronny-gorod/pull/115) после аттестации `security-auditor` на финальном candidate.
-- [ ] S-34 (транспортный sentinel временного доступа) — P3, по мере touch.
+- [ ] S-10 / S-34 / S-39 (bounded GET retry, транспортный sentinel временного доступа, удаление сырого `response.reason`) — REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`.
 - [x] Остаток S-14 (ручное повторное добавление) — в `master` через [PR #122](https://github.com/gentslava/domru-elektronny-gorod/pull/122) после аттестации `security-auditor` на candidate `a4a7190`.
 
 S-21 — частично gate будущего кода: archive и guest реализованы вместе с контролями, key и private camera ещё нет. Текущий `SECURITY_OK` не отменяется, но остаточные риски guest-ссылки (websocket_api на debug, трассировки скриптов) названы выше и лежат вне контроля интеграции.
