@@ -31,7 +31,7 @@ from custom_components.elektronny_gorod.const import DOMAIN
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AUTOMATIONS_TS = REPO_ROOT / "website/src/data/automations.ts"
-README_EN = REPO_ROOT / "README.en_EN.md"
+GUIDE_EN = REPO_ROOT / "docs/guides/en.md"
 
 
 @dataclass(frozen=True)

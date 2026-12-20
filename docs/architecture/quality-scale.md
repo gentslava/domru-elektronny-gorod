@@ -45,10 +45,10 @@ External reference:
 | `config-flow` | ✅ есть | `config_flow.py` |
 | `config-flow-test-coverage` | ✅ password/SMS/token + reauth/abort | `tests/test_config_flow.py` |
 | `dependency-transparency` | ✅ runtime requirements объявлены | `manifest.json` |
-| `docs-actions` | ✅ действия документированы: поля и селекторы в `services.yaml`, имена и описания в `strings.json` + обоих переводах, пользовательские разделы в README (ru/en) | `services.yaml`, `strings.json`, `README*.md` |
+| `docs-actions` | ✅ действия документированы: поля и селекторы в `services.yaml`, имена и описания в `strings.json` + обоих переводах, пользовательские разделы в `docs/guides/{ru,en}.md` (ссылка из README) | `services.yaml`, `strings.json`, `README*.md`, `docs/guides/*.md` |
 | `docs-high-level-description` | ✅ README | — |
 | `docs-installation-instructions` | ✅ README | — |
-| `docs-removal-instructions` | ✅ раздел «Удаление»: что удаляется, что остаётся в go2rtc | README (ru/en) |
+| `docs-removal-instructions` | ✅ раздел «Удаление»: что удаляется, что остаётся в go2rtc | `README*.md`, `docs/guides/{ru,en}.md` |
 | `entity-event-setup` | ✅ подписки заводятся в `async_added_to_hass` и снимаются парно — через `async_on_remove` (`event.py`, `sensor.py`, `call_camera.py`) либо `async_will_remove_from_hass` (`camera.py`). У `lock` своей подписки нет: слушатель приходит от `CoordinatorEntity` | платформы |
 | `entity-unique-id` | ✅ стабильные UID + registry migration | `entity_migration.py` |
 | `has-entity-name` | ✅ HA entity naming pattern | entity platforms |
@@ -69,8 +69,8 @@ External reference:
 |---|---|---|
 | `action-exceptions` | ✅ отказывают внятно: `answer`/`hangup` без вызова и при незагруженной записи, `answer` — и при несостоявшейся связи, втором ответе во время разговора и вызове, закончившемся во время ответа (A-129), замок на «Закрыть» и на неудавшемся открытии, переключатели «не беспокоить» при отказе оператора, приглашение в дом — не-администратору, не-адресу, выгруженной записи, сетевому отказу и ответу без ссылки; временный доступ — не-администратору, недопустимому сроку, чужому объекту, неизвестному `pass_id`, адресу без подключённой услуги, сетевому отказу, ответу без ссылки и пропуску, оставшемуся после отзыва | `__init__.py`, `lock.py`, `switch.py` |
 | `config-entry-unloading` | ✅ есть | — |
-| `docs-configuration-parameters` | ✅ таблица параметров go2rtc с умолчаниями и назначением | README (ru/en) |
-| `docs-installation-parameters` | ✅ что нужно до начала + таблица полей каждого шага настройки | README (ru/en) |
+| `docs-configuration-parameters` | ✅ таблица параметров go2rtc с умолчаниями и назначением | `docs/guides/{ru,en}.md` (ссылка из README) |
+| `docs-installation-parameters` | ✅ что нужно до начала + таблица полей каждого шага настройки | `README*.md`, `docs/guides/{ru,en}.md` |
 | `entity-unavailable` | ✅ через `CoordinatorEntity.available` + data presence | — |
 | `integration-owner` | ✅ `codeowners` | — |
 | `log-when-unavailable` | ✅ по фронту, одна строка на пропажу и одна на возвращение, с гранулярностью «вид данных + место»: баланс, домофоны, настройки экранов, камеры места, общедомовые камеры, соседние подъезды (`screen-sections`, #117), сборка камер, замки, режим «не беспокоить» и пустой список адресов. О полной недоступности пишет ядро, своего лога рядом нет: таймаут и обрыв сети — `UpdateFailedUnreachable`, одна строка `info` «… is unavailable», ответ оператора с ошибкой — `Error fetching … data`, возвращение — `… recovered` (A-150); транспорт об отказах говорит только на `debug` — значимость определяет вызывающий | `coordinator.py:_note_failure`, `_note_success` |
@@ -93,7 +93,7 @@ External reference:
 | `discovery` (если применимо) | n/a (нет zeroconf/SSDP) |
 | `discovery-update-info` | n/a |
 | `docs-data-update` | ⚠️ нет описания update flow |
-| `docs-examples` | ✅ есть пример автоматизации в README |
+| `docs-examples` | ✅ примеры автоматизаций в `docs/guides/{ru,en}.md` (ссылка из README) |
 | `docs-known-limitations` | ⚠️ есть в feature/release docs; сверить canonical README. Кандидат в README — худший бюджет памяти архива и прокси клипов (около 0,5 GiB, [`ha-compatibility.md`](ha-compatibility.md#ограничения-ресурсов-архива), A-145) |
 | `docs-supported-devices` | ⚠️ нечётко |
 | `dynamic-devices` | 🟡 частично в master (A-125): новые camera IDs добавляются на обновлениях координатора; остальные платформы создают сущности при setup. Полное Gold-правило не закрыто |

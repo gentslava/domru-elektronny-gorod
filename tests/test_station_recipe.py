@@ -20,7 +20,7 @@ from pytest_homeassistant_custom_component.common import (
     mock_restore_cache,
 )
 from website_recipes import (
-    README_EN,
+    GUIDE_EN,
     RECIPES,
     _advance,
     _register_integration_door,
@@ -438,11 +438,11 @@ def test_doorbell_and_lock_share_device() -> None:
     )
 
 
-async def test_readme_en_yandex_station_helper_accepts_long_lock_id(
+async def test_guide_en_yandex_station_helper_accepts_long_lock_id(
     hass: HomeAssistant,
 ) -> None:
-    """English README Example 3 helper accepts entity_ids longer than 100 chars."""
-    text = README_EN.read_text(encoding="utf-8")
+    """English guide Example 3 helper accepts entity_ids longer than 100 chars."""
+    text = GUIDE_EN.read_text(encoding="utf-8")
     section = text[text.index("### Example 3") :]
     block = re.search(r"```yaml\n([\s\S]*?)\n```", section)
     assert block is not None

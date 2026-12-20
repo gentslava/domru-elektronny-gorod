@@ -28,9 +28,9 @@ BLUEPRINT_CONFIGS = {
     name: yaml.load_yaml(BLUEPRINTS / f"{name}.yaml")
     for name in ("doorbell_screen_controller", "doorbell_call_notify")
 }
-README_TEXT = {
+GUIDE_TEXT = {
     name: (REPO_ROOT / name).read_text(encoding="utf-8")
-    for name in ("README.md", "README.en_EN.md")
+    for name in ("docs/guides/ru.md", "docs/guides/en.md")
 }
 ACTIVE = "input_text.active_door"
 SIP = "input_boolean.sip_active"
@@ -84,8 +84,8 @@ def _automation(door: str | None = None, notify_device: str = "test_phone") -> d
     return config
 
 
-def _readme_station_yaml(filename: str, heading: str) -> str:
-    text = README_TEXT[filename]
+def _guide_station_yaml(filename: str, heading: str) -> str:
+    text = GUIDE_TEXT[filename]
     section = text[text.index(heading) :]
     return section.split("```yaml\n", 1)[1].split("\n```", 1)[0]
 
@@ -461,17 +461,17 @@ async def _wait_state(hass: HomeAssistant, entity: str, expected: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("readme", "heading"),
+    ("guide", "heading"),
     [
-        ("README.md", "### Пример 3. Яндекс Станция"),
-        ("README.en_EN.md", "### Example 3"),
+        ("docs/guides/ru.md", "### Пример 3. Яндекс Станция"),
+        ("docs/guides/en.md", "### Example 3"),
     ],
 )
 async def test_voice_only_opens_announced_door(
-    hass: HomeAssistant, readme: str, heading: str
+    hass: HomeAssistant, guide: str, heading: str
 ) -> None:
     """A → B while Alice listens. Sending text to B does not mean B has spoken."""
-    await _setup_station_recipe(hass, _readme_station_yaml(readme, heading))
+    await _setup_station_recipe(hass, _guide_station_yaml(guide, heading))
     station = "media_player.station"
     last = "input_text.doorbell_last_lock"
     opened = []
@@ -541,7 +541,7 @@ async def test_yandex_station_failure_availability_and_music_restore(
     hass: HomeAssistant,
 ) -> None:
     """Unavailable speakers or failed TTS never arm the lock; music still restores."""
-    raw_yaml = _readme_station_yaml("README.md", "### Пример 3. Яндекс Станция")
+    raw_yaml = _guide_station_yaml("docs/guides/ru.md", "### Пример 3. Яндекс Станция")
     s1 = "media_player.station_1"
     s2 = "media_player.station_2"
     await _setup_station_recipe(hass, raw_yaml, doors=("a", "b"), stations=(s1, s2))
@@ -691,7 +691,7 @@ async def test_stale_speech_never_authorizes_unlock(
 ) -> None:
     """An unchanged speech flag belongs to the previous utterance."""
     await _setup_station_recipe(
-        hass, _readme_station_yaml("README.md", "### Пример 3. Яндекс Станция")
+        hass, _guide_station_yaml("docs/guides/ru.md", "### Пример 3. Яндекс Станция")
     )
     station = "media_player.station"
     ringtone = asyncio.Event()

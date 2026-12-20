@@ -44,8 +44,8 @@ elektronny-gorod/
 ├── conventions.md                 ← code conventions
 ├── workflow.md                    ← процесс
 ├── LICENSE                        ← MIT
-├── README.md                      ← пользовательская документация (RU)
-├── README.en_EN.md                ← пользовательская документация (EN)
+├── README.md                      ← краткий обзор, быстрая установка и навигация (RU)
+├── README.en_EN.md                ← краткий обзор, быстрая установка и навигация (EN)
 ├── info.md                        ← краткий английский обзор (HACS его не показывает)
 ├── hacs.json                      ← HACS manifest
 ├── pyrightconfig.json             ← статический анализ: scope, подавления, интерпретатор
@@ -149,7 +149,8 @@ elektronny-gorod/
 | [`manifest.json`](../../custom_components/elektronny_gorod/manifest.json) | HA integration manifest: domain, version, iot_class, config_flow | поля JSON; версия обновляется release workflow |
 | [`hacs.json`](../../hacs.json) | HACS publishing: min HA version, zip release, country=RU | строки 1-7 |
 | [`info.md`](../../info.md) | краткий английский обзор возможностей и настройки со ссылками на README и release notes; текущий HACS его не показывает, карточка репозитория в HACS рендерит `README.md` | — |
-| [`README.md`](../../README.md) / [`README.en_EN.md`](../../README.en_EN.md) | полная пользовательская документация RU/EN | — |
+| [`README.md`](../../README.md) / [`README.en_EN.md`](../../README.en_EN.md) | краткий пользовательский обзор, быстрая установка и навигация RU/EN | — |
+| [`docs/guides/ru.md`](../guides/ru.md) / [`docs/guides/en.md`](../guides/en.md) | полная пользовательская документация RU/EN (go2rtc, FCM/YAML-автоматизации, SIP-карточки, история, архив, приглашения, удаление) | — |
 | [`website/`](../../website/) | статический продуктовый сайт; версия/release links синхронизируются по `website/docs/sync.md` | `index.html`, `src/data/project.ts` |
 | [`LICENSE`](../../LICENSE) | MIT | — |
 
