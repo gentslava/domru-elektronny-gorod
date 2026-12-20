@@ -26,17 +26,22 @@ interface GeneratorPlugin {
 
 /**
  * Исходник страницы, как его видит сборка: файл с диска или разметка,
- * которую отдаёт плагин страниц сценариев из vite.config (resolveId + load).
+ * которую отдаёт один из генераторов виртуальных страниц в vite.config
+ * (`eg-feature-pages`, `eg-scenario-pages`) через resolveId + load.
  */
 export async function pageSource(page: { file: string; generated?: boolean }): Promise<string> {
   if (!page.generated) return readSite(page.file);
-  const plugin = (await findPlugin("eg-scenario-pages")) as unknown as GeneratorPlugin | undefined;
-  if (!plugin) throw new Error("В vite.config нет плагина eg-scenario-pages");
-  plugin.configResolved({ root: siteRoot });
-  const id = plugin.resolveId(`${siteRoot}${page.file}`);
-  const html = id ? plugin.load(id) : null;
-  if (!html) throw new Error(`Плагин не отдал страницу ${page.file}`);
-  return html;
+  const fullPath = `${siteRoot}${page.file}`;
+  for (const raw of await configPlugins()) {
+    const plugin = raw as unknown as Partial<GeneratorPlugin>;
+    if (typeof plugin.resolveId !== "function" || typeof plugin.load !== "function") continue;
+    plugin.configResolved?.({ root: siteRoot });
+    const id = plugin.resolveId(fullPath);
+    if (!id) continue;
+    const html = plugin.load(id);
+    if (html) return html;
+  }
+  throw new Error(`Ни один плагин vite.config не отдал страницу ${page.file}`);
 }
 
 export async function configPlugins(): Promise<ConfigPlugin[]> {

@@ -53,7 +53,9 @@ const hub = hubPage ? await renderPage(await pageSource(hubPage)) : "";
 
 describe("состав", () => {
   it("на каждый сценарий — страница, плюс хаб; лишних нет", () => {
-    const generated = PAGES.filter((p) => p.generated).map((p) => p.path).sort();
+    const generated = PAGES.filter((p) => p.generated && p.path.startsWith(SCENARIOS_PATH))
+      .map((p) => p.path)
+      .sort();
     const expected = [SCENARIOS_PATH, ...AUTOMATIONS.map((r) => scenarioPath(r.id))].sort();
     expect(generated).toEqual(expected);
   });

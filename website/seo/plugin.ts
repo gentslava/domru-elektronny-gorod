@@ -14,6 +14,7 @@ import {
   type SitePage,
   type SiteVerification,
 } from "./config";
+import { featureLlmsList } from "./features";
 import { scenarioLlmsList } from "./scenarios";
 
 export interface FaqEntry {
@@ -154,9 +155,10 @@ export function sitemapXml(
 
 const LLMS_TEMPLATE = fileURLToPath(new URL("./llms.txt", import.meta.url));
 
-/** llms.txt: шаблон seo/llms.txt и список страниц сценариев из данных. */
+/** llms.txt: шаблон seo/llms.txt и списки возможностей и сценариев из данных. */
 export function llmsTxt(siteUrl: string): string {
   return readFileSync(LLMS_TEMPLATE, "utf8")
+    .replace("%FEATURES%", featureLlmsList())
     .replace("%SCENARIOS%", scenarioLlmsList())
     .replaceAll("%SITE_URL%", siteUrl);
 }
