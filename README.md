@@ -1,16 +1,19 @@
-[English](README.en_EN.md) | [Русский](README.md) · [Сайт и демо](https://gentslava.github.io/domru-elektronny-gorod/) · [Полное руководство](docs/guides/ru.md) · [Поддержать проект](#поддержать-проект)
+[English](README.en_EN.md) | [Русский](README.md) · [Сайт и демо](https://gentslava.github.io/domru-elektronny-gorod/) · [Установка](#быстрая-установка) · [Полный справочник](docs/guides/ru.md) · [Поддержать проект](#поддержать-проект)
 
 # Домофон Дом.ру и Электронный город для Home Assistant
 
-Бесплатная интеграция с открытым кодом подключает **домофоны, камеры и замки** Дом.ру (ЭР-Телеком, «Умный Дом.ру») и Электронного города (Новотелеком, «Мой Дом») к Home Assistant. Гость позвонил в дверь — вы мгновенно видите видео, слышите звук, разговариваете и открываете замок одним касанием, дома и удалённо; оператора выбирать не нужно.
+Бесплатная интеграция с открытым кодом подключает **домофоны, камеры, калитки и замки** **Дом.ру** (ЭР-Телеком, приложение **«Умный Дом.ру»**) и **Электронного города** (Новотелеком, приложение **«Мой Дом»**) к **Home Assistant**. Гость позвонил в дверь — вы мгновенно получаете push-событие без опроса, видите живое видео, слышите и разговариваете с гостем прямо из браузера, открываете дверь одним касанием или голосом через **Яндекс Станцию («Алиса, открой»)**. Оператор определяется автоматически, установка занимает две минуты через **Home Assistant Marketplace**.
+
+> [!IMPORTANT]
+> Требуется **Home Assistant 2026.12.0+**. При обновлении с ветки 4.x есть breaking changes — см. [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md). Перейти сразу к **[установке](#быстрая-установка)**.
 
 <p>
-  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5" alt="Home Assistant Marketplace"/></a>
-  <a href="https://github.com/gentslava/domru-elektronny-gorod/releases/latest"><img src="https://img.shields.io/github/v/release/gentslava/domru-elektronny-gorod?label=release&color=blue" alt="Release"/></a>
-  <img src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-blue?logo=home-assistant" alt="Home Assistant 2026.12+"/>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/gentslava/domru-elektronny-gorod?color=green" alt="MIT License"/></a>
-  <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Поддержать-FF6F31" alt="Поддержать на Boosty"/></a>
-  <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Поддержать-8B3FFD" alt="Поддержать через YooMoney"/></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5?style=flat-square&logo=home-assistant&logoColor=white" alt="Home Assistant Marketplace"/></a>
+  <a href="https://github.com/gentslava/domru-elektronny-gorod/releases/latest"><img src="https://img.shields.io/github/v/release/gentslava/domru-elektronny-gorod?style=flat-square&label=release&color=0f8bd0" alt="Последний релиз"/></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-0f8bd0?style=flat-square" alt="Home Assistant 2026.12+"/>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/gentslava/domru-elektronny-gorod?style=flat-square&color=2f9e63" alt="Лицензия MIT"/></a>
+  <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Поддержать-FF6F31?style=flat-square" alt="Поддержать на Boosty"/></a>
+  <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Поддержать-8B3FFD?style=flat-square" alt="Поддержать через YooMoney"/></a>
 </p>
 
 <table>
@@ -19,86 +22,174 @@
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="website/public/assets/wall-panel.jpg" />
         <source media="(prefers-color-scheme: light)" srcset="website/public/assets/wall-panel-light.jpg" />
-        <img src="website/public/assets/wall-panel.jpg" alt="Карточка экрана вызова домофона в Home Assistant" width="100%" />
+        <img src="website/public/assets/wall-panel.jpg" alt="Карточка экрана вызова домофона eg-intercom-call-card в Home Assistant" width="100%" />
       </picture>
-      <sub><b>Экран вызова</b> — видео, звук, микрофон и защищённое открытие двери</sub>
+      <sub><b>Экран вызова</b> — видео, звук, микрофон и сдвиг для открытия двери</sub>
     </td>
     <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="website/public/assets/history.png" />
         <source media="(prefers-color-scheme: light)" srcset="website/public/assets/history-light.png" />
-        <img src="website/public/assets/history.png" alt="Карточка истории принятых и пропущенных вызовов" width="100%" />
+        <img src="website/public/assets/history.png" alt="Карточка истории звонков eg-event-history-card в Home Assistant" width="100%" />
       </picture>
-      <sub><b>История событий</b> — принятые и пропущенные звонки по всем адресам</sub>
+      <sub><b>История вызовов</b> — принятые и пропущенные звонки по всем адресам</sub>
     </td>
   </tr>
 </table>
 
-> 🌐 **[Интерактивное демо и мастер установки на сайте](https://gentslava.github.io/domru-elektronny-gorod/)** — отдельные страницы для [Дом.ру](https://gentslava.github.io/domru-elektronny-gorod/domru/) и [Электронного города](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/), 17 готовых [сценариев автоматизаций](https://gentslava.github.io/domru-elektronny-gorod/scenarios/).
+> 🌐 **[Интерактивное демо и мастер установки на сайте](https://gentslava.github.io/domru-elektronny-gorod/)** — отдельные страницы для **[Дом.ру](https://gentslava.github.io/domru-elektronny-gorod/domru/)** и **[Электронного города](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, подробный разбор **[всех 12 возможностей](https://gentslava.github.io/domru-elektronny-gorod/features/)** и **[17 готовых сценариев](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)** с подстановкой ваших сущностей.
 
-## Возможности
+---
 
-- 📹 **[Видео с камер](https://gentslava.github.io/domru-elektronny-gorod/features/video/)** — превью и live-потоки домофонов, двора и соседних подъездов; звук и минимальная задержка через go2rtc.
-- 🔓 **[Открытие дверей и калиток](https://gentslava.github.io/domru-elektronny-gorod/features/unlock/)** — сущности `lock` для управления из интерфейса HA, виджетов и автоматизаций.
-- 🔔 **[Мгновенное событие звонка](https://gentslava.github.io/domru-elektronny-gorod/features/ring-notifications/)** — push-уведомления через FCM в реальном времени с кадром камеры и кнопкой «Открыть».
-- 🗣️ **[Яндекс Станция и Алиса](https://gentslava.github.io/domru-elektronny-gorod/features/alice/)** — объявление звонящей двери, мелодия и голосовые команды «Алиса, открой» и «сброс».
-- 📞 **[Двусторонний разговор](https://gentslava.github.io/domru-elektronny-gorod/features/talk/)** — приём вызова по SIP, карточка экрана вызова (`custom:eg-intercom-call-card`) и микрофон браузера даже по 4G.
-- 🕘 **[История вызовов](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — карточка `custom:eg-event-history-card` с фильтрами и `event`-сущности для автоматизаций.
-- 🎞 **[Архив камер в медиабраузере](https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/)** — просмотр клипов движения с перемоткой (14 дней для домофонов, 7 для остальных камер).
-- 🎥 **[RTSP для Frigate и NVR](https://gentslava.github.io/domru-elektronny-gorod/features/frigate/)** — opt-in публикация стабильных потоков через go2rtc с автообновлением без разрыва.
-- 💰 **[Баланс и блокировка](https://gentslava.github.io/domru-elektronny-gorod/features/balance/)** — датчики баланса, дней до блокировки и признака блокировки договора.
-- 🔕 **[Режим «Не беспокоить»](https://gentslava.github.io/domru-elektronny-gorod/features/dnd/)** — переключатели для звонков домофона и управляющей компании, удобно ставить по расписанию.
-- 🏘 **[Несколько адресов и договоров](https://gentslava.github.io/domru-elektronny-gorod/features/multi-address/)** — любое число аккаунтов и договоров Дом.ру и Электронного города в одном HA.
-- 🔑 **[Приглашение в дом и временный доступ](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — постоянное приглашение и разовые ссылки к выбранным дверям на 1–24 часа.
+## Что умеет интеграция
 
-Все подробности, создаваемые сущности (`camera`, `lock`, `event`, `sensor`, `binary_sensor`, `switch`) и готовые YAML-примеры — в **[полном руководстве](docs/guides/ru.md)** и на **[странице сценариев](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)**.
+Интеграция повторяет работу официальных мобильных приложений **«Умный Дом.ру»** и **«Мой Дом»** через API `myhome.proptech.ru`: подтягивает все доступные договору адреса, камеры, двери и баланс, а входящие звонки принимает в реальном времени по **FCM push** (без облачного опроса).
+
+### 🔔 Звонки и разговор
+- **[Мгновенное событие звонка (FCM)](https://gentslava.github.io/domru-elektronny-gorod/features/ring-notifications/)** — Home Assistant получает `ring` и `ended` за доли секунды: удобно строить пуши с кадром камеры и кнопкой «Открыть», включать свет в прихожей или ставить медиа на паузу.
+- **[Двусторонний разговор с гостем (SIP)](https://gentslava.github.io/domru-elektronny-gorod/features/talk/)** — приём вызова, видео и голос гостя, микрофон прямо из браузера (дома и по 4G) и готовая карточка `custom:eg-intercom-call-card` с защитным сдвигом открытия двери.
+- **[Яндекс Станция и Алиса](https://gentslava.github.io/domru-elektronny-gorod/features/alice/)** — колонка ставит музыку на паузу, называет звонящую дверь, играет мелодию и ждёт голосовые команды **«Алиса, открой»** (открывает именно эту дверь во время звонка и ещё 2 минуты после) или **«Алиса, сброс»**.
+- **[История звонков](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — карточка `custom:eg-event-history-card` группирует принятые и пропущенные вызовы по дням и устройствам и объединяет несколько адресов в одну ленту.
+
+### 📹 Камеры и архив
+- **[Видео с домофона, двора и соседних подъездов](https://gentslava.github.io/domru-elektronny-gorod/features/video/)** — превью последнего кадра без ожидания и live-потоки всех камер адреса; при подключении **go2rtc** добавляется звук и снижается задержка.
+- **[Архив записей в медиабраузере HA](https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/)** — просмотр клипов движения с перемоткой прямо в разделе «Мультимедиа» (14 дней для домофонов, 7 для остальных камер), включая идущее прямо сейчас событие с самого начала.
+- **[Стабильный RTSP для Frigate и NVR](https://gentslava.github.io/domru-elektronny-gorod/features/frigate/)** — опциональная публикация камер через внешний go2rtc с фоновым обновлением истекающих ссылок оператора каждые 28,5 мин без разрыва потока.
+
+### 🔓 Двери, тишина, адреса и гости
+- **[Открытие дверей и калиток](https://gentslava.github.io/domru-elektronny-gorod/features/unlock/)** — стандартные сущности `lock`; открытие во время входящего вызова снимает звонок и на панели домофона.
+- **[Режим «Не беспокоить»](https://gentslava.github.io/domru-elektronny-gorod/features/dnd/)** — переключатели тишины для домофона и звонков управляющей компании, синхронизированные с сервером оператора (удобно включать по расписанию на ночь).
+- **[Баланс и контроль блокировки](https://gentslava.github.io/domru-elektronny-gorod/features/balance/)** — датчики баланса договора, дней до отключения, признака блокировки и атрибуты `amount_sum`, `target_date`, `payment_link`.
+- **[Несколько адресов и договоров](https://gentslava.github.io/domru-elektronny-gorod/features/multi-address/)** — квартира, дача, дом родителей: любое число записей Дом.ру и Электронного города работают одновременно в одном Home Assistant.
+- **[Приглашение в дом и временный доступ](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — создание постоянной ссылки-приглашения для семьи (`create_home_invite`) и разовых ссылок к выбранным дверям на 1–24 часа (`create_temporary_access`), доступно только администраторам HA.
+
+---
+
+## Что появится в Home Assistant
+
+| Тип | Что создаётся | Зачем нужно |
+|---|---|---|
+| `camera` | Камеры домофона, калитки, двора, соседних подъездов + `camera.intercom_call` | Просмотр live-видео, снимки в уведомлениях, видео и аудио гостя при разговоре |
+| `lock` | Замки подъезда, калиток и ворот | Открытие из интерфейса, виджетов, пушей и голосом; снятие вызова при открытии |
+| `event` | `event.<домофон>_doorbell_call` (`ring` / `ended`), история вызовов, движение | Мгновенный запуск автоматизаций по звонку и учёт пропущенных вызовов |
+| `sensor` / `binary_sensor` | Баланс, дни до блокировки, статус блокировки, состояние вызова, RTSP-потоки | Напоминания об оплате, состояние звонка и диагностика опубликованных потоков |
+| `switch` | «Не беспокоить», «Без звонков с домофона», «Без уведомлений от УК» | Ночная тишина по расписанию или одной кнопкой у кровати |
+| **Карточки Lovelace** | `custom:eg-intercom-call-card` и `custom:eg-event-history-card` | Регистрируются автоматически — ничего вручную в ресурсы Lovelace добавлять не нужно |
+| **Действия** | `elektronny_gorod.answer`, `hangup`, `create_home_invite`, `*_temporary_access` | Ответ/отбой звонка из сценариев, приглашение родственников и временные ссылки гостям |
+| **Мультимедиа** | Источник архива `Дом.ру и Электронный город` | Воспроизведение и перемотка клипов движения по адресу, камере и дням |
+
+---
 
 ## Быстрая установка
-
-> ⚠️ Требуется **Home Assistant 2026.12.0+**. При обновлении с 4.x есть breaking changes — см. [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md).
 
 <p>
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" target="_blank"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Открыть репозиторий в Marketplace Home Assistant" /></a>
   <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=elektronny_gorod" target="_blank"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Начать настройку интеграции в Home Assistant" /></a>
 </p>
 
-1. Нажмите кнопку **Marketplace** выше (или откройте **Настройки → Marketplace** и найдите «Дом.ру и Электронный город») и установите интеграцию.
-2. При первой установке сразу откроется мастер настройки без перезапуска (последующие обновления применяются после перезапуска).
-3. Введите номер телефона или договора, подтвердите вход кодом из SMS (или паролем, если он задан у оператора) и при желании подключите **go2rtc** для звука в камерах.
+1. Нажмите кнопку **Marketplace** выше (или откройте **Настройки → Marketplace** и найдите **«Дом.ру и Электронный город»**) и установите интеграцию.
+2. При первой установке из Marketplace сразу откроется мастер настройки без перезапуска (последующие обновления применяются после перезапуска).
+3. Введите номер телефона или договора. Если оператор запросит пароль — введите его; иначе выберите договор (если их несколько) и подтвердите вход кодом из SMS.
+4. При желании сразу укажите подключение к **go2rtc** для звука в камерах и двусторонней связи (можно включить и позже в параметрах интеграции).
 
-Для ручной установки скопируйте `custom_components/elektronny_gorod` в `config/custom_components`, перезапустите HA и добавьте интеграцию в **Настройки → Устройства и службы**. Полный список полей формы и параметров go2rtc — в [руководстве по установке и настройке](docs/guides/ru.md#установка-и-настройка).
+<details>
+<summary><b>Ручная установка (без Marketplace)</b></summary>
 
-## Документация и руководства
+1. Скопируйте папку `custom_components/elektronny_gorod` из [последнего релиза](https://github.com/gentslava/domru-elektronny-gorod/releases/latest) в `config/custom_components/elektronny_gorod`.
+2. Перезапустите Home Assistant.
+3. Откройте **Настройки → Устройства и службы → Добавить интеграцию**, найдите **«Дом.ру и Электронный город»** и пройдите вход по SMS или паролю.
 
-| Раздел | Что внутри |
-|---|---|
-| **[Сайт проекта](https://gentslava.github.io/domru-elektronny-gorod/)** | Живое демо карточки, пошаговый мастер установки, 12 страниц возможностей, [17 готовых сценариев](https://gentslava.github.io/domru-elektronny-gorod/scenarios/) с подстановкой ваших сущностей |
-| **[Установка и параметры](docs/guides/ru.md#установка-и-настройка)** | Что нужно до начала, ручная установка, все поля формы входа и таблица параметров go2rtc |
-| **[Камеры, go2rtc и Frigate](docs/guides/ru.md#подключение-камер-через-go2rtc)** | Звук, низкая задержка через WebRTC Camera / внешний go2rtc и публикация стабильного RTSP |
-| **[Звонок (FCM) и YAML-автоматизации](docs/guides/ru.md#событие-звонка-в-домофон-fcm-push-и-автоматизации)** | Примеры 1–3 (пуш с кадром и кнопкой, Яндекс Станция / «Алиса, открой»), баланс, решение проблем с дублями Companion |
-| **[Двусторонний звук и экран вызова](docs/guides/ru.md#двусторонний-звук-ответить-и-говорить)** | Карточка `custom:eg-intercom-call-card`, микрофон браузера и [blueprints экрана вызова](docs/features/intercom-two-way-audio/call-screen-setup.md) |
-| **[История и архив камер](docs/guides/ru.md#история-событий)** | Карточка истории вызовов, [архив записей в медиабраузере](docs/guides/ru.md#архив-камер-в-медиабраузере) и правила доступа к клипам |
-| **[Приглашения и временный доступ](docs/guides/ru.md#приглашение-в-дом)** | `create_home_invite`, разовые ссылки `*_temporary_access`, ограничения прав и приватности |
-| **[Релизы и изменения](docs/releases/5.0.0.md)** | Заметки [5.0.0](docs/releases/5.0.0.md), [история версий в гайде](docs/guides/ru.md#история-релизов) и [`CHANGELOG.md`](CHANGELOG.md) |
+</details>
 
-## Требования, ограничения и удаление
+<details>
+<summary><b>Подключение go2rtc: звук в камерах, двусторонний разговор и Frigate</b></summary>
 
-- **Требования:** Home Assistant **2026.12.0+**, номер телефона или договора и SMS/пароль. `go2rtc` не обязателен (без него видео работает без звука); для микрофона в браузере нужен HTTPS-доступ к HA.
-- **Как работает и ограничения:** состояние обновляется облачным опросом (раз в 5 минут), звонки приходят мгновенно по FCM push. Используется неофициальное API мобильных приложений `myhome.proptech.ru` — проект не аффилирован с Дом.ру и Новотелекомом. Архив содержит клипы по событиям движения (без личных камер и сплошного таймлайна).
-- **Удаление записи:** откройте **Настройки → Устройства и службы → «Дом.ру и Электронный город» → ⋮ → Удалить** — удалятся сущности, устройства и история, а интеграция попытается отвязать push-токен у оператора (best-effort, если сервер доступен). Потоки `eg_<id>` в `go2rtc.yaml` интеграция не удаляет (уберите их вручную при необходимости).
-- **Удаление интеграции:** удалите «Дом.ру и Электронный город» в Marketplace (или папку `custom_components/elektronny_gorod` при ручной установке) и перезапустите Home Assistant. Подробнее — [в руководстве](docs/guides/ru.md#удаление).
+- **Базовый режим (без go2rtc):** видео и снимки с камер, замки, FCM-звонки, архив и баланс работают сразу из коробки, но видеопоток камер идёт без звука.
+- **С go2rtc:** в параметрах интеграции (**Настройки → Устройства и службы → «Дом.ру и Электронный город» → Настроить**) выберите режим go2rtc — **встроенный в Home Assistant Core**, **внешний go2rtc / WebRTC Camera** (URL вида `http://localhost:1984`) или публикацию стабильного RTSP (`rtsp://…:8554/eg_<id>`) для **Frigate / NVR**.
+- **Микрофон в браузере:** для передачи голоса гостю Home Assistant должен открываться по **HTTPS** (или `localhost`). Подробная таблица всех параметров — в [руководстве по go2rtc](docs/guides/ru.md#подключение-камер-через-go2rtc).
+
+</details>
+
+---
+
+## Популярные сценарии автоматизаций
+
+Полные YAML-рецепты вынесены на сайт (с интерактивной подстановкой ваших `entity_id`) и в [подробный справочник](docs/guides/ru.md#событие-звонка-в-домофон-fcm-push-и-автоматизации):
+
+| Сценарий | Что делает | Готовый YAML |
+|---|---|---|
+| 🔔 **Пуш с кадром и кнопкой «Открыть»** | При звонке шлёт уведомление в Home Assistant Companion с фото гостя и кнопкой открытия двери | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [В гайде](docs/guides/ru.md#пример-2-пуш-с-кадром-камеры-и-кнопкой-открыть-дверь) |
+| 🗣️ **Яндекс Станция + «Алиса, открой»** | Приглушает музыку, объявляет дверь, играет мелодию и открывает дверь или сбрасывает звонок голосом | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [В гайде](docs/guides/ru.md#пример-3-яндекс-станция-объявление-мелодия-вызова-и-алиса-открой) |
+| 📱 **Автопоказ звонка на настенном планшете** | Выводит `custom:eg-intercom-call-card` поверх дашборда при звонке и возвращает экран после отбоя | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
+| 🌙 **Ночная тишина «Не беспокоить»** | Выключает звонки домофона на ночь и возвращает утром по расписанию | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
+| 💰 **Напоминание о балансе** | Предупреждает за 3 дня до блокировки договора и прикладывает ссылку на оплату | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [В гайде](docs/guides/ru.md#пример-автоматизации-баланс) |
+
+<details>
+<summary><b>Мини-пример: как выглядит триггер входящего звонка в YAML</b></summary>
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.YOUR_INTERCOM_doorbell_call
+    not_from: [unavailable, unknown]
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type | default('') == 'ring' }}"
+actions:
+  - action: notify.mobile_app_YOUR_PHONE
+    data:
+      title: "Звонок в домофон"
+      message: "{{ trigger.to_state.attributes.gate_name | default('Домофон') }}"
+```
+
+Полные примеры с кадром камеры, кнопкой «Открыть дверь» и Яндекс Станцией — в [гайде автоматизаций](docs/guides/ru.md#событие-звонка-в-домофон-fcm-push-и-автоматизации) и на [странице сценариев](https://gentslava.github.io/domru-elektronny-gorod/scenarios/).
+
+</details>
+
+---
 
 ## Поддержать проект
 
-❤️ **Спасибо всем донатерам**, поддержавшим интеграцию рублём — ваша поддержка мотивирует развивать проект, проверять новые версии приложений операторов и оперативно чинить поломки API.
+❤️ **Спасибо всем донатерам**, поддержавшим интеграцию рублём! Ваша поддержка мотивирует развивать проект, разбирать обновления приложений операторов и оперативно чинить поломки API.
 
 <p>
   <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Поддержать%20проект-FF6F31?style=for-the-badge" alt="Поддержать проект на Boosty"/></a>
   <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Перевести-8B3FFD?style=for-the-badge" alt="Перевести через YooMoney"/></a>
 </p>
 
+---
+
+## Справочник и документация
+
+| Раздел | Что внутри |
+|---|---|
+| **[Установка и параметры](docs/guides/ru.md#установка-и-настройка)** | Все поля формы входа, выбор договора, ручная установка и параметры go2rtc |
+| **[Камеры, go2rtc и Frigate](docs/guides/ru.md#подключение-камер-через-go2rtc)** | Встроенный и внешний go2rtc, WebRTC Camera, публикация RTSP для NVR |
+| **[Звонок (FCM) и автоматизации](docs/guides/ru.md#событие-звонка-в-домофон-fcm-push-и-автоматизации)** | Примеры 1–3, баланс, атрибуты `event`, решение дублей в Companion |
+| **[Двусторонний звук и экран вызова](docs/guides/ru.md#двусторонний-звук-ответить-и-говорить)** | Настройка `custom:eg-intercom-call-card`, HTTPS, blueprints для планшета и телефона |
+| **[История событий и архив камер](docs/guides/ru.md#история-событий)** | Карточка `custom:eg-event-history-card`, медиабраузер, сроки хранения 14/7 дней |
+| **[Приглашения и временный доступ](docs/guides/ru.md#приглашение-в-дом)** | `create_home_invite`, `*_temporary_access`, права администратора и приватность логов |
+| **[Релизы и изменения](docs/releases/5.0.0.md)** | Заметки [5.0.0](docs/releases/5.0.0.md), [история версий](docs/guides/ru.md#история-релизов) и [`CHANGELOG.md`](CHANGELOG.md) |
+
+---
+
+## Частые вопросы, ограничения и удаление
+
+- **Работает ли с «Умный Дом.ру» (ЭР-Телеком) и «Мой Дом» (Новотелеком)?**
+  Да, оба оператора работают из коробки в одной интеграции — выбирать оператора вручную не нужно, поддерживаются вход по SMS и паролю и несколько договоров в одном HA.
+- **Приходят ли звонки с домофона Дом.ру в реальном времени?**
+  Да, входящий звонок приходит сразу по FCM push без облачного опроса (в отличие от старых polling-решений). Состояние аккаунта и баланса обновляется каждые 5 минут.
+- **Как пригласить члена семьи в дом из Home Assistant?**
+  Откройте **Инструменты разработчика → Действия**, выберите **«Дом.ру и Электронный город: Пригласить в дом»**, укажите устройство адреса и нажмите «Выполнить действие» (доступно только администраторам HA; подробнее — [на странице функции](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)).
+- **Какие есть ограничения?**
+  Используется неофициальное API мобильных приложений `myhome.proptech.ru` (проект не аффилирован с Дом.ру и Новотелекомом). В архиве доступны только клипы по событиям движения (без личных камер и сплошного таймлайна); для микрофона в браузере нужен HTTPS.
+- **Как удалить запись или интеграцию?**
+  Откройте **Настройки → Устройства и службы → «Дом.ру и Электронный город» → ⋮ → Удалить** — удалятся сущности, устройства и история, а интеграция попытается отвязать push-токен у оператора (best-effort, если сервер доступен). Потоки `eg_<id>` в `go2rtc.yaml` интеграция не удаляет. Затем удалите интеграцию в Marketplace (или папку `custom_components/elektronny_gorod`) и перезапустите HA. Подробнее — [в разделе удаления](docs/guides/ru.md#удаление).
+
+---
+
 ## Проблемы, вклад и благодарности
 
-- Нашли ошибку или есть идея? [Откройте issue](https://github.com/gentslava/domru-elektronny-gorod/issues) на GitHub или присылайте pull request.
-- Благодарности: [go2rtc](https://github.com/AlexxIT/go2rtc) для потокового видео и аудио; список типов устройств Apple — [adamawolf/3048717](https://gist.github.com/adamawolf/3048717).
+- Нашли баг или хотите предложить функцию? [Откройте issue](https://github.com/gentslava/domru-elektronny-gorod/issues) с версией HA и файлом диагностики (токены автоматически маскируются) или присылайте pull request.
+- Благодарности: [go2rtc](https://github.com/AlexxIT/go2rtc) за потоковое видео и аудио; список типов устройств Apple — [adamawolf/3048717](https://gist.github.com/adamawolf/3048717).
 - Лицензия: [MIT](LICENSE).

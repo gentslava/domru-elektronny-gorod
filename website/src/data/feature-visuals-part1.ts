@@ -18,47 +18,51 @@ export const FEATURE_VISUALS_PART_1: Readonly<Record<FeaturePart1Id, FeatureVisu
       "Камеры домофона, калитки, двора и соседних подъездов появляются в Home Assistant автоматически — как отдельные сущности camera.",
     html: `<div class="ha-mock" role="img" aria-label="Макет списка камер адреса в Home Assistant: домофон, калитка, двор и соседний подъезд">
   <div class="ha-mock-head">
-    <strong>Камеры адреса · Home Assistant</strong>
+    <span>Камеры адреса · Home Assistant</span>
     <span class="ha-mock-badge">go2rtc · со звуком</span>
   </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Подъезд 2</strong>
-      <div><code>camera.podezd</code></div>
-    </div>
-    <div>
-      <span class="ha-mock-chip">Домофон</span>
-      <span class="ha-mock-pill">Видео + звук</span>
-    </div>
-  </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Калитка во двор</strong>
-      <div><code>camera.kalitka</code></div>
-    </div>
-    <div>
-      <span class="ha-mock-chip">Калитка</span>
-      <span class="ha-mock-pill">Видео + звук</span>
-    </div>
-  </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Двор и парковка</strong>
-      <div><code>camera.dvor</code></div>
-    </div>
-    <div>
-      <span class="ha-mock-chip">Общая камера</span>
-      <span class="ha-mock-pill">Прямой поток</span>
-    </div>
-  </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Соседний подъезд</strong>
-      <div><code>camera.sosednii_podezd</code></div>
-    </div>
-    <div>
-      <span class="ha-mock-chip">Соседние подъезды</span>
-      <span class="ha-mock-pill">Только видео</span>
+  <div class="ha-mock-body">
+    <div class="ha-mock-list">
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Подъезд 2</strong>
+          <code>camera.podezd</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-chip">Домофон</span>
+          <span class="ha-mock-pill">Видео + звук</span>
+        </div>
+      </div>
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Калитка во двор</strong>
+          <code>camera.kalitka</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-chip">Калитка</span>
+          <span class="ha-mock-pill">Видео + звук</span>
+        </div>
+      </div>
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Двор и парковка</strong>
+          <code>camera.dvor</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-chip">Общая камера</span>
+          <span class="ha-mock-pill is-ok">Прямой поток</span>
+        </div>
+      </div>
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Соседний подъезд</strong>
+          <code>camera.sosednii_podezd</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-chip">Соседние подъезды</span>
+          <span class="ha-mock-pill is-muted">Только видео</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>`,
@@ -69,37 +73,50 @@ export const FEATURE_VISUALS_PART_1: Readonly<Record<FeaturePart1Id, FeatureVisu
       "Замки подъезда и калиток работают как обычные сущности lock, а в карточке вызова открытие защищено сдвигом от случайного касания.",
     html: `<div class="ha-mock" role="img" aria-label="Макет управления дверями в Home Assistant: список замков и защищённый слайдер открытия двери">
   <div class="ha-mock-head">
-    <strong>Двери адреса · Home Assistant</strong>
-    <span class="ha-mock-badge">lock.unlock</span>
+    <span>Двери адреса · Home Assistant</span>
+    <span class="ha-mock-badge is-accent">lock.unlock</span>
   </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Подъезд 2 · Замок</strong>
-      <div><code>lock.podezd_lock</code></div>
+  <div class="ha-mock-body">
+    <div class="ha-mock-list">
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Подъезд 2 · Замок</strong>
+          <code>lock.podezd_lock</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-chip">Закрыт</span>
+          <span class="ha-mock-pill is-primary">Открыть</span>
+        </div>
+      </div>
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Внешняя калитка · Замок</strong>
+          <code>lock.kalitka</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-pill is-ok">Открыт · 5 с</span>
+          <span class="ha-mock-chip">Защёлка</span>
+        </div>
+      </div>
     </div>
-    <div>
-      <span class="ha-mock-chip">Закрыт</span>
-      <span class="ha-mock-pill">Открыть</span>
+    <div class="ha-mock-slider">
+      <span>Сдвиньте, чтобы открыть →</span>
+      <span class="ha-mock-badge">Без случайного тапа</span>
     </div>
-  </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Внешняя калитка · Замок</strong>
-      <div><code>lock.kalitka</code></div>
+    <div class="ha-mock-flow">
+      <div class="ha-mock-step">
+        <strong>1. Открытие при звонке</strong>
+        <span>Из карточки, пуша или голосом</span>
+      </div>
+      <div class="ha-mock-step">
+        <strong>2. Замок открыт</strong>
+        <span>Защёлка срабатывает на ~5 с</span>
+      </div>
+      <div class="ha-mock-step">
+        <strong>3. Вызов снят</strong>
+        <span>Звонок завершается и на панели</span>
+      </div>
     </div>
-    <div>
-      <span class="ha-mock-chip">Открыт · 5 с</span>
-      <span class="ha-mock-pill">Защёлка</span>
-    </div>
-  </div>
-  <div class="ha-mock-slider">
-    <span>Сдвиньте, чтобы открыть →</span>
-    <span class="ha-mock-badge">Без случайного тапа</span>
-  </div>
-  <div class="ha-mock-flow">
-    <span class="ha-mock-step">Открытие во время звонка</span>
-    <span class="ha-mock-step">Дверь открыта</span>
-    <span class="ha-mock-step">Звонок завершён и на панели</span>
   </div>
 </div>`,
   },
@@ -107,26 +124,33 @@ export const FEATURE_VISUALS_PART_1: Readonly<Record<FeaturePart1Id, FeatureVisu
   "ring-notifications": {
     caption:
       "Пример уведомления Home Assistant Companion при входящем звонке: мгновенный пуш по FCM с кадром камеры и кнопкой «Открыть дверь».",
-    html: `<div class="ha-mock" role="img" aria-label="Макет уведомления Home Assistant о звонке в домофон с кадром камеры и кнопкой открытия двери">
-  <div class="ha-mock-flow">
-    <span class="ha-mock-step">FCM push без опроса</span>
-    <span class="ha-mock-step">event: ring (меньше 1 с)</span>
-    <span class="ha-mock-step">Пуш · Свет · Колонка</span>
+    html: `<div class="ha-mock-flow" role="img" aria-label="Цепочка доставки звонка: FCM push без опроса, событие ring меньше секунды, пуш или колонка">
+  <div class="ha-mock-step">
+    <strong>FCM push</strong>
+    <span>Без облачного опроса</span>
   </div>
-  <div class="ntf">
-    <div class="ntf-h">
-      <span>Home Assistant</span>
-      <span class="ntf-dot">·</span>
-      <span>сейчас</span>
-    </div>
-    <div class="ntf-t">🔔 Звонок в домофон</div>
-    <div class="ntf-s">Подъезд 2</div>
-    <div class="ntf-img">
-      <img src="%ROOT%assets/guest.jpg" alt="Кадр с камеры домофона в уведомлении Home Assistant (сгенерированный гость)" loading="lazy" width="1280" height="720" />
-    </div>
-    <div class="ntf-a">
-      <span>🔓 Открыть дверь</span>
-    </div>
+  <div class="ha-mock-step">
+    <strong>Событие ring</strong>
+    <span>Меньше секунды до HA</span>
+  </div>
+  <div class="ha-mock-step">
+    <strong>Автоматизация</strong>
+    <span>Пуш · Свет · Колонка</span>
+  </div>
+</div>
+<div class="ntf" role="img" aria-label="Макет уведомления Home Assistant о звонке в домофон с кадром камеры и кнопкой открытия двери">
+  <div class="ntf-h">
+    <span>Home Assistant</span>
+    <span class="ntf-dot">·</span>
+    <span>сейчас</span>
+  </div>
+  <div class="ntf-t">🔔 Звонок в домофон</div>
+  <div class="ntf-s">Подъезд 2</div>
+  <div class="ntf-img">
+    <img src="%ROOT%assets/guest.jpg" alt="Кадр с камеры домофона в уведомлении Home Assistant (сгенерированный гость)" loading="lazy" width="1280" height="720" />
+  </div>
+  <div class="ntf-a">
+    <span>🔓 Открыть дверь</span>
   </div>
 </div>`,
   },
@@ -136,29 +160,41 @@ export const FEATURE_VISUALS_PART_1: Readonly<Record<FeaturePart1Id, FeatureVisu
       "Яндекс Станция приглушает музыку, объявляет звонящую дверь, играет мелодию и ждёт команду «Алиса, открой» или «Алиса, сброс».",
     html: `<div class="ha-mock" role="img" aria-label="Макет сценария звонка домофона на Яндекс Станции: объявление, мелодия и голосовые команды Алисе">
   <div class="ha-mock-head">
-    <strong>Яндекс Станция · Гостиная и Кухня</strong>
+    <span>Яндекс Станция · Гостиная и Кухня</span>
     <span class="ha-mock-badge">Локальный режим</span>
   </div>
-  <div class="ha-mock-flow">
-    <span class="ha-mock-step">Музыка на паузу · 40 %</span>
-    <span class="ha-mock-step">Мелодия doorbell_ring.mp3</span>
-    <span class="ha-mock-step">Окно открытия: звонок + 2 мин</span>
-  </div>
-  <div class="ha-mock-bubble">
-    <strong>Алиса:</strong> «Звонок в домофон. Подъезд 2»
-  </div>
-  <div class="ha-mock-bubble">
-    <strong>Вы:</strong> «Алиса, открой»
-  </div>
-  <div class="ha-mock-bubble">
-    <strong>Алиса:</strong> «Открываю» · замок открыт, музыка и громкость возвращаются
-  </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Голосовой отбой</strong>
-      <div>«Алиса, сброс» выключает мелодию и снимает вызов</div>
+  <div class="ha-mock-body">
+    <div class="ha-mock-flow">
+      <div class="ha-mock-step">
+        <strong>Пауза музыки</strong>
+        <span>Громкость 40 %</span>
+      </div>
+      <div class="ha-mock-step">
+        <strong>Мелодия</strong>
+        <span>doorbell_ring.mp3</span>
+      </div>
+      <div class="ha-mock-step">
+        <strong>Окно ответа</strong>
+        <span>Звонок + 2 мин</span>
+      </div>
     </div>
-    <span class="ha-mock-pill">hangup</span>
+    <div class="ha-mock-chat">
+      <div class="ha-mock-bubble">
+        <strong>Алиса:</strong> «Звонок в домофон. Подъезд 2»
+      </div>
+      <div class="ha-mock-bubble is-user">
+        <strong>Вы:</strong> «Алиса, открой»
+      </div>
+      <div class="ha-mock-bubble">
+        <strong>Алиса:</strong> «Открываю» · замок открыт, музыка и громкость возвращаются
+      </div>
+    </div>
+    <div class="ha-mock-result">
+      <div class="ha-mock-kv">
+        <span class="ha-mock-kv-key"><strong>«Алиса, сброс»</strong> — выключает мелодию и снимает вызов</span>
+        <span class="ha-mock-pill">hangup</span>
+      </div>
+    </div>
   </div>
 </div>`,
   },
