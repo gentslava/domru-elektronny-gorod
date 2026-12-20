@@ -38,7 +38,7 @@ A free, open-source integration that connects **intercoms, cameras, gates, and l
 The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile apps over the `myhome.proptech.ru` API: it discovers every address, camera, door, and contract balance automatically, while incoming doorbell calls arrive in real time via **FCM push** with zero polling delay.
 
 ### 🔔 Doorbell Calls & Two-Way Audio
-- **[Real-time doorbell events (FCM)](https://gentslava.github.io/domru-elektronny-gorod/features/ring-notifications/)** — Home Assistant receives `ring` and `ended` within a second, ready to fire snapshot push notifications with an "Open door" button, hallway lighting, or media pause.
+- **[Real-time doorbell events (FCM)](https://gentslava.github.io/domru-elektronny-gorod/features/ring-notifications/)** — incoming rings (`ring`) arrive within a second without polling, while call completion (`ended`) fires on answer, cancel, or timeout — ready for snapshot pushes with an "Open door" button, hallway lighting, or media pause.
 - **[Two-way intercom conversation (SIP)](https://gentslava.github.io/domru-elektronny-gorod/features/talk/)** — answer incoming calls with live guest video, speaker audio, browser microphone uplink (even over 4G), and the built-in `custom:eg-intercom-call-card` with slide-to-open protection.
 - **[Yandex Station & Alice](https://gentslava.github.io/domru-elektronny-gorod/features/alice/)** — pauses music, announces which door is ringing, plays a chime, and listens for voice unlock (during the call and 2 minutes after) or voice hangup.
 - **[Call history](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — `custom:eg-event-history-card` groups answered and missed calls by day and device and merges multiple addresses into one timeline.
@@ -53,7 +53,7 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 - **[Do Not Disturb controls](https://gentslava.github.io/domru-elektronny-gorod/features/dnd/)** — switches for intercom and management-company calls synced with the operator server (great for automatic night schedules).
 - **[Balance & blocking sensors](https://gentslava.github.io/domru-elektronny-gorod/features/balance/)** — balance, days until blocking, blocked binary sensor, plus `amount_sum`, `target_date`, and `payment_link` attributes.
 - **[Multiple addresses & contracts](https://gentslava.github.io/domru-elektronny-gorod/features/multi-address/)** — apartment, country house, parents' home: run any number of Dom.ru and Elektronny Gorod accounts side by side.
-- **[Home invitations & temporary access](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — issue permanent family invite links (`create_home_invite`) and time-limited 1–24 h links to selected doors (`create_temporary_access`), restricted to Home Assistant administrators.
+- **[Home invitations & temporary access](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — issue a 30-minute invitation link that grants a family member permanent membership at the address (`create_home_invite`; for Dom.ru starting in 5.1) and time-limited 1–24 h links to selected doors (`create_temporary_access`), restricted to Home Assistant administrators.
 
 ---
 
@@ -61,12 +61,12 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 
 | Type | Entities / Components | Purpose |
 |---|---|---|
-| `camera` | Intercom, gate, yard, neighbouring-entrance cameras + `camera.intercom_call` | Live video, notification snapshots, and guest video+audio during an active call |
+| `camera` | Intercom, gate, yard, neighbouring-entrance cameras + `camera.intercom_call` (when go2rtc is enabled) | Live video, notification snapshots, and guest video+audio during an active call (browser mic runs separately over HA WebSocket) |
 | `lock` | Entrance door, gate, and barrier locks | Unlock from dashboards, widgets, notifications, or voice; stops ringing on panel |
 | `event` | `event.<door>_doorbell_call` (`ring` / `ended`), call history, motion events | Instant doorbell automations and missed-call tracking |
 | `sensor` / `binary_sensor` | Balance, days to block, blocked status, call state, published RTSP streams | Payment reminders, active call state, and external RTSP diagnostics |
 | `switch` | Do Not Disturb master toggle, no intercom calls, no management calls | Nighttime silence schedules or bedside mute button |
-| **Lovelace cards** | `custom:eg-intercom-call-card` and `custom:eg-event-history-card` | Registered automatically — no manual Lovelace resource setup needed |
+| **Lovelace cards** | `custom:eg-intercom-call-card` and `custom:eg-event-history-card` | Served by the integration — add `/elektronny_gorod_static/eg-intercom-call-card.js` once as a JavaScript Module in Lovelace resources (loads both cards) |
 | **Actions (services)** | `elektronny_gorod.answer`, `hangup`, `create_home_invite`, `*_temporary_access` | Scripted call answering/hangup, family invites, and guest door links |
 | **Media Source** | `Дом.ру и Электронный город` archive source | Browse and scrub motion clips by place, camera, and day in Media Browser |
 
@@ -82,7 +82,7 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 1. Click the **Marketplace** button above (or open **Settings → Marketplace** and search for **"Дом.ру и Электронный город"**) and install the integration.
 2. Initial installation via Marketplace launches the setup wizard immediately with no restart required (future updates apply after a restart).
 3. Enter your phone or contract number. If the operator prompts for a password, enter it; otherwise pick your contract (if you have multiple) and confirm via SMS code.
-4. Optionally configure **go2rtc** for camera audio and two-way talk (you can also enable or adjust it later in the integration options).
+4. Optionally enable **go2rtc** for camera audio and guest video+audio via `camera.intercom_call` (you can also toggle it later in the integration options; browser microphone uplink runs over HA WebSocket and does not require go2rtc).
 
 <details>
 <summary><b>Manual installation (without Marketplace)</b></summary>
@@ -96,9 +96,9 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 <details>
 <summary><b>Connecting go2rtc: camera audio, two-way talk &amp; Frigate</b></summary>
 
-- **Without go2rtc:** camera previews and live video, locks, FCM rings, archive clips, and balance work out of the box, with video-only camera streams.
-- **With go2rtc:** under **Settings → Devices & Services → "Дом.ру и Электронный город" → Configure**, choose **Home Assistant Core built-in go2rtc**, an **external go2rtc / WebRTC Camera** (e.g. `http://localhost:1984`), or opt-in persistent RTSP publishing (`rtsp://…:8554/eg_<id>`) for **Frigate / NVRs**.
-- **Browser microphone:** talking back to a visitor requires accessing Home Assistant over **HTTPS** (or `localhost`). Full options table is in the [go2rtc guide](docs/guides/en.md#camera-connection-via-go2rtc).
+- **Without go2rtc:** camera previews and live video, locks, FCM rings, archive clips, balance, and browser microphone uplink over HA WebSocket work out of the box; camera streams are video-only and `camera.intercom_call` is not created.
+- **With go2rtc:** under **Settings → Devices & Services → "Дом.ру и Электронный город" → Configure**, enable **Use go2rtc**, set your go2rtc API URL (e.g. `http://localhost:1984`) and optional credentials; persistent RTSP publishing for **Frigate / NVRs** is enabled separately in the same options (requires an external go2rtc / WebRTC Camera listening on port `8554`, since Home Assistant Core's built-in go2rtc listens only on `127.0.0.1:18554`).
+- **Browser microphone:** streams over Home Assistant's authenticated WebSocket; browser mic access requires opening Home Assistant over **HTTPS** (or `localhost`). Full options table is in the [go2rtc guide](docs/guides/en.md#camera-connection-via-go2rtc).
 
 </details>
 
@@ -112,9 +112,9 @@ Complete copy-paste YAML recipes live on the interactive website (with entity au
 |---|---|---|
 | 🔔 **Snapshot push with "Open door" button** | Sends a Home Assistant Companion notification with a camera snapshot and unlock action button | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [Guide](docs/guides/en.md#example-2-push-with-a-camera-snapshot-and-an-open-door-button) |
 | 🗣️ **Yandex Station + voice unlock** | Pauses music, announces the door, plays a ringtone, and unlocks or hangs up by voice | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [Guide](docs/guides/en.md#example-3-yandex-station-announcement-ringtone-and-alice-open) |
-| 📱 **Auto-open call screen on a wall tablet** | Pops up `custom:eg-intercom-call-card` when someone rings and returns to your dashboard after hangup | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
+| 📱 **Auto-open call screen on a wall tablet** | Opens the `custom:eg-intercom-call-card` view on a tablet when someone rings | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
 | 🌙 **Scheduled nighttime Do Not Disturb** | Silences intercom rings overnight and re-enables them automatically in the morning | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
-| 💰 **Low-balance reminder** | Alerts you 3 days before contract blocking with a direct payment link | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [Guide](docs/guides/en.md#automation-example-balance) |
+| 💰 **Low-balance reminder** | Alerts when fewer than 3 days remain before blocking (or when balance drops below 100 ₽ in the guide) | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [Guide](docs/guides/en.md#automation-example-balance) |
 
 <details>
 <summary><b>Minimal example: triggering on an incoming doorbell call</b></summary>
@@ -126,7 +126,9 @@ triggers:
     not_from: [unavailable, unknown]
 conditions:
   - condition: template
-    value_template: "{{ trigger.to_state.attributes.event_type | default('') == 'ring' }}"
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.to_state is not none
+         and trigger.to_state.attributes.event_type | default('') == 'ring' }}
 actions:
   - action: notify.mobile_app_YOUR_PHONE
     data:
@@ -140,23 +142,12 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
 
 ---
 
-## Support the Project
-
-❤️ **Thank you to all the donors** who support the integration — your backing keeps development moving, funds testing against new operator app releases, and helps ship fast fixes whenever upstream APIs change.
-
-<p>
-  <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Support%20the%20project-FF6F31?style=for-the-badge" alt="Support the project on Boosty"/></a>
-  <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Donate-8B3FFD?style=for-the-badge" alt="Donate via YooMoney"/></a>
-</p>
-
----
-
 ## Documentation & Reference
 
 | Section | What's inside |
 |---|---|
 | **[Installation & Configuration](docs/guides/en.md#installation-and-configuration)** | Prerequisites, manual setup, every config-flow field, and go2rtc parameters |
-| **[Cameras, go2rtc & Frigate](docs/guides/en.md#camera-connection-via-go2rtc)** | Built-in vs external go2rtc, WebRTC Camera, and persistent RTSP for NVRs |
+| **[Cameras, go2rtc & Frigate](docs/guides/en.md#camera-connection-via-go2rtc)** | Connecting go2rtc / WebRTC Camera, camera audio, and persistent RTSP for NVRs |
 | **[Doorbell (FCM) & Automations](docs/guides/en.md#doorbell-call-event-fcm-push-and-automations)** | Examples 1–3, balance reminders, event attributes, Companion duplicate troubleshooting |
 | **[Two-Way Audio & Call Card](docs/guides/en.md#call-screen-card)** | `custom:eg-intercom-call-card` layouts, HTTPS requirements, tablet & mobile blueprints |
 | **[Event History & Camera Archive](docs/guides/en.md#event-history)** | `custom:eg-event-history-card`, Media Browser archive, 14/7-day retention |
@@ -177,6 +168,17 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
   The integration relies on the unofficial `myhome.proptech.ru` mobile app API and is not affiliated with Dom.ru or Novotelecom. The archive provides motion-event clips only (no personal cameras or continuous timeline); browser microphone uplink requires HTTPS.
 - **How do I remove an entry or the integration?**
   Go to **Settings → Devices & Services → "Дом.ру и Электронный город" → ⋮ → Delete** — entities, devices, and state history are deleted and the integration attempts to unbind the push token at the operator (best-effort when reachable). Custom `eg_<camera_id>` streams in `go2rtc.yaml` are not removed automatically. Then remove the integration in Marketplace (or delete `custom_components/elektronny_gorod`) and restart Home Assistant. Full details are in the [Removal guide](docs/guides/en.md#removal).
+
+---
+
+## Support the Project
+
+❤️ **Thank you to all the donors** who support the integration — your backing keeps development moving, funds testing against new operator app releases, and helps ship fast fixes whenever upstream APIs change.
+
+<p>
+  <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Support%20the%20project-FF6F31?style=for-the-badge" alt="Support the project on Boosty"/></a>
+  <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Donate-8B3FFD?style=for-the-badge" alt="Donate via YooMoney"/></a>
+</p>
 
 ---
 
