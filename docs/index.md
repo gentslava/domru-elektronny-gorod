@@ -1,4 +1,4 @@
-Status: Active Owner: Documentation / AIDD Agent Last reviewed: 2026-12-20 (A-156 + A-93: бренд приложения по оператору и приглашение в дом для Дом.ру; 2026-12-19: A-166, автоматизации домофона; имя интеграции «Дом.ру и Электронный город», ADR-0017)
+Status: Active Owner: Documentation / AIDD Agent Last reviewed: 2026-12-20 (post-merge reconciliation on `master` `645ecc7a`: PR #131 A-156/A-93 Дом.ру, PR #146 A-166, PR #149..#152 merged; имя интеграции «Дом.ру и Электронный город», ADR-0017)
 
 Source files:
 - AIDD-документы в `docs/` (этот каталог и подкаталоги)
@@ -54,7 +54,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 | Изменить config flow | `architecture/overview.md` → `architecture/ha-compatibility.md` → `testing/strategy.md` |
 | Исправить security issue | `audit/security.md` → `audit/project-audit.md` → `decisions/0004-token-redaction.md` |
 | Добавить, заменить или удалить тест | [Критерии выбора](../.agents/rules/test-coverage.md) → [Примеры](testing/strategy.md#проверка-ценности-теста) → [Проверка](aidd/runbooks/testing.md#проверка-при-замене-теста) |
-| Запланировать релиз | `roadmap.md` → `aidd/quality-gates.md` → `aidd/runbooks/release.md` → latest file in `releases/` (`4.0.1.md`) |
+| Запланировать релиз | `roadmap.md` → `aidd/quality-gates.md` → `aidd/runbooks/release.md` → latest file in `releases/` (`5.0.0.md`) |
 | Найти, где источник правды | `project/source-of-truth.md` |
 | Понять, какой источник использовать для best practices | `aidd/source-base.md` |
 | Принять архитектурное решение | `decisions/README.md` → `aidd/templates/adr.template.md` |
@@ -84,7 +84,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 | QA / Testing | `testing/strategy.md`, `quality-gates.md` | — |
 | Architecture | `architecture/overview.md`, `source-of-truth.md`, `project-map.md` | `source-base.md` |
 | Documentation | весь каталог | — |
-| Release / DevOps | `roadmap.md`, `quality-gates.md`, `../workflow.md` | `releases/4.0.1.md` |
+| Release / DevOps | `roadmap.md`, `quality-gates.md`, `../workflow.md` | `releases/5.0.0.md` |
 | Validator | `project-audit.md`, `source-of-truth.md`, все остальные | — |
 
 ## Уведомления домофона
@@ -93,7 +93,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 
 ## Где не AIDD-документация
 
-- Пользовательская документация: [`../../README.md`](../README.md), [`../../README.en_EN.md`](../README.en_EN.md), включая upgrade notice 4.0.1, обзор возможностей 4.0, экран вызова, карточку истории и opt-in внешний RTSP через go2rtc.
+- Пользовательская документация: [`../../README.md`](../README.md), [`../../README.en_EN.md`](../README.en_EN.md), заметки релиза [`releases/5.0.0.md`](releases/5.0.0.md) и [`CHANGELOG.md`](../CHANGELOG.md).
 - HACS: [`../../hacs.json`](../hacs.json), [`../../info.md`](../info.md).
 - CI: [`../../.github/workflows/`](../.github/workflows/).
 

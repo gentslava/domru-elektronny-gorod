@@ -1,4 +1,4 @@
-Status: Active Owner: Security & Privacy Agent Last reviewed: 2026-12-19 (A-166, автоматизации домофона. S-36: call stream sources in go2rtc YAML, remediation-in-review on `fix/call-stream-put`; S-37: go2rtc credentials in camera stream_source via HA core provider, accepted; 2026-12-07: release 5.0.0: S-14 remainder resolved via PR #122, S-31 profile-type wording; 2026-11-30: pre-release review 4.1.0..2d065a9: S-31..S-35, S-14 text corrected, archive link boundary and absolute session lifetime in S-21, S-25 method revised; CodeRabbit on PR #115: S-32 shape-1 request id)
+Status: Active Owner: Security & Privacy Agent Last reviewed: 2026-12-20 (post-merge reconciliation on `master` `645ecc7a`: S-10/S-34/S-39 RESOLVED in PR #149 `7347b446`, S-17/S-18 RESOLVED in PR #152 `645ecc7a`, S-36 RESOLVED in PR #136 `19d9449d`, S-38 RESOLVED in PR #146 `d42bec1e`; S-37: go2rtc credentials in camera stream_source via HA core provider, accepted; 2026-12-07: release 5.0.0: S-14 remainder resolved via PR #122, S-31 profile-type wording; 2026-11-30: pre-release review 4.1.0..2d065a9: S-31..S-35)
 
 Source files:
 - `custom_components/elektronny_gorod/config_flow.py`
@@ -47,10 +47,10 @@ Quality gates:
 | S-A71-01 | ✅ RESOLVED (new) | operator-токен в traceback при go2rtc PUT — оборван `from None` |
 | S-08 | ✅ RESOLVED | `diagnostics.py` redacts secrets/PII; coordinator snapshot — counters-only |
 | S-09 | ✅ RESOLVED | REST/binary `ClientTimeout` на GET/POST/DELETE operator API |
-| S-10 | 🟡 REMEDIATION-IN-REVIEW | ограниченные повторы идемпотентных non-auth GET (A-21, `gentslava/fix-http-api-reliability`) |
+| S-10 | ✅ RESOLVED (PR #149 `7347b446`) | ограниченные повторы идемпотентных non-auth GET (A-21) |
 | S-30 | ✅ RESOLVED | `CONF_GO2RTC_BASE_URL` внесён в `TO_REDACT` для `diagnostics` (`c146870`, PR #109) |
 | S-16 | 🟡 MITIGATED P3 | отдельные поля логина и пароля go2rtc маскируются; секреты в URL см. S-30 |
-| S-17/S-18 | 🟡 REMEDIATION-IN-REVIEW P3 | сырое логирование body/err в `go2rtc.py` заменено на `HTTP <status>` и `type(err).__name__` (`gentslava/fix-admin-authz-and-go2rtc`) |
+| S-17/S-18 | ✅ RESOLVED (PR #152 `645ecc7a`) | сырое логирование body/err в `go2rtc.py` заменено на `HTTP <status>` и `type(err).__name__` |
 | S-19 | 🟢 ACCEPTED-by-design | uplink AuthZ (любой auth HA-юзер) + AudioBridge `0.0.0.0:<порт от ОС>` LAN-exposure (ADR-0013/A-85) |
 | S-20 | ✅ RESOLVED | production credential-like literal удалён из audit evidence; текущие production credentials не совпадают |
 | S-21 | 🟡 DESIGN GATE | access-key code and private-camera writes; archive URL и guest link — контроли реализованы |
@@ -61,12 +61,12 @@ Quality gates:
 | S-31 | ✅ RESOLVED (PR #115) | reauth молча перепривязывал запись к другому аккаунту → abort `wrong_account` (`abc98b4`) |
 | S-32 | ✅ RESOLVED (PR #115) | квадратичные регэкспы ServicePipe блокировали event loop (`d778fcb`) |
 | S-33 | ✅ RESOLVED (PR #115) | настоящий идентификатор запроса WAF из публичного issue в тестах → синтетический (`84246b5`) |
-| S-34 | 🟡 REMEDIATION-IN-REVIEW P3 | wire-level sentinel ссылки временного доступа через настоящий `http.py` и `StreamReader` (`gentslava/fix-http-api-reliability`) |
+| S-34 | ✅ RESOLVED (PR #149 `7347b446`) | wire-level sentinel ссылки временного доступа через настоящий `http.py` и `StreamReader` |
 | S-35 | ✅ RESOLVED (PR #115) | настоящие accountId/subscriberId абонента из HAR в тестах и комментарии production-кода, forpost-идентификаторы и время события в `api-reference.md` → синтетические (`0dae1b0` и коммит переаттестации) |
-| S-36 | 🟡 REMEDIATION-IN-REVIEW | источники стрима вызова в YAML go2rtc без токена оператора и пароля go2rtc (`fix/call-stream-put`, A-157) |
+| S-36 | ✅ RESOLVED (PR #136 `19d9449d`) | источники стрима вызова в YAML go2rtc без токена оператора и пароля go2rtc (A-157) |
 | S-37 | 🟢 ACCEPTED P2 | пароль go2rtc в `stream_source()` камер → go2rtc-провайдер ядра пишет его в свой YAML, ошибка регистрации — в журнал; вне контроля интеграции |
-| S-38 | 🟡 REMEDIATION-IN-REVIEW P1 | открытие по устаревшей кнопке уведомления (A-166) |
-| S-39 | 🟡 REMEDIATION-IN-REVIEW P2 | сырой HTTP `response.reason` убран из `OperatorResponseError` и `_log_response` (`gentslava/fix-http-api-reliability`) |
+| S-38 | ✅ RESOLVED (PR #146 `d42bec1e`) | открытие по устаревшей кнопке уведомления (A-166) |
+| S-39 | ✅ RESOLVED (PR #149 `7347b446`) | сырой HTTP `response.reason` убран из `OperatorResponseError` и `_log_response` |
 
 ## P0 — критичные утечки (все RESOLVED)
 
@@ -152,7 +152,7 @@ Quality gates:
 
 ### S-10. Нет retry / backoff на 5xx / network errors
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — timeout закрыт в S-09; добавлен ограниченный application-level retry/backoff (`0.5s`, `1.0s`) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`, без повторов для `POST`, `DELETE`, `/auth/*`, `4xx`, `500`, `531` и `ServicePipeBlockError`.
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #149](https://github.com/gentslava/domru-elektronny-gorod/pull/149) (merge `7347b446`): timeout закрыт в S-09; добавлен ограниченный application-level retry/backoff (`0.5s`, `1.0s`) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`, без повторов для `POST`, `DELETE`, `/auth/*`, `4xx`, `500`, `531` и `ServicePipeBlockError`.
 - **Файл:** `http.py`, `api.py`
 - **Impact:** временные сбои API → entry не загружается, требуется reload.
 - **Fix:** короткий bounded exponential backoff в `http.py` строго для non-auth GET.
@@ -203,7 +203,7 @@ Quality gates:
 
 ### S-38. Кнопка открытия из устаревшего уведомления
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** (A-166).
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #146](https://github.com/gentslava/domru-elektronny-gorod/pull/146) (merge `d42bec1e`, A-166).
 - В [контроллере экрана](../../blueprints/automation/elektronny_gorod/doorbell_screen_controller.yaml) открытие по кнопке разрешено до ответа по SIP и только для активного замка интеграции. Проверка относится к двери. Два вызова той же панели по ID замка не различаются.
 - В [тестах](../../tests/test_doorbell_blueprints.py) проверяется, что старая кнопка другой двери, неизвестная сущность и команда после ответа не вызывают `lock.unlock`. Реальные замки в тестах не используются.
 
@@ -285,7 +285,7 @@ Quality gates:
 
 ### S-17. go2rtc.py — сырой ClientError в логе (NEW)
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-admin-authz-and-go2rtc`.
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #152](https://github.com/gentslava/domru-elektronny-gorod/pull/152) (merge `645ecc7a`).
 - **Файл:** `go2rtc.py:cleanup_go2rtc_stream`.
 - **Код (было):** `LOGGER.debug("go2rtc cleanup request failed: %s", err)`
 - **Impact:** `str(ClientError)` может содержать URL. В **текущем** flow URL = `{base_url}/api/streams?src=ha_check_<uuid>` (validation cleanup, synthetic stream name, креды в Authorization header а не в URL) → реальной утечки нет. Паттерн фрагильный, противоречит defense-in-depth из `camera.py` (`from None`).
@@ -293,7 +293,7 @@ Quality gates:
 
 ### S-18. go2rtc.py — сырой response body в логе (NEW)
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-admin-authz-and-go2rtc`.
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #152](https://github.com/gentslava/domru-elektronny-gorod/pull/152) (merge `645ecc7a`).
 - **Файл:** `go2rtc.py:_check_go2rtc_streams_writable`, `cleanup_go2rtc_stream`.
 - **Код (было):** `LOGGER.debug("...failed: %s %s", resp.status, body)`
 - **Impact:** body от go2rtc в validation/cleanup flow = echo dummy src (`rtsp://127.0.0.1...` / `ha_check_<uuid>`) без operator-токена → безопасно в текущем использовании. Unbounded body-логирование — фрагильно.
@@ -353,7 +353,7 @@ Quality gates:
 
 ### S-34. Sentinel-тест ссылки временного доступа не проходит через транспорт
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — добавлены сквозные wire-level sentinel-тесты (`test_temp_pass_link_never_reaches_journal_through_wire`, `test_temp_pass_error_response_never_leaks_link_through_wire`) через настоящий `http.py` и реальный `StreamReader` (create, list и JSON-отказ с проверкой логов, `str`, `repr` и traceback).
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #149](https://github.com/gentslava/domru-elektronny-gorod/pull/149) (merge `7347b446`): добавлены сквозные wire-level sentinel-тесты (`test_temp_pass_link_never_reaches_journal_through_wire`, `test_temp_pass_error_response_never_leaks_link_through_wire`) через настоящий `http.py` и реальный `StreamReader` (create, list и JSON-отказ с проверкой логов, `str`, `repr` и traceback).
 - **Severity:** P3.
 - **Файлы:** `tests/test_temporary_access.py`, `http.py`.
 - **Что не так:** sentinel `sharedLinkMessage` для временного доступа ([A-118](project-audit.md#a-118-временный-доступ-по-выбранным-объектам)) ранее проверялся только с замоканным API, мимо настоящего `http.py`.
@@ -361,7 +361,7 @@ Quality gates:
 
 ### S-39. Сырой HTTP `response.reason` попадал в исключения и debug-логи
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** на ветке `gentslava/fix-http-api-reliability` — найдено `security-auditor` в раунде 1 ревью A-20.
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #149](https://github.com/gentslava/domru-elektronny-gorod/pull/149) (merge `7347b446`; найдено `security-auditor` в раунде 1 ревью A-20).
 - **Severity:** P2.
 - **Файлы:** `http.py` (`_log_response`, `OperatorResponseError`, `_build_response_error`), `tests/test_http.py`.
 - **Что было:** `_build_response_error` пробрасывал сырой `response.reason` от сервера в `OperatorResponseError.message` (`str`/`repr`/traceback), а `_log_response` писал `response.reason` в debug-лог на не-auth ответах.
@@ -377,7 +377,7 @@ Quality gates:
 
 ### S-36. Источники стрима вызова в YAML go2rtc: токен оператора и учётные данные go2rtc
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** — исправлено в ветке `fix/call-stream-put` ([A-157](project-audit.md#a-157-patch-превращает-eg_intercom_call-в-alias-видеопотока)); найдено `code-reviewer`, `ha-expert`, `qa-engineer` (раунд 1) и `security-auditor` (раунд 2, S-A157-01) при ревью кандидата.
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #136](https://github.com/gentslava/domru-elektronny-gorod/pull/136) (merge `19d9449d`, [A-157](project-audit.md#a-157-patch-превращает-eg_intercom_call-в-alias-видеопотока)); найдено `code-reviewer`, `ha-expert`, `qa-engineer` (раунд 1) и `security-auditor` (раунд 2, S-A157-01) при ревью кандидата.
 - **Severity:** P2.
 - **Файлы:** `call_camera.py` (`_build_call_stream`, `_is_go2rtc_camera_stream`), `go2rtc.py` (`put_call_stream`).
 - **Что было:** A-157 перевёл стрим вызова с PATCH на PUT, а PUT go2rtc записывает все `src` в свой YAML-конфиг (`app.PatchConfig`), откуда их отдаёт и `GET /api/config`. Первым `src` шёл URL видео камеры как есть: (1) при отказе go2rtc в PATCH — прямой URL оператора с токеном (fallback менеджера); (2) в штатном пути — RTSP-URL go2rtc с логином и паролем go2rtc (`include_credentials=True`). Если в конфиге go2rtc `rtsp.username/password` заданы ссылками `${ENV}` или через credentials directory, после PUT пароль лежал в YAML открытым текстом — до teardown и во всех копиях файла, снятых за время звонка.
@@ -424,7 +424,7 @@ Quality gates:
 | S-07 | Auto-refresh на 401 | P1 | требует код | Architecture |
 | S-08 | `diagnostics.py` с redaction | P1 | мелкая работа | HA Expert |
 | S-09 | `ClientTimeout` | P1 | none | Architecture |
-| S-10 | Retry/backoff (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`) | P1 | bounded non-auth GET only | Architecture |
+| S-10 | Retry/backoff (RESOLVED, PR #149 `7347b446`) | P1 | bounded non-auth GET only | Architecture |
 
 ## Definition of done для SECURITY_OK gate
 
@@ -438,9 +438,11 @@ Quality gates:
 - [x] **S-16 diagnostics mitigation** — go2rtc credentials входят в `TO_REDACT`; plaintext HA storage остаётся accepted backlog.
 - [ ] **S-21** — применить credential constraints и sentinel tests при реализации оставшихся mobile-app-parity slices (key, private camera); archive и guest закрыты.
 - [ ] S-07 (auto-refresh на 401) — Итерация 3 после подтверждения, когда приложение вызывает refresh (HAR или код приложения, см. A-22).
-- [ ] S-17/S-18 (go2rtc.py raw logging) — P3, defense-in-depth; `REMEDIATION-IN-REVIEW` на `gentslava/fix-admin-authz-and-go2rtc`.
+- [x] S-17/S-18 (go2rtc.py raw logging) — в `master` через [PR #152](https://github.com/gentslava/domru-elektronny-gorod/pull/152) (merge `645ecc7a`).
 - [x] S-31, S-32, S-33, S-35 и reauth-часть S-14 — в `master` через [PR #115](https://github.com/gentslava/elektronny-gorod/pull/115) после аттестации `security-auditor` на финальном candidate.
-- [ ] S-10 / S-34 / S-39 (bounded GET retry, транспортный sentinel временного доступа, удаление сырого `response.reason`) — REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`.
+- [x] S-10 / S-34 / S-39 (bounded GET retry, транспортный sentinel временного доступа, удаление сырого `response.reason`) — в `master` через [PR #149](https://github.com/gentslava/domru-elektronny-gorod/pull/149) (merge `7347b446`).
+- [x] S-36 (источники стрима вызова без токенов/паролей в YAML go2rtc) — в `master` через [PR #136](https://github.com/gentslava/domru-elektronny-gorod/pull/136) (merge `19d9449d`).
+- [x] S-38 (устаревшая кнопка уведомления, A-166) — в `master` через [PR #146](https://github.com/gentslava/domru-elektronny-gorod/pull/146) (merge `d42bec1e`).
 - [x] Остаток S-14 (ручное повторное добавление) — в `master` через [PR #122](https://github.com/gentslava/domru-elektronny-gorod/pull/122) после аттестации `security-auditor` на candidate `a4a7190`.
 
 S-21 — частично gate будущего кода: archive и guest реализованы вместе с контролями, key и private camera ещё нет. Текущий `SECURITY_OK` не отменяется, но остаточные риски guest-ссылки (websocket_api на debug, трассировки скриптов) названы выше и лежат вне контроля интеграции.
