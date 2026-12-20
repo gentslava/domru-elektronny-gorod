@@ -422,15 +422,17 @@ async def _require_admin(hass: HomeAssistant, call: ServiceCall) -> None:
     дверям у оператора, и раздавать его автоматизации нельзя. Ядерный
     `async_register_admin_service` тут не подходит намеренно: он
     пропускает вызов без пользователя, а автоматизация стирает `user_id`
-    (`automation/__init__.py`, `Context(parent_id=...)`) — и любой
+    (`automation/entity.py:489,802`, `Context(parent_id=...)`) — и любой
     домочадец, дёрнув `automation.trigger`, чеканил бы ключ от подъезда.
     Цена решения: из автоматизации действие недоступно, из скрипта от
     администратора — работает (скрипт контекст вызывающего хранит).
 
     Отказ поднимает `Unauthorized(context=call.context)` (как ядерный
     `_async_admin_handler`): в HA 2026.12 `Unauthorized` не принимает
-    `translation_key`, но именно по этому типу ядро (`core.py`, REST API
-    401, WebSocket) отличает отказ в правах от ошибки ввода.
+    `translation_key`, но именно по этому типу ядро отличает отказ в
+    правах от ошибки ввода (REST API возвращает 401, `core.py` пишет
+    warning без трейсбека, WS `call_service` шлёт `home_assistant_error`
+    с текстом `Unauthorized` вместо `service_validation_error`).
     """
     user = (
         await hass.auth.async_get_user(call.context.user_id)

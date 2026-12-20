@@ -352,8 +352,8 @@ async def _user(hass, *, admin: bool = True):
     return user
 
 
-async def _call(hass, service: str, data: dict, *, admin: bool = True, response: bool = True) -> Any:
-    user = await _user(hass, admin=admin)
+async def _call(hass, service: str, data: dict, *, response: bool = True) -> Any:
+    user = await _user(hass, admin=True)
     return await hass.services.async_call(
         DOMAIN, service, data, blocking=True,
         return_response=response, context=Context(user_id=user.id),

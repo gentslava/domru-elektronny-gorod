@@ -313,9 +313,9 @@ async def _as_user(hass, *, admin: bool = True):
     return user
 
 
-async def _call(hass, device_id: str, *, admin: bool = True) -> Any:
-    """Вызвать действие от имени администратора или обычного пользователя."""
-    user = await _as_user(hass, admin=admin)
+async def _call(hass, device_id: str) -> Any:
+    """Вызвать действие от имени администратора."""
+    user = await _as_user(hass, admin=True)
     return await hass.services.async_call(
         DOMAIN,
         _SERVICE,
