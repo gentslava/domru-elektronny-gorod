@@ -376,14 +376,8 @@
     "invite_request_failed": {
       "message": "The operator did not issue the invitation. Check the connection and try again."
     },
-    "invite_requires_admin": {
-      "message": "Only an administrator can create a home invitation: whoever accepts it becomes a user of the address. Automations cannot call it, because an automation drops the caller identity — run it manually or from a script."
-    },
     "no_active_call": {
       "message": "No incoming intercom call right now — there is nothing to answer or hang up."
-    },
-    "temp_access_requires_admin": {
-      "message": "Only an administrator can manage temporary access: it opens physical doors. Automations cannot call it, because an automation drops the caller identity — run it manually or from a script."
     },
     "temp_access_not_connected": {
       "message": "Temporary access is not connected for this address. The operator provisions the service on the address; until then the link cannot be created."

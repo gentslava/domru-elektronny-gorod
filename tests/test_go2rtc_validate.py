@@ -16,6 +16,7 @@ HA/Python, что валит `verify_cleanup` фикстуру pytest-homeassist
 from __future__ import annotations
 
 import base64
+import logging
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -329,3 +330,118 @@ async def test_cleanup_is_bounded_and_swallows_its_timeout() -> None:
     session = _make_session(delete_resp=TimeoutError())
     await cleanup_go2rtc_stream("http://127.0.0.1:1984", "stream", session)
     assert session.delete.call_args.kwargs["timeout"].total == 10
+
+
+# ─── S-17 / S-18: defense-in-depth logging ──────────────────────────────
+
+
+async def test_validate_put_failure_logs_only_status_without_body_or_creds(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """S-18: raw HTTP response body and credentials never appear in debug logs."""
+    put_resp = _make_resp(
+        500, text="echo rtsp://forpost/a100/OPERATOR_PUT_BODY_SECRET"
+    )
+    delete_resp = _make_resp(
+        502, text="echo rtsp://forpost/a100/OPERATOR_CLEANUP_BODY_SECRET"
+    )
+    session = _make_session(
+        get_resp=_make_resp(200),
+        put_resp=put_resp,
+        delete_resp=delete_resp,
+    )
+
+    with caplog.at_level(logging.DEBUG):
+        result = await validate_go2rtc(
+            "http://go2rtc_u:GO2RTC_URL_PASS_SECRET@127.0.0.1:1984/proxy?token=QUERY_SECRET",
+            session,
+            username="basic_u",
+            password="BASIC_PASS_SECRET",
+        )
+
+    assert result.ok is False
+    assert result.error == "go2rtc_streams_api_failed"
+    assert "HTTP 500" in caplog.text
+    assert "HTTP 502" in caplog.text
+    for secret in (
+        "OPERATOR_PUT_BODY_SECRET",
+        "OPERATOR_CLEANUP_BODY_SECRET",
+        "GO2RTC_URL_PASS_SECRET",
+        "QUERY_SECRET",
+        "BASIC_PASS_SECRET",
+        "go2rtc_u",
+        "basic_u",
+    ):
+        assert secret not in caplog.text
+    put_resp.text.assert_not_awaited()
+    delete_resp.text.assert_not_awaited()
+
+
+async def test_cleanup_http_error_logs_only_status_without_body(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """S-18: cleanup HTTP error logs status code only and does not read response body."""
+    resp = _make_resp(500, text="rtsp://forpost/a100/OPERATOR_CLEANUP_SECRET")
+    session = _make_session(delete_resp=resp)
+
+    with caplog.at_level(logging.DEBUG):
+        await cleanup_go2rtc_stream(
+            "http://go2rtc_u:GO2RTC_URL_SECRET@127.0.0.1:1984",
+            "eg_42",
+            session,
+        )
+
+    assert "HTTP 500" in caplog.text
+    assert "OPERATOR_CLEANUP_SECRET" not in caplog.text
+    assert "GO2RTC_URL_SECRET" not in caplog.text
+    resp.text.assert_not_awaited()
+
+
+async def test_cleanup_client_error_logs_only_exception_type(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """S-17: cleanup ClientError logs only type(err).__name__, never raw URL/credentials."""
+    err = ClientConnectionError(
+        "Cannot connect to http://go2rtc_u:GO2RTC_PASS_SECRET@127.0.0.1:1984/api/streams?src=rtsp://forpost/OPERATOR_TOKEN_SECRET"
+    )
+    session = _make_session(delete_resp=err)
+
+    with caplog.at_level(logging.DEBUG):
+        await cleanup_go2rtc_stream(
+            "http://go2rtc_u:GO2RTC_PASS_SECRET@127.0.0.1:1984",
+            "eg_42",
+            session,
+        )
+
+    assert "ClientConnectionError" in caplog.text
+    for secret in ("GO2RTC_PASS_SECRET", "OPERATOR_TOKEN_SECRET", "go2rtc_u"):
+        assert secret not in caplog.text
+
+
+async def test_validate_rtsp_probe_failure_logs_only_host_without_url_creds(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """RTSP probe failure log includes only parsed host:port, never URL credentials/query."""
+    session = _make_session(
+        get_resp=_make_resp(200),
+        put_resp=_make_resp(200),
+        delete_resp=_make_resp(204),
+    )
+
+    with (
+        caplog.at_level(logging.DEBUG),
+        patch(
+            "custom_components.elektronny_gorod.go2rtc._probe_rtsp_port",
+            new=AsyncMock(return_value=False),
+        ),
+    ):
+        result = await validate_go2rtc(
+            "http://go2rtc_u:GO2RTC_URL_SECRET@127.0.0.1:1984/proxy?token=QUERY_SECRET",
+            session,
+        )
+
+    assert result.ok is False
+    assert result.error == "go2rtc_rtsp_port_closed"
+    assert "127.0.0.1:8554" in caplog.text
+    for secret in ("GO2RTC_URL_SECRET", "QUERY_SECRET", "go2rtc_u", "proxy"):
+        assert secret not in caplog.text

@@ -21,7 +21,11 @@ import pytest
 from aiohttp import ClientError, ClientResponse
 
 from homeassistant.core import Context, SupportsResponse
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.helpers import device_registry as dr
 
 from custom_components.elektronny_gorod.api import ElektronnyGorodAPI
@@ -309,9 +313,9 @@ async def _as_user(hass, *, admin: bool = True):
     return user
 
 
-async def _call(hass, device_id: str, *, admin: bool = True) -> Any:
-    """Вызвать действие от имени администратора или обычного пользователя."""
-    user = await _as_user(hass, admin=admin)
+async def _call(hass, device_id: str) -> Any:
+    """Вызвать действие от имени администратора."""
+    user = await _as_user(hass, admin=True)
     return await hass.services.async_call(
         DOMAIN,
         _SERVICE,
@@ -392,14 +396,26 @@ async def test_invite_is_refused_to_a_non_admin(hass) -> None:
 
     Принявший становится абонентом адреса у оператора, поэтому одной
     авторизации в HA мало: любой скрипт, запущенный от обычного
-    пользователя, иначе смог бы раздавать членство в доме.
+    пользователя, иначе смог бы раздавать членство в доме. Отказ
+    поднимает `Unauthorized` с контекстом и `user_id` вызывающего, чтобы
+    ядро HA (REST 401 / core.py / WebSocket) отличало его от ошибки ввода.
     """
     api, entry = await _setup(hass)
+    user = await _as_user(hass, admin=False)
+    ctx = Context(user_id=user.id)
 
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(hass, _place_device(hass, entry), admin=False)
+    with pytest.raises(Unauthorized) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            _SERVICE,
+            {"device_id": _place_device(hass, entry)},
+            blocking=True,
+            return_response=True,
+            context=ctx,
+        )
 
-    assert err.value.translation_key == "invite_requires_admin"
+    assert err.value.context is ctx
+    assert err.value.user_id == user.id
     api.create_home_invite.assert_not_awaited()
 
 
@@ -409,22 +425,43 @@ async def test_invite_is_refused_without_a_caller(hass) -> None:
     Автоматизация стирает `user_id` (`Context(parent_id=...)`), поэтому
     ядерный `async_register_admin_service` пропустил бы такой вызов без
     проверки: любой домочадец через `automation.trigger` раздавал бы
-    членство в доме. Цена — из автоматизации действие недоступно; текст отказа
-    об этом говорит.
+    членство в доме. Цена — из автоматизации действие недоступно.
     """
     api, entry = await _setup(hass)
+    ctx = Context()
 
-    with pytest.raises(ServiceValidationError) as err:
+    with pytest.raises(Unauthorized) as err:
         await hass.services.async_call(
             DOMAIN,
             _SERVICE,
             {"device_id": _place_device(hass, entry)},
             blocking=True,
             return_response=True,
-            context=Context(),
+            context=ctx,
         )
 
-    assert err.value.translation_key == "invite_requires_admin"
+    assert err.value.context is ctx
+    assert err.value.user_id is None
+    api.create_home_invite.assert_not_awaited()
+
+
+async def test_invite_is_refused_for_unknown_user(hass) -> None:
+    """Вызов с неизвестным `user_id` тоже получает `Unauthorized` с контекстом."""
+    api, entry = await _setup(hass)
+    ctx = Context(user_id="unknown-user-id")
+
+    with pytest.raises(Unauthorized) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            _SERVICE,
+            {"device_id": _place_device(hass, entry)},
+            blocking=True,
+            return_response=True,
+            context=ctx,
+        )
+
+    assert err.value.context is ctx
+    assert err.value.user_id == "unknown-user-id"
     api.create_home_invite.assert_not_awaited()
 
 
@@ -684,13 +721,14 @@ async def test_refusals_are_translated() -> None:
     for name in ("strings.json", "translations/ru.json", "translations/en.json"):
         data = json.loads((base / name).read_text(encoding="utf-8"))
         for key in (
-            "invite_requires_admin",
             "invite_not_a_place",
             "invite_request_failed",
             "invite_empty",
             "integration_not_loaded",
         ):
             assert data["exceptions"].get(key, {}).get("message"), f"{name}: {key}"
+        for unused_key in ("invite_requires_admin", "temp_access_requires_admin"):
+            assert unused_key not in data["exceptions"], f"{name}: {unused_key}"
         service = data.get("services", {}).get(_SERVICE, {})
         assert service.get("name") and service.get("description"), name
         assert service.get("fields", {}).get("device_id", {}).get("name"), name

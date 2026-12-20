@@ -22,7 +22,11 @@ from aiohttp import ClientResponse, StreamReader
 from aiohttp.base_protocol import BaseProtocol
 
 from homeassistant.core import Context, SupportsResponse
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 
 from custom_components.elektronny_gorod.api import ElektronnyGorodAPI
 from custom_components.elektronny_gorod.const import (
@@ -348,8 +352,8 @@ async def _user(hass, *, admin: bool = True):
     return user
 
 
-async def _call(hass, service: str, data: dict, *, admin: bool = True, response: bool = True) -> Any:
-    user = await _user(hass, admin=admin)
+async def _call(hass, service: str, data: dict, *, response: bool = True) -> Any:
+    user = await _user(hass, admin=True)
     return await hass.services.async_call(
         DOMAIN, service, data, blocking=True,
         return_response=response, context=Context(user_id=user.id),
@@ -453,12 +457,19 @@ async def test_create_empty_link_is_refused(hass) -> None:
 
 async def test_create_requires_admin(hass) -> None:
     api, entry = await _setup(hass)
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(
-            hass, "create_temporary_access",
-            {"device_id": _place(hass, entry), "ttl": 3600}, admin=False,
+    user = await _user(hass, admin=False)
+    ctx = Context(user_id=user.id)
+    with pytest.raises(Unauthorized) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            "create_temporary_access",
+            {"device_id": _place(hass, entry), "ttl": 3600},
+            blocking=True,
+            return_response=True,
+            context=ctx,
         )
-    assert err.value.translation_key == "temp_access_requires_admin"
+    assert err.value.context is ctx
+    assert err.value.user_id == user.id
     api.create_temp_pass.assert_not_awaited()
 
 
@@ -515,9 +526,20 @@ async def test_list_never_returns_the_link(hass) -> None:
 
 async def test_list_requires_admin(hass) -> None:
     api, entry = await _setup(hass)
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(hass, "list_temporary_access", {"device_id": _place(hass, entry)}, admin=False)
-    assert err.value.translation_key == "temp_access_requires_admin"
+    user = await _user(hass, admin=False)
+    ctx = Context(user_id=user.id)
+    with pytest.raises(Unauthorized) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            "list_temporary_access",
+            {"device_id": _place(hass, entry)},
+            blocking=True,
+            return_response=True,
+            context=ctx,
+        )
+    assert err.value.context is ctx
+    assert err.value.user_id == user.id
+    api.query_temp_passes.assert_not_awaited()
 
 
 async def test_revoke_confirms_by_reread(hass) -> None:
@@ -545,12 +567,19 @@ async def test_revoke_fails_if_still_listed(hass) -> None:
 
 async def test_revoke_requires_admin(hass) -> None:
     api, entry = await _setup(hass)
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(
-            hass, "revoke_temporary_access",
-            {"device_id": _place(hass, entry), "pass_id": 7}, admin=False, response=False,
+    user = await _user(hass, admin=False)
+    ctx = Context(user_id=user.id)
+    with pytest.raises(Unauthorized) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            "revoke_temporary_access",
+            {"device_id": _place(hass, entry), "pass_id": 7},
+            blocking=True,
+            return_response=False,
+            context=ctx,
         )
-    assert err.value.translation_key == "temp_access_requires_admin"
+    assert err.value.context is ctx
+    assert err.value.user_id == user.id
     api.delete_temp_pass.assert_not_awaited()
 
 
@@ -622,18 +651,24 @@ async def test_create_refuses_when_reads_fail(hass) -> None:
         ("revoke_temporary_access", {"pass_id": 7}, False),
     ],
 )
-async def test_call_without_user_is_rejected(hass, service, data, response) -> None:
-    """Вызов без пользователя (так приходит автоматизация) отклоняется.
+@pytest.mark.parametrize("user_id", [None, "unknown-user-id"], ids=["no-user", "unknown-user"])
+async def test_call_without_user_is_rejected(
+    hass, service, data, response, user_id
+) -> None:
+    """Вызов без пользователя (автоматизация) или с неизвестным user_id отклоняется.
 
-    Ядерный admin-сервис такой вызов пропустил бы — ради этого гейт свой.
+    Ядерный admin-сервис вызов без пользователя пропустил бы — ради этого гейт свой.
+    Отказ поднимает `Unauthorized` с контекстом вызова.
     """
     api, entry = await _setup(hass)
-    with pytest.raises(ServiceValidationError) as err:
+    ctx = Context(user_id=user_id)
+    with pytest.raises(Unauthorized) as err:
         await hass.services.async_call(
             DOMAIN, service, {"device_id": _place(hass, entry), **data},
-            blocking=True, return_response=response, context=Context(user_id=None),
+            blocking=True, return_response=response, context=ctx,
         )
-    assert err.value.translation_key == "temp_access_requires_admin"
+    assert err.value.context is ctx
+    assert err.value.user_id == user_id
     for method in (
         api.query_temp_access_ttls,
         api.query_temp_access_controls,

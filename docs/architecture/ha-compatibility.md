@@ -165,7 +165,7 @@ History `EventEntity` additive и не требует config-entry migration: st
 | `diagnostics.py` | ✅ redacted | `TO_REDACT ⊇ SENSITIVE_KEYS`, counters-only snapshot |
 | `repairs.py` | ❌ | P2 |
 | FCM degraded Repairs issue | ✅ persistent error per config entry, linked by `config_entry_id` | non-fixable; title identifies the affected entry; auto-delete after confirmed recovery or deliberate disable; on entry removal core deletes linked issues (`IssueRegistry.async_clear_config_entry`), unload/reload keeps them (A-150) |
-| `services.yaml` (свои сервисы) | ✅ `answer` / `hangup`; `create_home_invite`; `create_temporary_access` / `list_temporary_access` / `revoke_temporary_access` | SIP-вызов; приглашение в дом (A-93); временный доступ (A-118). `answer` отказывает переведённой причиной и тогда, когда связь не поднялась (`answer_failed` — `HomeAssistantError`; `no_active_call`, `call_already_active`, `call_ended_during_answer` — `ServiceValidationError`, A-129). Отказ не-администратору сейчас `ServiceValidationError`, а не `Unauthorized` (A-143) |
+| `services.yaml` (свои сервисы) | ✅ `answer` / `hangup`; `create_home_invite`; `create_temporary_access` / `list_temporary_access` / `revoke_temporary_access` | SIP-вызов; приглашение в дом (A-93); временный доступ (A-118). `answer` отказывает переведённой причиной и тогда, когда связь не поднялась (`answer_failed` — `HomeAssistantError`; `no_active_call`, `call_already_active`, `call_ended_during_answer` — `ServiceValidationError`, A-129). Отказ не-администратору и вызову без пользователя на `create_home_invite` и `*_temporary_access` поднимает `Unauthorized(context=call.context)` (A-143) |
 | Поддержка `system_health` | ❌ | P3 |
 
 ## Translations
