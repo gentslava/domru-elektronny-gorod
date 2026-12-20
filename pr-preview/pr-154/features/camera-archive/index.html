@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Записи и архив камер домофона — Home Assistant</title>
+  <meta name="description" content="События движения с домофона и дворовых камер открываются прямо в разделе «Мультимедиа» Home Assistant. Интеграция Дом.ру и Электронный город для Home Assistant." />
+  <link rel="canonical" href="https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/" />
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <link rel="icon" type="image/png" href="../../icon-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png" />
+  <meta name="theme-color" content="#0e1014" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:locale" content="ru_RU" />
+  <meta property="og:site_name" content="Домофон в Home Assistant" />
+  <meta property="og:title" content="Записи и архив камер домофона" />
+  <meta property="og:description" content="События движения с домофона и дворовых камер открываются прямо в разделе «Мультимедиа» Home Assistant. Интеграция Дом.ру и Электронный город для Home Assistant." />
+  <meta property="og:url" content="https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/" />
+  <meta property="og:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Записи и архив камер домофона" />
+  <meta name="twitter:description" content="События движения с домофона и дворовых камер открываются прямо в разделе «Мультимедиа» Home Assistant. Интеграция Дом.ру и Электронный город для Home Assistant." />
+  <meta name="twitter:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Домофон в Home Assistant",
+      "item": "https://gentslava.github.io/domru-elektronny-gorod/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Возможности",
+      "item": "https://gentslava.github.io/domru-elektronny-gorod/features/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Записи камер",
+      "item": "https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/"
+    }
+  ]
+}
+</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Записи и архив камер домофона",
+  "alternativeHeadline": "Записи камер",
+  "description": "События движения с домофона и дворовых камер открываются прямо в разделе «Мультимедиа» Home Assistant. Выбирайте адрес, камеру и день — клипы играют в браузере с перемоткой, а идущее сейчас событие запускается с самого начала.",
+  "url": "https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/",
+  "inLanguage": "ru",
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Дом.ру и Электронный город для Home Assistant",
+    "url": "https://gentslava.github.io/domru-elektronny-gorod/"
+  },
+  "isPartOf": {
+    "@type": "CollectionPage",
+    "url": "https://gentslava.github.io/domru-elektronny-gorod/features/"
+  }
+}
+</script>
+
+  <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+
+  <script type="module" crossorigin src="../../assets/code-block-DrAqsxKR.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-BlXM-lvu.js"></script>
+  <link rel="stylesheet" crossorigin href="../../assets/code-block-UxcSd_ZA.css">
+<meta name="robots" content="noindex, nofollow" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Дом.ру и Электронный город для Home Assistant",
+  "alternateName": [
+    "Домофон Дом.ру для Home Assistant",
+    "Домофон Электронного города для Home Assistant",
+    "Умный Дом.ру для Home Assistant",
+    "Мой Дом для Home Assistant",
+    "domru Home Assistant",
+    "elektronny_gorod"
+  ],
+  "description": "Открытая интеграция домофонов, камер и замков Дом.ру (ЭР-Телеком, приложение «Умный Дом.ру») и Электронного города (Новотелеком, приложение «Мой Дом») с Home Assistant: событие звонка в реальном времени, видео и разговор с гостем, открытие двери, история вызовов, архив камер, баланс.",
+  "keywords": "домофон, Home Assistant, Дом.ру, Умный Дом.ру, ЭР-Телеком, domru, Электронный город, Мой Дом, Новотелеком, Marketplace, HACS, видеодомофон, умный дом",
+  "operatingSystem": "Home Assistant 2026.12.0+",
+  "applicationCategory": "SmartHomeApplication",
+  "softwareVersion": "5.0.0",
+  "inLanguage": "ru",
+  "license": "https://opensource.org/license/mit/",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "RUB"
+  },
+  "url": "https://gentslava.github.io/domru-elektronny-gorod/",
+  "image": "https://gentslava.github.io/domru-elektronny-gorod/og.jpg",
+  "screenshot": [
+    "https://gentslava.github.io/domru-elektronny-gorod/assets/wall-panel.jpg",
+    "https://gentslava.github.io/domru-elektronny-gorod/assets/history.png"
+  ],
+  "featureList": [
+    "Событие звонка в домофон в реальном времени (FCM push)",
+    "Приём вызова, видео и звук гостя, разговор через микрофон браузера",
+    "Открытие двери домофона и калитки",
+    "Камеры домофонов и двора: превью и live-поток, звук через go2rtc",
+    "Камеры соседних подъездов — как в разделе «Соседние подъезды» приложения",
+    "История принятых и пропущенных вызовов",
+    "Архив записей камер в медиабраузере Home Assistant",
+    "Баланс, дни до блокировки и признак блокировки договора",
+    "Режим «Не беспокоить» для домофонных и управляющих звонков",
+    "Несколько договоров и аккаунтов в одной установке",
+    "Публикация камер по постоянным RTSP-адресам через go2rtc для Frigate и других видеорегистраторов",
+    "Приглашение в дом (для Дом.ру — с версии 5.1)",
+    "Готовые автоматизации на звонок: пуш с кадром и кнопкой «Открыть», объявление на Яндекс Станции, «Алиса, открой»"
+  ],
+  "downloadUrl": "https://github.com/gentslava/domru-elektronny-gorod/releases",
+  "codeRepository": "https://github.com/gentslava/domru-elektronny-gorod",
+  "author": {
+    "@type": "Person",
+    "name": "gentslava",
+    "url": "https://github.com/gentslava"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "За сколько дней доступны записи камер в Home Assistant?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Список повторяет окно хранения у оператора: до 14 дней для камер домофонов и до 7 дней для дворовых и остальных общих камер."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Почему свежая запись открывается не мгновенно?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Оператор формирует MP4-файл по первому запросу, поэтому открытие свежего события может занять несколько секунд. Интеграция сама дожидается готовности файла."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Можно ли смотреть событие, которое ещё записывается?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Да. Такое событие отмечено строкой «● Идёт запись» и запускается с самого начала, если в Home Assistant включён встроенный компонент stream."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Почему в архиве нет камеры соседнего подъезда или скрытой камеры?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Скрытые камеры намеренно исключены из архива, а записи соседних подъездов показываются только тогда, когда оператор разрешает скачивание видео с этой камеры."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержанию</a>
+
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="wordmark" href="../../">домофон<span class="dim">·в·</span>home assistant</a>
+      <nav class="top-nav" aria-label="Навигация">
+        <a href="../../features/">Возможности</a>
+        <a href="../../scenarios/">Сценарии</a>
+        <a href="../../#install">Установка</a>
+        <a href="../../domru/">Дом.ру</a>
+        <a href="../../elektronny-gorod/">Электронный город</a>
+        <a class="gh-link" href="https://github.com/gentslava/domru-elektronny-gorod" data-track="open_github" rel="noopener"><svg class="gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить светлую и тёмную тему">
+        <span class="sun" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><span class="moon" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+      </button>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="site-menu"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h16"/></svg></button>
+    </div>
+  </header>
+
+  <div class="site-menu" id="site-menu" hidden>
+    <div class="menu-head">
+      <a class="wordmark" href="../../">домофон<span class="dim">·в·</span>home assistant</a>
+      <button class="menu-toggle" id="menu-close" type="button" aria-label="Закрыть меню"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <nav class="menu-links" aria-label="Меню">
+      <a href="../../features/">Все возможности</a>
+      <a href="../../scenarios/">Все сценарии</a>
+      <a href="../../#install">Как установить</a>
+      <a href="../../#scenario">Как проходит звонок</a>
+      <a href="../../#faq">Вопросы</a>
+    </nav>
+    <div class="menu-ops">
+      <div><a href="../../domru/">Дом.ру</a><a href="../../elektronny-gorod/">Электронный город</a><a href="https://github.com/gentslava/domru-elektronny-gorod" rel="noopener">GitHub</a></div>
+      <a class="btn btn-primary" data-track="cta_install" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" rel="noopener">Установить через Marketplace</a>
+    </div>
+  </div>
+
+  <main id="main">
+
+    <section class="hero hero-sub feat-hero" id="hero" aria-label="Возможность">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="Навигационная цепочка">
+            <ol>
+              <li><a href="../../">Домофон в Home Assistant</a></li>
+              <li><a href="../">Возможности</a></li>
+              <li><span aria-current="page">Записи камер</span></li>
+            </ol>
+          </nav>
+        <div class="scn-title"><span class="ic lg" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></span><h1>Записи и архив камер домофона</h1></div>
+        <p class="lead">События движения с домофона и дворовых камер открываются прямо в разделе «Мультимедиа» Home Assistant. Выбирайте адрес, камеру и день — клипы играют в браузере с перемоткой, а идущее сейчас событие запускается с самого начала.</p>
+        <div class="hero-badges"><span class="badge">Камеры и архив</span><span class="chip">Дом.ру и Электронный город</span></div>
+      </div>
+    </section>
+
+    <section class="station" id="visual" aria-label="Как это выглядит">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <figure class="feat-visual-wrap">
+          <div class="feat-visual"><div class="ha-mock" role="img" aria-label="Схема раздела «Мультимедиа» в Home Assistant с записями камер">
+  <div class="ha-mock-head">
+    <span>Мультимедиа · Дом.ру и Электронный город</span>
+    <span class="ha-mock-badge">Медиабраузер HA</span>
+  </div>
+  <div class="ha-mock-row">
+    <span class="ha-mock-chip">Дом</span>
+    <span class="ha-mock-chip">Подъезд 2</span>
+    <span class="ha-mock-chip">Сегодня</span>
+  </div>
+  <div class="ha-mock-tree">
+    <div class="ha-mock-row">
+      <span class="ha-mock-badge" style="color:var(--warn)">● Идёт запись</span>
+      <span>14:25 · с начала события</span>
+      <span class="ha-mock-pill">Смотреть</span>
+    </div>
+    <div class="ha-mock-row">
+      <span>14:22 · Движение</span>
+      <span class="ha-mock-chip">42 сек</span>
+      <span class="ha-mock-pill">MP4</span>
+    </div>
+    <div class="ha-mock-row">
+      <span>11:08 · Движение</span>
+      <span class="ha-mock-chip">1 мин 15 сек</span>
+      <span class="ha-mock-pill">MP4</span>
+    </div>
+  </div>
+</div></div>
+          <figcaption>Дерево раздела «Мультимедиа» в Home Assistant: записи разложены по адресу, камере и дням, а текущее движение помечено отдельно.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="station" id="where" aria-label="Где найти в Home Assistant">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Где найти в Home Assistant</h2>
+        <div class="feat-where">
+          <p class="feat-path">Мультимедиа → Дом.ру и Электронный город → Адрес → Камера → День → Событие</p>
+          <p class="feat-where-summary">Архив работает через встроенный медиабраузер Home Assistant. Если подключено несколько договоров, первым шагом выберите нужную учётную запись.</p>
+          <ul class="feat-where-list">
+            <li>Источник «Дом.ру и Электронный город» в боковом разделе «Мультимедиа»</li>
+            <li>Завершённые клипы — подписаны временем и длительностью записи, открываются с перемоткой</li>
+            <li>Текущее движение — отмечено строкой «● Идёт запись» и начинает воспроизводиться с первой секунды</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="station" id="steps" aria-label="Как это работает и как настроить">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Как это работает и как настроить</h2>
+        <ol class="steps feat-steps">
+          <li>
+            <h3>Откройте «Мультимедиа» в Home Assistant</h3>
+            <p class="feat-step-path">Мультимедиа → Дом.ру и Электронный город</p>
+            <p>Зайдите в раздел «Мультимедиа» в боковом меню, откройте источник «Дом.ру и Электронный город» и выберите нужный аккаунт и адрес.</p>
+          </li>
+          <li>
+            <h3>Выберите камеру и день</h3>
+            <p>Внутри адреса показаны доступные камеры домофона и двора. В каждой папке лежит список дней в пределах срока хранения у оператора.</p>
+          </li>
+          <li>
+            <h3>Нажмите на событие движения</h3>
+            <p>Завершённая запись откроется во встроенном плеере с перемоткой. Если событие закончилось только что, подождите несколько секунд: оператор собирает MP4 по первому запросу.</p>
+          </li>
+          <li>
+            <h3>Смотрите идущую запись с начала</h3>
+            <p>События со значком «● Идёт запись» открываются с первой секунды через поток архива, не дожидаясь окончания движения.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="station" id="notes" aria-label="Важно знать">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Важно знать</h2>
+        <ul class="feat-notes">
+          <li>Срок хранения зависит от типа камеры и тарифа оператора: обычно 14 дней для домофонов и 7 дней для остальных камер.</li>
+          <li>Чтобы идущее событие («● Идёт запись») играло с начала, в Home Assistant нужен стандартный компонент stream (включён в default_config). Если поток архива недоступен, откроется прямой эфир камеры.</li>
+          <li>Скрытые камеры (выключенные в приложении или через «Показывать на панели» в Home Assistant) в архиве не показываются. Камеры соседних подъездов доступны в архиве, только если оператор разрешает скачивание видео с этой камеры.</li>
+          <li>Клипы отдаются через сам Home Assistant по короткоживущей локальной ссылке: подписанный адрес оператора не покидает сервер и не попадает в журнал.</li>
+          <li>В архиве доступны клипы по событиям движения без миниатюр и без непрерывной перемотки по суточной ленте; личные камеры не поддерживаются.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="station" id="scenarios" aria-label="Готовые сценарии">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Готовые сценарии</h2>
+        <ul class="scn-cards">
+          <li><a class="scn-card" href="../../scenarios/evening-snapshot/"><span class="ic" style="--c:var(--ink-2)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></span><span><span class="scn-card-t">Снимок двора каждый вечер</span><span class="scn-card-s">Каждый вечер в 21:00 снимок дворовой камеры сохраняется в медиатеку Home Assistant.</span></span></a></li>
+          <li><a class="scn-card" href="../../scenarios/camera-panel/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span><span><span class="scn-card-t">Все камеры на одном экране</span><span class="scn-card-s">Калитки, подъезд, двор и лифты — на одной вкладке панели.</span></span></a></li>
+          <li><a class="scn-card" href="../../scenarios/missed-call/"><span class="ic" style="--c:var(--danger)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 2 6 6"/><path d="m22 2-6 6"/><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span><span class="scn-card-t">Уведомление о пропущенном звонке</span><span class="scn-card-s">Если никто не ответил, придёт отдельное уведомление.</span></span></a></li>
+        </ul>
+      </div>
+    </section>
+    <section class="station" id="faq" aria-label="Частые вопросы">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Частые вопросы</h2>
+        <div class="faq-list">
+          <details>
+            <summary>За сколько дней доступны записи камер в Home Assistant?</summary>
+            <div class="faq-a"><p>Список повторяет окно хранения у оператора: до 14 дней для камер домофонов и до 7 дней для дворовых и остальных общих камер.</p></div>
+          </details>
+          <details>
+            <summary>Почему свежая запись открывается не мгновенно?</summary>
+            <div class="faq-a"><p>Оператор формирует MP4-файл по первому запросу, поэтому открытие свежего события может занять несколько секунд. Интеграция сама дожидается готовности файла.</p></div>
+          </details>
+          <details>
+            <summary>Можно ли смотреть событие, которое ещё записывается?</summary>
+            <div class="faq-a"><p>Да. Такое событие отмечено строкой «● Идёт запись» и запускается с самого начала, если в Home Assistant включён встроенный компонент stream.</p></div>
+          </details>
+          <details>
+            <summary>Почему в архиве нет камеры соседнего подъезда или скрытой камеры?</summary>
+            <div class="faq-a"><p>Скрытые камеры намеренно исключены из архива, а записи соседних подъездов показываются только тогда, когда оператор разрешает скачивание видео с этой камеры.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="station" id="more" aria-label="Другие возможности">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Другие возможности</h2>
+        <ul class="scn-cards">
+          <li><a class="scn-card" href="../frigate/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.75 12h3.632a1 1 0 0 1 .894 1.447l-2.034 4.069a1 1 0 0 1-1.708.134l-2.124-2.97"/><path d="M17.106 9.053a1 1 0 0 1 .447 1.341l-3.106 6.211a1 1 0 0 1-1.342.447L3.61 12.3a2.92 2.92 0 0 1-1.3-3.91L3.69 5.6a2.92 2.92 0 0 1 3.92-1.3z"/><path d="M2 19h3.76a2 2 0 0 0 1.8-1.1L9 15"/><path d="M2 21v-4"/><path d="M7 9h.01"/></svg></span><span><span class="scn-card-t">Камеры во Frigate</span><span class="scn-card-s">Постоянные RTSP-потоки для Frigate или другого видеорегистратора через go2rtc.</span></span></a></li>
+          <li><a class="scn-card" href="../balance/"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span><span class="scn-card-t">Баланс и оплата</span><span class="scn-card-s">Баланс и дни до отключения — датчики для напоминаний об оплате.</span></span></a></li>
+          <li><a class="scn-card" href="../dnd/"><span class="ic" style="--c:var(--ink-2)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span><span class="scn-card-t">«Не беспокоить»</span><span class="scn-card-s">Отключайте звонки с домофона и управляющей компании — кнопкой или по расписанию, например на ночь.</span></span></a></li>
+          <li><a class="scn-card" href="../multi-address/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span><span class="scn-card-t">Несколько адресов</span><span class="scn-card-s">Квартира, дача, дом родителей — все договоры в одном Home Assistant.</span></span></a></li>
+          <li><a class="scn-card" href="../home-invite/"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span><span class="scn-card-t">Приглашение в дом</span><span class="scn-card-s">Поделитесь доступом к адресу с родственниками по ссылке — прямо из Home Assistant (для Дом.ру — с версии 5.1).</span></span></a></li>
+          <li><a class="scn-card" href="../video/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg></span><span><span class="scn-card-t">Видео с домофона и двора</span><span class="scn-card-s">Смотрите видео с домофона, камер двора и соседних подъездов — прямо в Home Assistant. С go2rtc — со звуком и минимальной задержкой.</span></span></a></li>
+        </ul>
+        <p class="scn-all"><a href="../">Все возможности — 12</a></p>
+      </div>
+    </section>
+
+    <section class="final deep" id="cta" aria-label="Установить интеграцию">
+      <div class="wrap" data-reveal>
+        <div class="lock-mark seal" aria-hidden="true"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></div>
+        <h2>Установите за пять минут</h2>
+        <p class="lead">Бесплатно. Нужен Home Assistant 2026.12.0 или новее и аккаунт Дом.ру или Электронного города.</p>
+        <div class="final-ctas">
+          <a class="btn btn-primary" data-track="cta_install" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" rel="noopener">Установить через Marketplace</a>
+        </div>
+        <div class="links"><a href="https://github.com/gentslava/domru-elektronny-gorod" rel="noopener">GitHub</a><a href="https://github.com/gentslava/domru-elektronny-gorod#readme" rel="noopener">Инструкция</a><a href="https://boosty.to/gentslava" data-track="open_support" rel="noopener">Поддержать автора</a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-in">
+        <span>© gentslava · MIT License</span>
+        <nav aria-label="Ссылки" style="display:flex;gap:18px;flex-wrap:wrap">
+          <a href="../../">Главная</a>
+          <a href="../../features/">Возможности</a>
+          <a href="../../scenarios/">Сценарии</a>
+          <a href="../../domru/">Дом.ру</a>
+          <a href="../../elektronny-gorod/">Электронный город</a>
+          <a class="gh-link" href="https://github.com/gentslava/domru-elektronny-gorod" rel="noopener">GitHub</a>
+          <a href="https://github.com/gentslava/domru-elektronny-gorod/issues" rel="noopener">Issues</a>
+        </nav>
+      </div>
+      <p class="legal">Неофициальный проект сообщества. Он не связан с ООО «Новотелеком» («Электронный город»), АО «ЭР-Телеком Холдинг» («Дом.ру») и Nabu Casa (Home Assistant). Названия операторов нужны, чтобы показать совместимость. Имена устройств в коде — заготовки: замените их на свои.</p>
+    </div>
+  </footer>
+
+</body>
+</html>

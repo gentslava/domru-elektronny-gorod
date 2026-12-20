@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Звонок домофона на Яндекс Станции — Home Assistant</title>
+  <meta name="description" content="Яндекс Станция поставит музыку на паузу, объявит звонящую дверь и включит мелодию звонка. Интеграция Дом.ру и Электронный город для Home Assistant." />
+  <link rel="canonical" href="https://gentslava.github.io/domru-elektronny-gorod/features/alice/" />
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <link rel="icon" type="image/png" href="../../icon-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png" />
+  <meta name="theme-color" content="#0e1014" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:locale" content="ru_RU" />
+  <meta property="og:site_name" content="Домофон в Home Assistant" />
+  <meta property="og:title" content="Звонок домофона на Яндекс Станции" />
+  <meta property="og:description" content="Яндекс Станция поставит музыку на паузу, объявит звонящую дверь и включит мелодию звонка. Интеграция Дом.ру и Электронный город для Home Assistant." />
+  <meta property="og:url" content="https://gentslava.github.io/domru-elektronny-gorod/features/alice/" />
+  <meta property="og:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Звонок домофона на Яндекс Станции" />
+  <meta name="twitter:description" content="Яндекс Станция поставит музыку на паузу, объявит звонящую дверь и включит мелодию звонка. Интеграция Дом.ру и Электронный город для Home Assistant." />
+  <meta name="twitter:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Домофон в Home Assistant",
+      "item": "https://gentslava.github.io/domru-elektronny-gorod/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Возможности",
+      "item": "https://gentslava.github.io/domru-elektronny-gorod/features/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Алиса объявит звонок",
+      "item": "https://gentslava.github.io/domru-elektronny-gorod/features/alice/"
+    }
+  ]
+}
+</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Звонок домофона на Яндекс Станции",
+  "alternativeHeadline": "Алиса объявит звонок",
+  "description": "Яндекс Станция поставит музыку на паузу, объявит звонящую дверь и включит мелодию звонка. «Алиса, открой» откроет именно эту дверь во время вызова и ещё две минуты после него, а «Алиса, сброс» остановит звонок.",
+  "url": "https://gentslava.github.io/domru-elektronny-gorod/features/alice/",
+  "inLanguage": "ru",
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Дом.ру и Электронный город для Home Assistant",
+    "url": "https://gentslava.github.io/domru-elektronny-gorod/"
+  },
+  "isPartOf": {
+    "@type": "CollectionPage",
+    "url": "https://gentslava.github.io/domru-elektronny-gorod/features/"
+  }
+}
+</script>
+
+  <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+
+  <script type="module" crossorigin src="../../assets/code-block-DrAqsxKR.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-BlXM-lvu.js"></script>
+  <link rel="stylesheet" crossorigin href="../../assets/code-block-UxcSd_ZA.css">
+<meta name="robots" content="noindex, nofollow" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Дом.ру и Электронный город для Home Assistant",
+  "alternateName": [
+    "Домофон Дом.ру для Home Assistant",
+    "Домофон Электронного города для Home Assistant",
+    "Умный Дом.ру для Home Assistant",
+    "Мой Дом для Home Assistant",
+    "domru Home Assistant",
+    "elektronny_gorod"
+  ],
+  "description": "Открытая интеграция домофонов, камер и замков Дом.ру (ЭР-Телеком, приложение «Умный Дом.ру») и Электронного города (Новотелеком, приложение «Мой Дом») с Home Assistant: событие звонка в реальном времени, видео и разговор с гостем, открытие двери, история вызовов, архив камер, баланс.",
+  "keywords": "домофон, Home Assistant, Дом.ру, Умный Дом.ру, ЭР-Телеком, domru, Электронный город, Мой Дом, Новотелеком, Marketplace, HACS, видеодомофон, умный дом",
+  "operatingSystem": "Home Assistant 2026.12.0+",
+  "applicationCategory": "SmartHomeApplication",
+  "softwareVersion": "5.0.0",
+  "inLanguage": "ru",
+  "license": "https://opensource.org/license/mit/",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "RUB"
+  },
+  "url": "https://gentslava.github.io/domru-elektronny-gorod/",
+  "image": "https://gentslava.github.io/domru-elektronny-gorod/og.jpg",
+  "screenshot": [
+    "https://gentslava.github.io/domru-elektronny-gorod/assets/wall-panel.jpg",
+    "https://gentslava.github.io/domru-elektronny-gorod/assets/history.png"
+  ],
+  "featureList": [
+    "Событие звонка в домофон в реальном времени (FCM push)",
+    "Приём вызова, видео и звук гостя, разговор через микрофон браузера",
+    "Открытие двери домофона и калитки",
+    "Камеры домофонов и двора: превью и live-поток, звук через go2rtc",
+    "Камеры соседних подъездов — как в разделе «Соседние подъезды» приложения",
+    "История принятых и пропущенных вызовов",
+    "Архив записей камер в медиабраузере Home Assistant",
+    "Баланс, дни до блокировки и признак блокировки договора",
+    "Режим «Не беспокоить» для домофонных и управляющих звонков",
+    "Несколько договоров и аккаунтов в одной установке",
+    "Публикация камер по постоянным RTSP-адресам через go2rtc для Frigate и других видеорегистраторов",
+    "Приглашение в дом (для Дом.ру — с версии 5.1)",
+    "Готовые автоматизации на звонок: пуш с кадром и кнопкой «Открыть», объявление на Яндекс Станции, «Алиса, открой»"
+  ],
+  "downloadUrl": "https://github.com/gentslava/domru-elektronny-gorod/releases",
+  "codeRepository": "https://github.com/gentslava/domru-elektronny-gorod",
+  "author": {
+    "@type": "Person",
+    "name": "gentslava",
+    "url": "https://github.com/gentslava"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Можно ли поговорить с гостем через Яндекс Станцию?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Нет, микрофон колонки недоступен для голосовой связи с домофоном. Станция объявляет звонящую дверь, играет мелодию, открывает дверь по команде «Алиса, открой» и завершает вызов по «Алиса, сброс», а для разговора нужен телефон или карточка вызова."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Не сломает ли сценарий «открой» обычные команды Алисе?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Нет: сценарий с фразой «открой» перехватывает только эту короткую фразу целиком. Обычные команды вроде «Алиса, открой YouTube» продолжают работать как раньше."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Почему для сброса используется слово «сброс», а не «отбой»?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Слово «отбой» Алиса может перехватить как собственную системную команду и не передать событие в Home Assistant. Команда «Алиса, сброс» стабильно вызывает сценарий и останавливает вызов."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Как Станция понимает, какую дверь открыть, если их несколько?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Сценарий сбрасывает прежнюю дверь при новом звонке и запоминает замок новой двери только после того, как колонки начали объявлять именно её. Если колонка была недоступна или не успела объявить вызов, голосовое открытие останется выключенным."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержанию</a>
+
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="wordmark" href="../../">домофон<span class="dim">·в·</span>home assistant</a>
+      <nav class="top-nav" aria-label="Навигация">
+        <a href="../../features/">Возможности</a>
+        <a href="../../scenarios/">Сценарии</a>
+        <a href="../../#install">Установка</a>
+        <a href="../../domru/">Дом.ру</a>
+        <a href="../../elektronny-gorod/">Электронный город</a>
+        <a class="gh-link" href="https://github.com/gentslava/domru-elektronny-gorod" data-track="open_github" rel="noopener"><svg class="gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить светлую и тёмную тему">
+        <span class="sun" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><span class="moon" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+      </button>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="site-menu"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h16"/></svg></button>
+    </div>
+  </header>
+
+  <div class="site-menu" id="site-menu" hidden>
+    <div class="menu-head">
+      <a class="wordmark" href="../../">домофон<span class="dim">·в·</span>home assistant</a>
+      <button class="menu-toggle" id="menu-close" type="button" aria-label="Закрыть меню"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <nav class="menu-links" aria-label="Меню">
+      <a href="../../features/">Все возможности</a>
+      <a href="../../scenarios/">Все сценарии</a>
+      <a href="../../#install">Как установить</a>
+      <a href="../../#scenario">Как проходит звонок</a>
+      <a href="../../#faq">Вопросы</a>
+    </nav>
+    <div class="menu-ops">
+      <div><a href="../../domru/">Дом.ру</a><a href="../../elektronny-gorod/">Электронный город</a><a href="https://github.com/gentslava/domru-elektronny-gorod" rel="noopener">GitHub</a></div>
+      <a class="btn btn-primary" data-track="cta_install" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" rel="noopener">Установить через Marketplace</a>
+    </div>
+  </div>
+
+  <main id="main">
+
+    <section class="hero hero-sub feat-hero" id="hero" aria-label="Возможность">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="Навигационная цепочка">
+            <ol>
+              <li><a href="../../">Домофон в Home Assistant</a></li>
+              <li><a href="../">Возможности</a></li>
+              <li><span aria-current="page">Алиса объявит звонок</span></li>
+            </ol>
+          </nav>
+        <div class="scn-title"><span class="ic lg" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></svg></span><h1>Звонок домофона на Яндекс Станции</h1></div>
+        <p class="lead">Яндекс Станция поставит музыку на паузу, объявит звонящую дверь и включит мелодию звонка. «Алиса, открой» откроет именно эту дверь во время вызова и ещё две минуты после него, а «Алиса, сброс» остановит звонок.</p>
+        <div class="hero-badges"><span class="badge">Звонки и уведомления</span><span class="chip">Дом.ру и Электронный город</span></div>
+      </div>
+    </section>
+
+    <section class="station" id="visual" aria-label="Как это выглядит">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <figure class="feat-visual-wrap">
+          <div class="feat-visual"><div class="ha-mock" role="img" aria-label="Макет сценария звонка домофона на Яндекс Станции: объявление, мелодия и голосовые команды Алисе">
+  <div class="ha-mock-head">
+    <strong>Яндекс Станция · Гостиная и Кухня</strong>
+    <span class="ha-mock-badge">Локальный режим</span>
+  </div>
+  <div class="ha-mock-flow">
+    <span class="ha-mock-step">Музыка на паузу · 40 %</span>
+    <span class="ha-mock-step">Мелодия doorbell_ring.mp3</span>
+    <span class="ha-mock-step">Окно открытия: звонок + 2 мин</span>
+  </div>
+  <div class="ha-mock-bubble">
+    <strong>Алиса:</strong> «Звонок в домофон. Подъезд 2»
+  </div>
+  <div class="ha-mock-bubble">
+    <strong>Вы:</strong> «Алиса, открой»
+  </div>
+  <div class="ha-mock-bubble">
+    <strong>Алиса:</strong> «Открываю» · замок открыт, музыка и громкость возвращаются
+  </div>
+  <div class="ha-mock-row">
+    <div>
+      <strong>Голосовой отбой</strong>
+      <div>«Алиса, сброс» выключает мелодию и снимает вызов</div>
+    </div>
+    <span class="ha-mock-pill">hangup</span>
+  </div>
+</div></div>
+          <figcaption>Яндекс Станция приглушает музыку, объявляет звонящую дверь, играет мелодию и ждёт команду «Алиса, открой» или «Алиса, сброс».</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="station" id="where" aria-label="Где найти в Home Assistant">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Где найти в Home Assistant</h2>
+        <div class="feat-where">
+          <p class="feat-path">Настройки → Автоматизации и сцены + Мультимедиа → My media + приложение «Дом с Алисой»</p>
+          <p class="feat-where-summary">Готовый сценарий связывает событие звонка и датчик «Состояние вызова» с колонками через Yandex.Station и двумя голосовыми сценариями в «Доме с Алисой».</p>
+          <ul class="feat-where-list">
+            <li>Интеграция Yandex.Station из Marketplace — колонки должны работать в локальном режиме</li>
+            <li>Файл doorbell_ring.mp3 в «Мультимедиа → My media» — любая мелодия вызова длиной около минуты</li>
+            <li>Два сценария в «Доме с Алисой» — «Домофон открыть» (фразы «открой», «открой дверь», «открывай») и «Домофон отбой» (фраза «сброс»)</li>
+            <li>События «Вызов домофона» и включённый датчик «Состояние вызова» на дверях — замок сценарий находит сам</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="station" id="steps" aria-label="Как это работает и как настроить">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Как это работает и как настроить</h2>
+        <ol class="steps feat-steps">
+          <li>
+            <h3>Подключите колонки через Yandex.Station</h3>
+            <p class="feat-step-path">Настройки → Marketplace → Yandex.Station</p>
+            <p>Установите интеграцию Yandex.Station из Marketplace и убедитесь, что ваши Яндекс Станции работают в локальном режиме — так они умеют проигрывать файл мелодии из Home Assistant.</p>
+          </li>
+          <li>
+            <h3>Загрузите мелодию вызова</h3>
+            <p class="feat-step-path">Мультимедиа → My media → Управление → Добавить медиа</p>
+            <p>Загрузите любой mp3 длиной около минуты под точным именем doorbell_ring.mp3. Вписывать адрес файла вручную не нужно — готовый сценарий уже ссылается на него.</p>
+          </li>
+          <li>
+            <h3>Создайте два сценария в «Доме с Алисой»</h3>
+            <p class="feat-step-path">Приложение «Дом с Алисой» → Сценарии → +</p>
+            <p>Для обоих выберите в «Тогда» вашу колонку → «Выполнить команду» с текстом «ничего не делай», чтобы команда беззвучно приходила в Home Assistant событием yandex_scenario. Имена: «Домофон открыть» (фразы «открой», «открой дверь», «открывай») и «Домофон отбой» (фраза «сброс»).</p>
+          </li>
+          <li>
+            <h3>Вставьте готовый YAML из сценария «Яндекс Станция»</h3>
+            <p class="feat-step-path">Страница сценария «Звонок на Яндекс Станции»</p>
+            <p>Скопируйте код из сценария yandex-station, перечислите события «Вызов домофона» всех ваших дверей и нужные media_player колонок. Убедитесь, что датчик «Состояние вызова» на дверях включён.</p>
+          </li>
+          <li>
+            <h3>Проверьте команды до включения открытия</h3>
+            <p class="feat-step-path">Инструменты разработчика → События → yandex_scenario</p>
+            <p>Запустите прослушивание события yandex_scenario, произнесите «Алиса, открой» и «Алиса, сброс» и сверьте scenario_name с именами «Домофон открыть» и «Домофон отбой».</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="station" id="notes" aria-label="Важно знать">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Важно знать</h2>
+        <ul class="feat-notes">
+          <li>Сценарий поддерживает несколько дверей и несколько колонок: замок звонившей двери определяется автоматически после подтверждения речи на колонках, а «Алиса, открой» и «Алиса, сброс» выключают мелодию везде.</li>
+          <li>«Алиса, открой» работает во время звонка и ещё 2 минуты после его окончания (если ответили в приложении оператора — две минуты отсчитываются от ответа). После перезапуска Home Assistant таймер не восстанавливается.</li>
+          <li>Дверь голосом откроет любой, кого услышит колонка (включая звук телевизора), и любой член семьи через «Дом с Алисой» — при желании сократите двухминутное окно в таймере doorbell_voice_open.</li>
+          <li>Перед объявлением музыка ставится на паузу, а тихие колонки поднимают громкость до 40 %; после звонка прежняя громкость возвращается, и музыка продолжится только там, где играла до звонка (песня может начаться сначала).</li>
+          <li>Поговорить с гостем через микрофон Яндекс Станции нельзя — он недоступен. Для разговора используйте телефон или карточку экрана вызова.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="station" id="scenarios" aria-label="Готовые сценарии">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Готовые сценарии</h2>
+        <ul class="scn-cards">
+          <li><a class="scn-card" href="../../scenarios/yandex-station/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></svg></span><span><span class="scn-card-t">Звонок на Яндекс Станции</span><span class="scn-card-s">Станция поставит музыку на паузу, назовёт дверь и включит мелодию.</span></span></a></li>
+          <li><a class="scn-card" href="../../scenarios/push-with-camera/"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></span><span><span class="scn-card-t">Уведомление с кадром и кнопкой «Открыть»</span><span class="scn-card-s">В уведомлении видно, кто пришёл и к какой двери.</span></span></a></li>
+          <li><a class="scn-card" href="../../scenarios/hallway-light/"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><span><span class="scn-card-t">Свет в прихожей вечером</span><span class="scn-card-s">Если гость звонит после заката, в прихожей включается свет.</span></span></a></li>
+        </ul>
+      </div>
+    </section>
+    <section class="station" id="faq" aria-label="Частые вопросы">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Частые вопросы</h2>
+        <div class="faq-list">
+          <details>
+            <summary>Можно ли поговорить с гостем через Яндекс Станцию?</summary>
+            <div class="faq-a"><p>Нет, микрофон колонки недоступен для голосовой связи с домофоном. Станция объявляет звонящую дверь, играет мелодию, открывает дверь по команде «Алиса, открой» и завершает вызов по «Алиса, сброс», а для разговора нужен телефон или карточка вызова.</p></div>
+          </details>
+          <details>
+            <summary>Не сломает ли сценарий «открой» обычные команды Алисе?</summary>
+            <div class="faq-a"><p>Нет: сценарий с фразой «открой» перехватывает только эту короткую фразу целиком. Обычные команды вроде «Алиса, открой YouTube» продолжают работать как раньше.</p></div>
+          </details>
+          <details>
+            <summary>Почему для сброса используется слово «сброс», а не «отбой»?</summary>
+            <div class="faq-a"><p>Слово «отбой» Алиса может перехватить как собственную системную команду и не передать событие в Home Assistant. Команда «Алиса, сброс» стабильно вызывает сценарий и останавливает вызов.</p></div>
+          </details>
+          <details>
+            <summary>Как Станция понимает, какую дверь открыть, если их несколько?</summary>
+            <div class="faq-a"><p>Сценарий сбрасывает прежнюю дверь при новом звонке и запоминает замок новой двери только после того, как колонки начали объявлять именно её. Если колонка была недоступна или не успела объявить вызов, голосовое открытие останется выключенным.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="station" id="more" aria-label="Другие возможности">
+      <div class="wrap" data-reveal>
+        <i class="node" aria-hidden="true"></i>
+        <h2>Другие возможности</h2>
+        <ul class="scn-cards">
+          <li><a class="scn-card" href="../talk/"><span class="ic" style="--c:var(--success)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span><span><span class="scn-card-t">Разговор с гостем</span><span class="scn-card-s">Примите звонок с телефона, планшета или панели: видите и слышите гостя и говорите через микрофон.</span></span></a></li>
+          <li><a class="scn-card" href="../call-history/"><span class="ic" style="--c:var(--ink-2)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/></svg></span><span><span class="scn-card-t">История звонков</span><span class="scn-card-s">Принятые и пропущенные звонки по дням, с фильтром по устройствам. Несколько адресов собираются в одну ленту.</span></span></a></li>
+          <li><a class="scn-card" href="../camera-archive/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></span><span><span class="scn-card-t">Записи камер</span><span class="scn-card-s">Записи движения — в «Мультимедиа» Home Assistant, по камерам и дням. Можно смотреть и перематывать, пока они хранятся у оператора.</span></span></a></li>
+          <li><a class="scn-card" href="../frigate/"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.75 12h3.632a1 1 0 0 1 .894 1.447l-2.034 4.069a1 1 0 0 1-1.708.134l-2.124-2.97"/><path d="M17.106 9.053a1 1 0 0 1 .447 1.341l-3.106 6.211a1 1 0 0 1-1.342.447L3.61 12.3a2.92 2.92 0 0 1-1.3-3.91L3.69 5.6a2.92 2.92 0 0 1 3.92-1.3z"/><path d="M2 19h3.76a2 2 0 0 0 1.8-1.1L9 15"/><path d="M2 21v-4"/><path d="M7 9h.01"/></svg></span><span><span class="scn-card-t">Камеры во Frigate</span><span class="scn-card-s">Постоянные RTSP-потоки для Frigate или другого видеорегистратора через go2rtc.</span></span></a></li>
+          <li><a class="scn-card" href="../balance/"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span><span class="scn-card-t">Баланс и оплата</span><span class="scn-card-s">Баланс и дни до отключения — датчики для напоминаний об оплате.</span></span></a></li>
+          <li><a class="scn-card" href="../dnd/"><span class="ic" style="--c:var(--ink-2)" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span><span class="scn-card-t">«Не беспокоить»</span><span class="scn-card-s">Отключайте звонки с домофона и управляющей компании — кнопкой или по расписанию, например на ночь.</span></span></a></li>
+        </ul>
+        <p class="scn-all"><a href="../">Все возможности — 12</a></p>
+      </div>
+    </section>
+
+    <section class="final deep" id="cta" aria-label="Установить интеграцию">
+      <div class="wrap" data-reveal>
+        <div class="lock-mark seal" aria-hidden="true"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></div>
+        <h2>Установите за пять минут</h2>
+        <p class="lead">Бесплатно. Нужен Home Assistant 2026.12.0 или новее и аккаунт Дом.ру или Электронного города.</p>
+        <div class="final-ctas">
+          <a class="btn btn-primary" data-track="cta_install" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" rel="noopener">Установить через Marketplace</a>
+        </div>
+        <div class="links"><a href="https://github.com/gentslava/domru-elektronny-gorod" rel="noopener">GitHub</a><a href="https://github.com/gentslava/domru-elektronny-gorod#readme" rel="noopener">Инструкция</a><a href="https://boosty.to/gentslava" data-track="open_support" rel="noopener">Поддержать автора</a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-in">
+        <span>© gentslava · MIT License</span>
+        <nav aria-label="Ссылки" style="display:flex;gap:18px;flex-wrap:wrap">
+          <a href="../../">Главная</a>
+          <a href="../../features/">Возможности</a>
+          <a href="../../scenarios/">Сценарии</a>
+          <a href="../../domru/">Дом.ру</a>
+          <a href="../../elektronny-gorod/">Электронный город</a>
+          <a class="gh-link" href="https://github.com/gentslava/domru-elektronny-gorod" rel="noopener">GitHub</a>
+          <a href="https://github.com/gentslava/domru-elektronny-gorod/issues" rel="noopener">Issues</a>
+        </nav>
+      </div>
+      <p class="legal">Неофициальный проект сообщества. Он не связан с ООО «Новотелеком» («Электронный город»), АО «ЭР-Телеком Холдинг» («Дом.ру») и Nabu Casa (Home Assistant). Названия операторов нужны, чтобы показать совместимость. Имена устройств в коде — заготовки: замените их на свои.</p>
+    </div>
+  </footer>
+
+</body>
+</html>
