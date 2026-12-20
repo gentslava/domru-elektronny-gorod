@@ -24,7 +24,7 @@ import {
   renderFeaturesGrid,
 } from "../seo/features";
 import { htmlToText, seo } from "../seo/plugin";
-import { findPlugin, jsonLdBlocks, pageSource, readSite, renderPage } from "./render";
+import { configPlugins, jsonLdBlocks, pageSource, readSite, renderPage } from "./render";
 
 const decode = (html: string): string =>
   html
@@ -77,9 +77,14 @@ describe("состав возможностей", () => {
     expect(new Set(FEATURES.map((f) => f.seo)).size).toBe(FEATURES.length);
   });
 
-  it("плагин eg-feature-pages стоит до eg-seo в vite.config", async () => {
-    const plugin = await findPlugin("eg-feature-pages");
-    expect(plugin).toBeDefined();
+  it("плагин eg-feature-pages стоит до eg-seo, а eg-version-placeholders — последним", async () => {
+    const names = (await configPlugins()).map((p) => p?.name);
+    const featIdx = names.indexOf("eg-feature-pages");
+    const seoIdx = names.indexOf("eg-seo");
+    const verIdx = names.indexOf("eg-version-placeholders");
+    expect(featIdx).toBeGreaterThanOrEqual(0);
+    expect(seoIdx).toBeGreaterThan(featIdx);
+    expect(verIdx).toBe(names.length - 1);
   });
 });
 
@@ -189,8 +194,14 @@ describe.each(pages)("страница возможности $feature.id", ({ f
     const faqs = byType(html, "FAQPage");
     if (feature.faq.length) {
       expect(faqs).toHaveLength(1);
-      const questions = (faqs[0]?.mainEntity as { name: string }[]).map((q) => q.name);
-      expect(questions).toEqual(feature.faq.map((q) => q.question));
+      const entities = faqs[0]?.mainEntity as {
+        name: string;
+        acceptedAnswer?: { text?: string };
+      }[];
+      expect(entities.map((q) => q.name)).toEqual(feature.faq.map((q) => q.question));
+      expect(entities.map((q) => q.acceptedAnswer?.text)).toEqual(
+        feature.faq.map((q) => htmlToText(q.answer)),
+      );
     } else {
       expect(faqs).toHaveLength(0);
     }
@@ -200,6 +211,7 @@ describe.each(pages)("страница возможности $feature.id", ({ f
     const more = hrefs(section(html, "more"))
       .map((href) => resolve(href, featurePath(feature.id)))
       .filter((url) => url !== `${SITE_URL}${FEATURES_PATH}`);
+    expect(more).toHaveLength(6);
     expect(more).toEqual(moreFeatures(feature).map((f) => `${SITE_URL}${featurePath(f.id)}`));
     expect(more).not.toContain(`${SITE_URL}${featurePath(feature.id)}`);
     expect(hrefs(section(html, "more"))).toContain("../");

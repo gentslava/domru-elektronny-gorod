@@ -745,7 +745,7 @@ Then `{{ pass.message }}` can be forwarded to the guest and `{{ pass.expires_at 
 What happens on removal:
 
 - entities, devices and their state history are removed along with the entry;
-- the push token is unbound at the operator, so intercom calls stop reaching this Home Assistant;
+- the integration attempts to unbind the push token at the operator (best-effort when reachable), so intercom calls stop reaching this Home Assistant;
 - streams named `eg_<camera id>` **stay in the go2rtc configuration** — the integration does not delete them. If go2rtc is used for this integration only, those entries can be removed from `go2rtc.yaml` by hand.
 
 To remove the integration itself rather than one account: open "Дом.ру и Электронный город" (Dom.ru and Elektronny Gorod) in the Marketplace and remove it, or delete the `custom_components/elektronny_gorod` directory for a manual install. Restart Home Assistant afterwards.

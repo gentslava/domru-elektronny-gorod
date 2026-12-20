@@ -93,8 +93,8 @@ export const FEATURE_VISUALS_PART_1: Readonly<Record<FeaturePart1Id, FeatureVisu
     </div>
   </div>
   <div class="ha-mock-slider">
-    <span>Сдвиньте, чтобы открыть дверь →</span>
-    <span class="ha-mock-badge">Защита от случайного нажатия</span>
+    <span>Сдвиньте, чтобы открыть →</span>
+    <span class="ha-mock-badge">Без случайного тапа</span>
   </div>
   <div class="ha-mock-flow">
     <span class="ha-mock-step">Открытие во время звонка</span>

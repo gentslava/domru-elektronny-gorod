@@ -77,7 +77,7 @@ For a manual install, copy `custom_components/elektronny_gorod` into `config/cus
 
 - **Requirements:** Home Assistant **2026.12.0+**, an operator phone or contract number with SMS or password access. `go2rtc` is optional (without it cameras work without audio); browser microphone uplink requires HTTPS access to Home Assistant.
 - **Data updates & limitations:** account state uses cloud polling (every 5 minutes), while doorbell rings arrive in real time via FCM push. The integration uses the unofficial mobile app API (`myhome.proptech.ru`) and is not affiliated with Dom.ru or Novotelecom. The archive exposes motion-event clips only (no personal cameras or continuous timeline).
-- **Removing an entry:** go to **Settings → Devices & Services → "Дом.ру и Электронный город" → ⋮ → Delete** — entities, devices, and state history are deleted and the push token is unbound at the operator. Streams named `eg_<camera_id>` stay in `go2rtc.yaml` and can be removed manually if unused.
+- **Removing an entry:** go to **Settings → Devices & Services → "Дом.ру и Электронный город" → ⋮ → Delete** — entities, devices, and state history are deleted and the integration attempts to unbind the push token at the operator (best-effort when reachable). Streams named `eg_<camera_id>` stay in `go2rtc.yaml` and can be removed manually if unused.
 - **Removing the integration:** remove "Дом.ру и Электронный город" in the Marketplace (or delete `custom_components/elektronny_gorod` for a manual install) and restart Home Assistant. Full details are in the [Removal guide](docs/guides/en.md#removal).
 
 ## Support the Project
