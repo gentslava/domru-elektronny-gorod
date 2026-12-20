@@ -395,8 +395,10 @@ describe("приглашение в дом", () => {
     expect(operatorPages.map(({ page }) => page.path).sort()).toEqual(["domru/", "elektronny-gorod/"]);
   });
 
-  it.each(operatorPages)("$page.file: есть плитка и вопрос о приглашении", ({ html }) => {
+  it.each(operatorPages)("$page.file: есть плитки приглашения и нескольких адресов, и вопрос о приглашении", ({ html }) => {
+    expect(html).toContain("<h3>Несколько адресов</h3>");
     expect(html).toContain("<h3>Приглашение в дом</h3>");
+    expect(html).not.toContain("<h3>Открыть, не отвечая</h3>");
     expect(html).toContain("<summary>Как пригласить родственника через Home Assistant?</summary>");
     expect(html).toContain("create_home_invite");
   });
@@ -406,10 +408,10 @@ describe("приглашение в дом", () => {
     const domru = visibleText(rendered.find(({ page }) => page.path === "domru/")!.html);
     const home = visibleText(rendered.find(({ page }) => page.path === "")!.html);
     const eg = visibleText(rendered.find(({ page }) => page.path === "elektronny-gorod/")!.html);
-    expect(domru).toContain("для Дом.ру — с версии 5.1");
+    expect(domru).toContain("для Дом.ру появится в версии 5.1");
     expect(domru).toContain("Для Дом.ру эта возможность появится в версии 5.1.");
     expect(home).toContain("приглашение в дом (для Дом.ру — с версии 5.1)");
-    expect(eg).not.toContain("с версии 5.1");
+    expect(eg).not.toContain("5.1");
   });
 
   it("нигде нет оговорки, что приглашение только для Электронного города", () => {
