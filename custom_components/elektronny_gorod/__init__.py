@@ -23,6 +23,7 @@ from homeassistant.exceptions import (
     ConfigEntryError,
     HomeAssistantError,
     ServiceValidationError,
+    Unauthorized,
 )
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 
@@ -414,9 +415,7 @@ def _place_entry(
     )
 
 
-async def _require_admin(
-    hass: HomeAssistant, call: ServiceCall, translation_key: str
-) -> None:
+async def _require_admin(hass: HomeAssistant, call: ServiceCall) -> None:
     """Пропустить только администратора HA с живым контекстом вызова.
 
     Одной «авторизации» в HA мало: действие выдаёт доступ к дому или к
@@ -427,6 +426,11 @@ async def _require_admin(
     домочадец, дёрнув `automation.trigger`, чеканил бы ключ от подъезда.
     Цена решения: из автоматизации действие недоступно, из скрипта от
     администратора — работает (скрипт контекст вызывающего хранит).
+
+    Отказ поднимает `Unauthorized(context=call.context)` (как ядерный
+    `_async_admin_handler`): в HA 2026.12 `Unauthorized` не принимает
+    `translation_key`, но именно по этому типу ядро (`core.py`, REST API
+    401, WebSocket) отличает отказ в правах от ошибки ввода.
     """
     user = (
         await hass.auth.async_get_user(call.context.user_id)
@@ -434,18 +438,15 @@ async def _require_admin(
         else None
     )
     if user is None or not user.is_admin:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key=translation_key
-        )
+        raise Unauthorized(context=call.context)
 
 
 async def _require_admin_place_entry(
     hass: HomeAssistant,
     call: ServiceCall,
-    admin_translation_key: str,
 ) -> tuple[ElektronnyGorodConfigEntry, str]:
     """Verify an admin call context and resolve the target loaded entry + place_id."""
-    await _require_admin(hass, call, admin_translation_key)
+    await _require_admin(hass, call)
     return _place_entry(hass, str(call.data[ATTR_DEVICE_ID]))
 
 
@@ -533,9 +534,7 @@ async def _service_create_home_invite(
     одиночное, не `target`: ответ здесь один, а `target` разрешает
     несколько устройств и целую область.
     """
-    entry, place_id = await _require_admin_place_entry(
-        hass, call, "invite_requires_admin"
-    )
+    entry, place_id = await _require_admin_place_entry(hass, call)
 
     try:
         invite = await entry.runtime_data.api.create_home_invite(place_id)
@@ -582,9 +581,7 @@ async def _service_create_temporary_access(
     до этого сервер отвечает 404, и действие даёт внятный отказ
     «услуга не подключена», а не «неизвестную ошибку».
     """
-    entry, place_id = await _require_admin_place_entry(
-        hass, call, "temp_access_requires_admin"
-    )
+    entry, place_id = await _require_admin_place_entry(hass, call)
     api = entry.runtime_data.api
     ttl = int(call.data[ATTR_TTL])
 
@@ -630,9 +627,7 @@ async def _service_list_temporary_access(
     с их id: только отсюда человек узнаёт значения `access_control_ids`
     для выдачи. Admin-only — список раскрывает, кому открыт дом.
     """
-    entry, place_id = await _require_admin_place_entry(
-        hass, call, "temp_access_requires_admin"
-    )
+    entry, place_id = await _require_admin_place_entry(hass, call)
     api = entry.runtime_data.api
     passes = await _run_temp_access(api.query_temp_passes(place_id))
     controls = await _run_temp_access(api.query_temp_access_controls(place_id))
@@ -665,9 +660,7 @@ async def _service_revoke_temporary_access(
     один HTTP 200 не доказывает, что доступ закрыт. Если пропуск остался
     в списке — это ошибка, а не тихий успех. Admin-only.
     """
-    entry, place_id = await _require_admin_place_entry(
-        hass, call, "temp_access_requires_admin"
-    )
+    entry, place_id = await _require_admin_place_entry(hass, call)
     pass_id = int(call.data[ATTR_PASS_ID])
     api = entry.runtime_data.api
     issued = await _run_temp_access(api.query_temp_passes(place_id))
