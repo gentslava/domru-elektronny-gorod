@@ -1,4 +1,4 @@
-Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-12-03 (HA 2026.12 minimum slice B: `hacs.json` 2026.12.0, CI on one core 2026.12.0 over PHC, `typings/` stub removed, 2026.12.0b3 → 2026.12.0 core diff checked; 2026-11-30: pre-5.0 hardening: reauth account check, deprecated core APIs, CI matrix 2026.8/2026.10, archive memory budget; checked on HA 2026.11.3 and 2026.12.0b2; HA 2026.12 minimum slice A: legacy compatibility removed, checked on 2026.12.0b2)
+Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-12-20 (A-142: reauth form errors stay on `reauth_confirm` with `{account}` / `{message}` placeholders; 2026-12-03: HA 2026.12 minimum slice B: `hacs.json` 2026.12.0, CI on one core 2026.12.0 over PHC, `typings/` stub removed, 2026.12.0b3 → 2026.12.0 core diff checked; 2026-11-30: pre-5.0 hardening: reauth account check, deprecated core APIs, CI matrix 2026.8/2026.10, archive memory budget; checked on HA 2026.11.3 and 2026.12.0b2; HA 2026.12 minimum slice A: legacy compatibility removed, checked on 2026.12.0b2)
 
 Source files:
 - `custom_components/elektronny_gorod/manifest.json`
@@ -72,12 +72,15 @@ Quality gates:
 ```
 async_step_reauth (ConfigEntryAuthFailed на 401)
   └── restore user_agent + operator_id из entry.data → async_step_reauth_confirm
-        └── та же форма входа → async_step_user
+        └── _async_credentials_step("reauth_confirm", {account})
+              └── ошибки валидации/API остаются на reauth_confirm с {account} (+ {message} при OperatorMessageError)
 async_step_user
-  ├── (свёрнутая секция «advanced») access_token → get_account
-  ├── phone → query_contracts
-  │     ├── password=True → async_step_password
-  │     └── password=False → async_step_contract
+  └── _async_credentials_step("user", {})
+        ├── (свёрнутая секция «advanced») access_token → get_account
+        └── phone → query_contracts
+              ├── password=True → async_step_password
+              ├── single=True (307) → request_sms_code → async_step_sms
+              └── contracts → async_step_contract
   ├── async_step_password → verify_password → get_account
   ├── async_step_contract → request_sms_code → async_step_sms
   ├── async_step_sms → verify_sms_code → get_account
@@ -106,7 +109,7 @@ async_step_user
 | Защита от дубликатов | ✅ `_async_abort_entries_match`: тот же `access_token` или тот же `account_id`+`subscriber_id` → abort `already_configured`, запись не меняется; чинят её только нативным reauth ([S-14](../audit/security.md#s-14-uuid-не-привязан-к-ha-install_id), ветка `feat/ha-2026-12-minimum`) | `config_flow.py:get_account` |
 | Обработка ошибок | 🟡 `errors`-словарь + узкие транспортные/парсинговые исключения в `api.py` и типизированный `OperatorResponseError(ClientResponseError)` в `http.py` (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`) | `api.py`, `http.py` (A-19, A-20) |
 | Translations всех steps | ✅ ru/en | `translations/*.json` |
-| **Native reauth step** (`async_step_reauth`) | ✅ — при 401 координатор поднимает `ConfigEntryAuthFailed`, HA запускает `async_step_reauth` → `async_step_reauth_confirm`. Успешный вход перезагружает запись ровно один раз ([A-148](../audit/project-audit.md#a-148-повторный-вход-перезагружал-запись-дважды-и-вызывал-предупреждение-ядра)). Reauth входит от имени устройства записи (User-Agent и `operator_id` восстанавливаются из `entry.data`) и сверяет `account_id`/`subscriber_id`: вход в другой аккаунт → abort `wrong_account`, запись не меняется ([S-31](../audit/security.md#s-31-повторный-вход-молча-перепривязывал-запись-к-другому-аккаунту)). Ошибки формы пока рисуются шагом `user` без описания аккаунта ([A-142](../audit/project-audit.md#a-142-ошибки-повторного-входа-показываются-на-шаге-user-без-описания-аккаунта)) | `coordinator.py`, `config_flow.py`; тесты `test_operator_failures.py`, `test_config_flow.py` |
+| **Native reauth step** (`async_step_reauth`) | ✅ — при 401 координатор поднимает `ConfigEntryAuthFailed`, HA запускает `async_step_reauth` → `async_step_reauth_confirm`. Успешный вход перезагружает запись ровно один раз ([A-148](../audit/project-audit.md#a-148-повторный-вход-перезагружал-запись-дважды-и-вызывал-предупреждение-ядра)). Reauth входит от имени устройства записи (User-Agent и `operator_id` восстанавливаются из `entry.data`) и сверяет `account_id`/`subscriber_id`: вход в другой аккаунт → abort `wrong_account`, запись не меняется ([S-31](../audit/security.md#s-31-повторный-вход-молча-перепривязывал-запись-к-другому-аккаунту)). Ошибки валидации и API на шаге повторного входа остаются на шаге `reauth_confirm` с подстановкой `{account}` (и `{message}` при `OperatorMessageError`, [A-142](../audit/project-audit.md#a-142-ошибки-повторного-входа-показываются-на-шаге-user-без-описания-аккаунта)) | `coordinator.py`, `config_flow.py`; тесты `test_operator_failures.py`, `test_config_flow.py`, `test_config_flow_operator_refusals.py` |
 | **Reconfigure flow** | ❌ | требуется `async_step_reconfigure` |
 | Tests | ✅ реальные config-flow/migration tests | `tests/test_config_flow.py`, `tests/test_init.py` |
 | External RTSP options | ✅ default-off + dependency + initial/options tests | `tests/test_config_flow_keep_warm.py` |
