@@ -154,7 +154,7 @@ async_step_user
 | Корректное обновление через coordinator | ✅ | ✅ (+ локальный synthetic unlock timer) | ✅ |
 | Хардкод русского имени | нет | нет | нет — translation key ru/en |
 
-Исключение из строки про русское имя — устройство камеры вызова `camera.*_intercom_call`: `call_camera.py` задаёт `DeviceInfo(name="Вызов домофона")`, и имя остаётся русским в английском интерфейсе ([A-144](../audit/project-audit.md#a-144-имя-устройства-вызова-захардкожено-по-русски)).
+Устройство камеры вызова `camera.*_intercom_call` локализуется через HA 2026.12 `DeviceInfo(translation_key="intercom_call")` с разделом `device.intercom_call.name` в `strings.json` и `translations/{en,ru}.json` («Intercom call» / «Вызов домофона»), при этом `unique_id` и `identifiers` сохраняются, поэтому существующие `entity_id` в реестре не меняются ([A-144](../audit/project-audit.md#a-144-имя-устройства-вызова-захардкожено-по-русски), REMEDIATION-IN-REVIEW).
 
 History `EventEntity` additive и не требует config-entry migration: stable unique IDs строятся из place/access-control или camera ID, device identity совпадает с существующим intercom/camera device. `_trigger_event` получает только allowlisted attributes; backend message не копируется. Durable accepted/missed streams не объявляют `device_class=doorbell`, потому что этот HA-класс требует поддержку `ring`; doorbell-класс остаётся только у realtime сущности вызова. Dispatcher signal включает config-entry ID, baseline хранится по source, а camera-motion history по умолчанию отключена и не создаёт API нагрузку до явного включения entity.
 

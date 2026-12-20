@@ -148,6 +148,11 @@
       "go2rtc_rtsp_port_closed": "HTTP API go2rtc доступен, но RTSP-порт (8554) закрыт. Проверьте firewall, bind-address, или что go2rtc собран с поддержкой RTSP."
     }
   },
+  "device": {
+    "intercom_call": {
+      "name": "Вызов домофона"
+    }
+  },
   "entity": {
     "sensor": {
       "balance": {

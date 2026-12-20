@@ -639,3 +639,28 @@ async def test_failed_provider_choice_still_publishes_the_call(hass) -> None:
     assert cam.supported_features & CameraEntityFeature.STREAM
     cam.async_write_ha_state.assert_called_once()
     cam._warm_up.assert_awaited_once()
+
+
+def test_device_info_uses_translation_key_and_locale_files_match() -> None:
+    """A-144: устройство вызова переводится через DeviceInfo.translation_key."""
+    import json
+    from pathlib import Path
+    from homeassistant.helpers.typing import Undefined
+
+    cam = _cam(MagicMock(), lambda cid: None, entry_id="abc123")
+    assert cam.has_entity_name is True
+    assert cam._attr_name is None
+    assert cam.device_info is not None
+    assert cam.device_info.identifiers == {("elektronny_gorod", "abc123_intercom_call")}
+    assert cam.device_info.translation_key == "intercom_call"
+    assert cam.device_info.name is Undefined
+
+    pkg = Path(__file__).parents[1] / "custom_components" / "elektronny_gorod"
+    expected = {
+        "strings.json": "Intercom call",
+        "translations/en.json": "Intercom call",
+        "translations/ru.json": "Вызов домофона",
+    }
+    for rel, expected_name in expected.items():
+        data = json.loads((pkg / rel).read_text(encoding="utf-8"))
+        assert data["device"]["intercom_call"]["name"] == expected_name

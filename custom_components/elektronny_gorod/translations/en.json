@@ -148,6 +148,11 @@
       "go2rtc_rtsp_port_closed": "go2rtc HTTP API is reachable, but the RTSP port (8554) is closed. Check firewall, bind address, or that go2rtc was built with RTSP support."
     }
   },
+  "device": {
+    "intercom_call": {
+      "name": "Intercom call"
+    }
+  },
   "entity": {
     "sensor": {
       "balance": {

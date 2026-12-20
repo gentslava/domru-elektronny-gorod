@@ -67,6 +67,18 @@ export interface Strings {
     captionSlideHint: string;
     holdAriaSuffix: string;
   };
+  serviceError: {
+    answerFailed: string;
+    hangupFailed: string;
+    dismiss: string;
+    reasons: {
+      answer_failed: string;
+      call_already_active: string;
+      call_ended_during_answer: string;
+      no_active_call: string;
+      integration_not_loaded: string;
+    };
+  };
 }
 
 const RU: Strings = {
@@ -145,6 +157,20 @@ const RU: Strings = {
     captionSlideHint: "Сдвиньте, чтобы открыть дверь",
     holdAriaSuffix: "— удерживайте",
   },
+  serviceError: {
+    answerFailed: "Не удалось ответить на вызов",
+    hangupFailed: "Не удалось завершить вызов",
+    dismiss: "Скрыть ошибку",
+    reasons: {
+      answer_failed:
+        "Вызов не принят: голосовая связь с домофоном не поднялась. Попробуйте ещё раз или ответьте в приложении оператора.",
+      call_already_active: "Разговор с домофоном уже идёт.",
+      call_ended_during_answer:
+        "Вызов завершился раньше, чем его успели принять: посетитель повесил трубку или ответили на другом устройстве.",
+      no_active_call: "Сейчас нет входящего вызова домофона — отвечать и завершать нечего.",
+      integration_not_loaded: "Интеграция «Дом.ру и Электронный город» сейчас не загружена.",
+    },
+  },
 };
 
 const EN: Strings = {
@@ -222,6 +248,20 @@ const EN: Strings = {
     captionError: "Couldn’t open · Retry",
     captionSlideHint: "Slide to open the door",
     holdAriaSuffix: "— hold",
+  },
+  serviceError: {
+    answerFailed: "Couldn’t answer the call",
+    hangupFailed: "Couldn’t hang up the call",
+    dismiss: "Dismiss error",
+    reasons: {
+      answer_failed:
+        "The intercom call was not answered: the voice link with the intercom did not come up. Try again or answer in the operator app.",
+      call_already_active: "A conversation with the intercom is already in progress.",
+      call_ended_during_answer:
+        "The call ended before it could be answered: the visitor hung up or the call was answered on another device.",
+      no_active_call: "No incoming intercom call right now — there is nothing to answer or hang up.",
+      integration_not_loaded: "The Dom.ru and Elektronny Gorod integration is not loaded right now.",
+    },
   },
 };
 
