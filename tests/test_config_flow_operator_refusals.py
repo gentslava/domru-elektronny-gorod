@@ -649,7 +649,8 @@ async def test_reauth_failed_single_contract_sms_preserves_entry_brand(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_PHONE: _PHONE_DIGITS}
     )
-    assert result["step_id"] == "user"
+    assert result["step_id"] == "reauth_confirm"
+    assert result["description_placeholders"]["account"] == entry.title
 
     with patch.object(
         hass.config_entries, "async_reload", new=AsyncMock(return_value=True)
