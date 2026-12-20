@@ -67,6 +67,11 @@ export interface Strings {
     captionSlideHint: string;
     holdAriaSuffix: string;
   };
+  serviceError: {
+    answerFailed: string;
+    hangupFailed: string;
+    dismiss: string;
+  };
 }
 
 const RU: Strings = {
@@ -145,6 +150,11 @@ const RU: Strings = {
     captionSlideHint: "Сдвиньте, чтобы открыть дверь",
     holdAriaSuffix: "— удерживайте",
   },
+  serviceError: {
+    answerFailed: "Не удалось ответить на вызов",
+    hangupFailed: "Не удалось завершить вызов",
+    dismiss: "Скрыть ошибку",
+  },
 };
 
 const EN: Strings = {
@@ -222,6 +232,11 @@ const EN: Strings = {
     captionError: "Couldn’t open · Retry",
     captionSlideHint: "Slide to open the door",
     holdAriaSuffix: "— hold",
+  },
+  serviceError: {
+    answerFailed: "Couldn’t answer the call",
+    hangupFailed: "Couldn’t hang up the call",
+    dismiss: "Dismiss error",
   },
 };
 
