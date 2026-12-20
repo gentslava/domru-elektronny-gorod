@@ -34,7 +34,12 @@ import {
 } from "./components/call-diagnostics.js";
 import { findVideos } from "./components/call-video.js";
 import { isCoarsePointer, type OpenAction, resolveOpenAction } from "./util/open-action.js";
-import { displayCallPhase, extractServiceError, type PendingCallAction } from "./util/service-error.js";
+import {
+  callIdentity,
+  displayCallPhase,
+  extractServiceError,
+  type PendingCallAction,
+} from "./util/service-error.js";
 import { callCardExtraStyles } from "./theme/call-card-styles.js";
 import { egTokens, statusColor } from "./theme/tokens.js";
 import { type Lang, langOf, t } from "./i18n.js";
@@ -141,7 +146,8 @@ export class EgIntercomCallCard extends LitElement {
 
   private _doorbells: DoorbellCfg[] = [];
   private _openAction: OpenAction = "hold";
-  private _prevKey = ""; // "<call_state>|<phase>" активного домофона — для детекта переходов
+  private _prevKey = ""; // "<call_state>|<call_id>|<phase>" активного домофона — для детекта переходов
+  private _prevCallId = ""; // "<call_state>|<call_id>" активного вызова — граница изоляции действий/ошибок
   /** Карточку отсоединяли: при возврате согласовать звук, таймеры и диагностику с фазой. */
   private _detached = false;
   /** Поколение входа в разговор: выход из него и отсоединение отменяют продолжение `_enterActive`. */
@@ -226,6 +232,7 @@ export class EgIntercomCallCard extends LitElement {
     this._detached = false;
     if (this._endedEntity) this._clearEnded(); // таймер удержания «завершён» снят при уходе
     this._prevKey = "";
+    this._prevCallId = "";
     this._syncPhase(true);
   }
 
@@ -233,10 +240,8 @@ export class EgIntercomCallCard extends LitElement {
     super.disconnectedCallback();
     this._detached = true;
     this._activeGen++; // недождавшийся вход в разговор не запустит микрофон у снятой карточки
-    this._actionGen++;
-    this._pendingAction = null;
-    this._answerFailed = false;
-    this._serviceError = "";
+    this._prevCallId = "";
+    this._resetActionState();
     this._diagStop("card_removed");
     this._mic.stop();
     this._downlink.dispose();
@@ -322,12 +327,21 @@ export class EgIntercomCallCard extends LitElement {
     if (!this._detached) this._syncPhase(false);
   }
 
+  private _activeCallIdentity(active: DoorbellCfg | undefined = this._active): string {
+    if (!active) return "";
+    return callIdentity(active.call_state, this.hass?.states[active.call_state]?.attributes?.["call_id"]);
+  }
+
   /** Фаза сменилась (или карточку вернули, `resume`) — согласовать звук и таймеры. */
   private _syncPhase(resume: boolean): void {
     const a = this._active;
-    const key = a ? `${a.call_state}|${this._phase}` : "idle";
+    const callId = this._activeCallIdentity(a);
+    const key = a ? `${callId}|${this._phase}` : "idle";
     if (key !== this._prevKey) {
+      const callChanged = callId !== this._prevCallId;
       this._prevKey = key;
+      this._prevCallId = callId;
+      if (callChanged) this._resetActionState();
       this._onPhase(this._phase, a, resume);
     }
   }
@@ -381,8 +395,11 @@ export class EgIntercomCallCard extends LitElement {
 
   private _syncErrorOnPhase(phase: CallPhase): void {
     if (phase !== "connecting") this._answerFailed = false;
-    if (phase === "idle" || phase === "ringing" || phase === "active") this._serviceError = "";
-    if (phase === "idle") this._pendingAction = null;
+    if (phase === "idle" || phase === "ringing") {
+      this._resetActionState();
+    } else if (phase === "active") {
+      this._serviceError = "";
+    }
   }
 
   /** Вход в разговор. `resume` — карточку вернули посреди разговора: выбор «Звук» сохраняется. */
@@ -452,21 +469,37 @@ export class EgIntercomCallCard extends LitElement {
     }, DISMISS_MS);
   }
 
+  /** Скрыть только текст баннера ошибки, не сбрасывая фазу восстановления `_answerFailed`. */
+  private _dismissServiceError = (): void => {
+    this._serviceError = "";
+  };
+
+  /** Сбросить ошибку и флаг сбоя ответа перед новым действием или при уходе с экрана. */
   private _clearServiceError = (): void => {
     this._serviceError = "";
     this._answerFailed = false;
   };
 
+  /** Сменить вызов/фазу: инвалидировать старые запросы `answer`/`hangup` и сбросить локальное состояние. */
+  private _resetActionState(): void {
+    this._actionGen++;
+    this._pendingAction = null;
+    this._answerFailed = false;
+    this._serviceError = "";
+  }
+
   private async _runCallService(kind: "answer" | "hangup", fallback: string): Promise<void> {
     const hass = this.hass;
     if (!hass) return;
     const gen = ++this._actionGen;
+    const callId = this._activeCallIdentity();
     this._pendingAction = kind;
     try {
       await hass.callService("elektronny_gorod", kind);
     } catch (err: unknown) {
-      if (gen !== this._actionGen || !this.isConnected) return;
-      this._onCallServiceError(kind, extractServiceError(err, fallback));
+      if (gen !== this._actionGen || !this.isConnected || this._activeCallIdentity() !== callId) return;
+      const msg = extractServiceError(err, fallback, t(this._lang).serviceError.reasons);
+      this._onCallServiceError(kind, msg);
     } finally {
       if (gen === this._actionGen) this._pendingAction = null;
     }
@@ -483,7 +516,7 @@ export class EgIntercomCallCard extends LitElement {
 
   // ---- действия (answer/hangup — глобальные сервисы; контроллер резолвит активный вызов) ----
   private _answer = (): void => {
-    if (this._pendingAction === "answer") return;
+    if (this._pendingAction !== null) return;
     this._clearServiceError();
     // Жест «Ответить» — единственный надёжный момент разбудить звук (iOS/Android
     // WebView): голос гостя придёт позже, уже вне жеста.
@@ -518,7 +551,7 @@ export class EgIntercomCallCard extends LitElement {
   private _open = async (): Promise<void> => {
     const lock = this._active?.lock;
     if (!lock || !this.hass) return;
-    this._clearServiceError();
+    this._dismissServiceError();
     this._openStatus = "opening";
     try {
       await this.hass.callService("lock", "unlock", { entity_id: lock });
@@ -535,7 +568,7 @@ export class EgIntercomCallCard extends LitElement {
 
   /** Свернуть карточку (звонок продолжается на фоне) — «✕» в шапке. */
   private _dismiss = (): void => {
-    this._clearServiceError();
+    this._dismissServiceError();
     this.dispatchEvent(new CustomEvent("eg-dismiss", { bubbles: true, composed: true }));
   };
 
@@ -689,7 +722,7 @@ export class EgIntercomCallCard extends LitElement {
         <button
           class="se-close"
           type="button"
-          @click=${this._clearServiceError}
+          @click=${this._dismissServiceError}
           aria-label=${t(this._lang).serviceError.dismiss}
         >
           <eg-icon name="x"></eg-icon>
@@ -867,19 +900,14 @@ export class EgIntercomCallCard extends LitElement {
 
   private _quickAction(kind: ActionKind): TemplateResult | typeof nothing {
     const s = t(this._lang).action;
+    const hangupBusy = this._pendingAction === "hangup";
     switch (kind) {
       case "accept":
-        return this._quickBtn("phone", s.accept, this._answer, "q-accept");
+        return this._quickBtn("phone", s.accept, this._answer, "q-accept", hangupBusy);
       case "reject":
       case "cancel":
       case "hangup":
-        return this._quickBtn(
-          "phone-off",
-          s.hangup,
-          this._hangup,
-          "q-reject",
-          this._pendingAction === "hangup",
-        );
+        return this._quickBtn("phone-off", s.hangup, this._hangup, "q-reject", hangupBusy);
       case "close":
         return this._quickBtn("x", s.close, this._clearEnded, "");
       default:
@@ -966,7 +994,7 @@ export class EgIntercomCallCard extends LitElement {
     const hangupBusy = this._pendingAction === "hangup";
     switch (kind) {
       case "accept":
-        return this._circle("phone", s.accept, this._answer, "accept");
+        return this._circle("phone", s.accept, this._answer, "accept", hangupBusy);
       case "reject":
         return this._circle("phone-off", s.reject, this._hangup, "reject", hangupBusy);
       case "cancel":
@@ -982,7 +1010,7 @@ export class EgIntercomCallCard extends LitElement {
       case "hangup":
         return this._circle("phone-off", s.hangup, this._hangup, "reject", hangupBusy);
       case "retry":
-        return this._circle("refresh-cw", s.retry, this._retry, "retry");
+        return this._circle("refresh-cw", s.retry, this._retry, "retry", hangupBusy);
       case "close":
         return this._circle("x", s.close, this._clearEnded);
       default:
