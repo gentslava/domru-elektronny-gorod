@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -33,12 +33,20 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .api import ElektronnyGorodAPI
+from .brand import AppBrand
 from .const import (
     CONF_FCM_CREDENTIALS,
     DOMAIN,
     LOGGER,
     SIGNAL_DOORBELL,
 )
+
+if TYPE_CHECKING:
+    from firebase_messaging import (
+        FcmPushClient,
+        FcmPushClientConfig,
+        FcmRegisterConfig,
+    )
 
 # PushType (FCM) → event_type сущности. Таксономия `ended`/`reason` — в
 # docs/architecture/api-reference.md (раздел «Вызов домофона»).
@@ -246,8 +254,12 @@ class DoorbellFcmListener:
             )
 
     def _build_client(
-        self, app: Any, register_cls: Any, client_cls: Any, config_cls: Any
-    ) -> Any:
+        self,
+        app: AppBrand,
+        register_cls: type[FcmRegisterConfig],
+        client_cls: type[FcmPushClient],
+        config_cls: type[FcmPushClientConfig],
+    ) -> FcmPushClient:
         """Собрать локальный FcmPushClient для Firebase-проекта бренда (A-156)."""
         register_config = register_cls(
             project_id=app.fcm_project_id,

@@ -28,12 +28,15 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 import json
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from .const import CONF_USER_AGENT, OPERATOR_ID_ELEKTRONNY_GOROD
+
+if TYPE_CHECKING:
+    from .coordinator import ElektronnyGorodUpdateCoordinator
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,8 +118,8 @@ def brand_for_places(places: Iterable[Mapping[str, Any]] | None) -> AppBrand | N
 def async_settle_app_brand(
     hass: HomeAssistant,
     entry: ConfigEntry,
-    coordinator: Any,
-    credentials_snapshot: Callable[[Mapping[str, Any]], Any],
+    coordinator: ElektronnyGorodUpdateCoordinator,
+    credentials_snapshot: Callable[[Mapping[str, Any]], tuple[Any, ...]],
 ) -> None:
     """Определить и запомнить приложение, которым представляется запись (A-156).
 

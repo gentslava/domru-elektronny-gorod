@@ -157,8 +157,7 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
                     elif res.get("single"):
                         # Ответ 307: договор один, выбирать нечего — как в
                         # приложении, сразу SMS по нему.
-                        self._use_operator_brand(contracts[0].get("operatorId"))
-                        await self.api.request_sms_code(contracts[0])
+                        await self._async_request_sms_code(contracts[0])
                         self.contract = contracts[0]
                         return await self.async_step_sms()
                     else:
@@ -246,6 +245,24 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
             brand_for_operator(operator_id) or self.user_agent.brand
         )
 
+    async def _async_request_sms_code(self, contract: dict[str, Any]) -> None:
+        """Запросить SMS под брендом договора; при отказе вернуть прежний бренд.
+
+        При отказе запроса форма возвращается на шаг ввода, и в той же сессии
+        пользователь может ввести готовый токен другого оператора (или в reauth
+        вернуться к токену этой записи): чужой бренд от неудавшейся попытки
+        не должен залипать на `self.user_agent`.
+        """
+        previous_brand = self.user_agent.brand
+        self._use_operator_brand(contract.get("operatorId"))
+        succeeded = False
+        try:
+            await self.api.request_sms_code(contract)
+            succeeded = True
+        finally:
+            if not succeeded:
+                self.user_agent.brand = previous_brand
+
     async def async_step_password(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for password and complete password-based authentication."""
         errors: dict[str, str] = {}
@@ -326,8 +343,7 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
 
                     # Request an SMS code for the selected contract
                     try:
-                        self._use_operator_brand(contract.get("operatorId"))
-                        await self.api.request_sms_code(contract)
+                        await self._async_request_sms_code(contract)
                         return await self.async_step_sms()
                     except ValueError as e:
                         errors[CONF_CONTRACT] = _form_error(e, placeholders)
