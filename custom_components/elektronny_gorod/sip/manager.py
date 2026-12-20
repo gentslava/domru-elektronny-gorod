@@ -143,8 +143,13 @@ class SipManager:
         uplink_provider: Callable[[], bytes | None] | None = None,
         on_ended: Callable[[], None] | None = None,
         on_cancelled: Callable[[], None] | None = None,
+        *,
+        push_app_id: str,
     ) -> None:
         self._fcm_token = fcm_token
+        # Бренд приложения в push-params; обязан совпадать с Firebase-проектом
+        # `fcm_token` (`brand.py`), поэтому без значения по умолчанию.
+        self._push_app_id = push_app_id
         self._uplink_provider = uplink_provider
         # on_ended — вызов завершён удалённой стороной (BYE, in-call).
         # on_cancelled — неотвеченный вызов отменён (CANCEL: сброс панели / др. устройство).
@@ -168,6 +173,22 @@ class SipManager:
         self._on_ended = None
         self._on_cancelled = None
 
+    def _make_protocol(
+        self, creds: dict, local_ip: str, fcm_call_id: str | None
+    ) -> SipProtocol:
+        return SipProtocol(
+            creds,
+            local_ip,
+            self._fcm_token,
+            SIP_USER_AGENT,
+            on_bye=self._on_remote_bye,
+            push_app_id=self._push_app_id,
+            on_cancel=self._on_remote_cancel,
+            fcm_call_id=fcm_call_id,
+            accept_sdp=True,
+            include_contact_transport=False,
+        )
+
     async def register_and_hold(
         self,
         mint_creds: Callable[[], Awaitable[dict]],
@@ -184,17 +205,7 @@ class SipManager:
         local_ip = await loop.run_in_executor(None, _outbound_ip, registrar_ip)
 
         sip_transport, sip = await loop.create_datagram_endpoint(
-            lambda: SipProtocol(
-                creds,
-                local_ip,
-                self._fcm_token,
-                SIP_USER_AGENT,
-                on_bye=self._on_remote_bye,
-                on_cancel=self._on_remote_cancel,
-                fcm_call_id=fcm_call_id,
-                accept_sdp=True,
-                include_contact_transport=False,
-            ),
+            lambda: self._make_protocol(creds, local_ip, fcm_call_id),
             local_addr=("0.0.0.0", SIP_LOCAL_PORT), remote_addr=(registrar_ip, SIP_PORT),
         )
         committed = False

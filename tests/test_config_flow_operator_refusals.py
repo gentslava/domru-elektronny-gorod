@@ -101,6 +101,7 @@ class _Operator:
     def __init__(self) -> None:
         self.routes: dict[tuple[str, str], list[Any]] = {}
         self.requests: list[tuple[str, str, Any]] = []
+        self.request_headers: list[tuple[str, str, dict[str, Any]]] = []
         self.responses: list[MagicMock] = []
 
     def reply(self, method: str, path: str, status: int, payload: Any = None) -> None:
@@ -109,9 +110,10 @@ class _Operator:
     def fail(self, method: str, path: str, error: BaseException) -> None:
         self.routes.setdefault((method, path), []).append(error)
 
-    async def _call(self, method: str, url: str, data: Any = None, **_: Any) -> Any:
+    async def _call(self, method: str, url: str, data: Any = None, **kwargs: Any) -> Any:
         path = url.split("myhome.proptech.ru", 1)[-1]
         self.requests.append((method, path, data))
+        self.request_headers.append((method, path, dict(kwargs.get("headers") or {})))
         queue = self.routes.get((method, path))
         assert queue, f"неожиданный запрос {method} {path}"
         answer = queue.pop(0) if len(queue) > 1 else queue[0]
@@ -133,6 +135,9 @@ class _Operator:
 
     def body(self, path: str) -> dict[str, Any]:
         return next(json.loads(data) for _m, p, data in self.requests if p == path)
+
+    def headers(self, path: str) -> dict[str, Any]:
+        return next(hdrs for _m, p, hdrs in self.request_headers if p == path)
 
 
 @pytest.fixture
@@ -511,6 +516,30 @@ async def test_single_contract_goes_straight_to_sms(
     assert operator.paths() == [_LOGIN, _SMS_REQUEST, _SMS_CONFIRM, _PLACES_PATH]
 
 
+async def test_single_contract_domru_sends_erth_user_agent(
+    hass: HomeAssistant, operator: _Operator, mock_setup_entry
+) -> None:
+    """Один договор Дом.ру (307): запрос SMS уже уходит с User-Agent `erth`."""
+    domru_contract = {**_CONTRACT, "operatorId": 3}
+    operator.reply("GET", _LOGIN, 307, domru_contract)
+    operator.reply("POST", _SMS_REQUEST, 200)
+    operator.reply("POST", _SMS_CONFIRM, 200, {**_TOKENS, "operatorId": 3})
+    operator.reply("GET", _PLACES_PATH, 200, _places(_OWN))
+
+    result = await _submit_phone(hass, _PHONE_DIGITS)
+
+    assert result["step_id"] == "sms", result.get("errors")
+    assert operator.headers(_SMS_REQUEST)["user-agent"].split(" | ")[2] == "erth"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SMS: _CODE}
+    )
+    result = await _finish(hass, result)
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert json.loads(result["data"][CONF_USER_AGENT])["brand"] == "erth"
+
+
 async def test_single_contract_sms_refusal_is_shown_on_phone_form(
     hass: HomeAssistant, operator: _Operator
 ) -> None:
@@ -522,6 +551,117 @@ async def test_single_contract_sms_refusal_is_shown_on_phone_form(
 
     assert result["step_id"] == "user"
     assert result["errors"] == {CONF_PHONE: "limit_exceeded"}
+
+
+@pytest.mark.parametrize("sms_failure", ["429", "timeout"])
+async def test_failed_single_contract_sms_does_not_leak_brand_to_opposite_operator_token(
+    hass: HomeAssistant, operator: _Operator, sms_failure: str
+) -> None:
+    """После отказа 307-SMS вход токеном другого оператора не наследует чужой бренд."""
+    operator.reply("GET", _LOGIN, 307, _CONTRACT)  # operatorId=1 (NTK)
+    if sms_failure == "429":
+        operator.reply("POST", _SMS_REQUEST, 429, {"errorCode": "5"})
+    else:
+        operator.fail("POST", _SMS_REQUEST, TimeoutError())
+
+    domru_places = _places(_OWN)
+    domru_places["data"][0]["place"]["operatorId"] = 3
+    operator.reply("GET", _PLACES_PATH, 200, domru_places)
+    operator.reply("GET", "/rest/v1/places/3000001/finances", 200, {"data": {}})
+    operator.reply("GET", "/rest/v1/places/3000001/accesscontrols", 200, {"data": []})
+    operator.reply("GET", "/rest/v1/places/3000001/cameras", 200, {"data": []})
+    operator.reply("GET", "/rest/v1/places/3000001/screen-sections", 200, {"data": []})
+    operator.reply("GET", "/rest/v1/places/3000001/public/cameras", 200, {"data": []})
+    operator.reply("GET", "/rest/v1/places/3000001/settings/screens", 200, {"data": {}})
+    operator.reply("GET", "/rest/v1/places/3000001/dnd", 200, {"data": []})
+    device_install_path = (
+        "/api/mh-customer-device/mobile/public/v1/customers/device-installations"
+    )
+    notifications_path = "/rest/v1/subscriberNotifications"
+    operator.reply("POST", device_install_path, 200, {"data": {}})
+    operator.reply("POST", notifications_path, 200, {"data": {}})
+    operator.reply(
+        "POST",
+        "/api/mh-auth/mobile/v1/guests/link?placeId=3000001&app=4",
+        200,
+        {"data": {"link": "https://example.invalid/invite", "message": "ok"}},
+    )
+
+    result = await _submit_phone(hass, _PHONE_DIGITS)
+    assert result["step_id"] == "user"
+    assert operator.headers(_SMS_REQUEST)["user-agent"].split(" | ")[2] == "ntk"
+
+    # В той же форме пользователь вводит готовый токен абонента Дом.ру.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_ADVANCED: {CONF_ACCESS_TOKEN: "MHAT-domru-token"}},
+    )
+    with (
+        patch(
+            "custom_components.elektronny_gorod.DoorbellFcmListener.async_start",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.elektronny_gorod.HistoryManager.async_start",
+            new=AsyncMock(),
+        ),
+    ):
+        result = await _finish(hass, result)
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert json.loads(result["data"][CONF_USER_AGENT])["brand"] is None
+    entry = result["result"]
+
+    assert json.loads(entry.data[CONF_USER_AGENT])["brand"] == "erth"
+    assert entry.runtime_data.user_agent.app.fcm_project_id == "myhome-3b9cc"
+    assert await entry.runtime_data.api.register_push_device("fcm-tok") is True
+    assert operator.body(device_install_path)["appId"] == 4
+    assert operator.body(notifications_path)["appId"] == 4
+    assert operator.headers(device_install_path)["user-agent"].split(" | ")[2] == "erth"
+
+    invite = await entry.runtime_data.api.create_home_invite("3000001")
+    assert invite["link"] == "https://example.invalid/invite"
+    assert "/api/mh-auth/mobile/v1/guests/link?placeId=3000001&app=4" in operator.paths()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("sms_failure", ["429", "timeout"])
+async def test_reauth_failed_single_contract_sms_preserves_entry_brand(
+    hass: HomeAssistant, operator: _Operator, sms_failure: str
+) -> None:
+    """В reauth отказ 307-SMS чужого оператора возвращает исходный бренд записи."""
+    domru_ua = {**_STORED_UA, "operator_id": "3", "brand": "erth"}
+    entry = _stored_entry(
+        hass,
+        **{
+            CONF_OPERATOR_ID: "3",
+            CONF_USER_AGENT: json.dumps(domru_ua),
+        },
+    )
+    operator.reply("GET", _LOGIN, 307, _CONTRACT)  # operatorId=1 (NTK)
+    if sms_failure == "429":
+        operator.reply("POST", _SMS_REQUEST, 429, {"errorCode": "5"})
+    else:
+        operator.fail("POST", _SMS_REQUEST, TimeoutError())
+    operator.reply("GET", _PLACES_PATH, 200, _places(_OWN))
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PHONE: _PHONE_DIGITS}
+    )
+    assert result["step_id"] == "user"
+
+    with patch.object(
+        hass.config_entries, "async_reload", new=AsyncMock(return_value=True)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_ADVANCED: {CONF_ACCESS_TOKEN: "MHAT-reauth-token"}},
+        )
+        await hass.async_block_till_done()
+
+    assert result["reason"] == "reauth_successful"
+    assert json.loads(entry.data[CONF_USER_AGENT])["brand"] == "erth"
 
 
 async def test_single_contract_body_not_an_object_is_unknown(

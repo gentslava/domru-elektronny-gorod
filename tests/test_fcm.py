@@ -1106,3 +1106,250 @@ def test_patch_mutates_real_protobuf_app_data(real_data_message_stanza) -> None:
 
     assert msg.app_data[0].value == "dh=" + "a" * 87 + "="
     assert msg.app_data[1].value == "salt=" + "c" * 22 + "=="
+
+
+# ─── Firebase-проект бренда записи (A-156) ──────────────────────────────────
+
+
+def _branded_listener(hass: HomeAssistant, brand, stored_credentials=None):
+    """Listener записи с настоящим UserAgent заданного бренда."""
+    from custom_components.elektronny_gorod.user_agent import UserAgent
+
+    listener, api = _listener(hass)
+    api.http.user_agent = UserAgent()
+    api.http.user_agent.brand = brand
+    if stored_credentials is not None:
+        listener._entry.data = {"fcm_credentials": stored_credentials}
+    return listener, api
+
+
+def _fake_client() -> MagicMock:
+    client = MagicMock()
+    client.checkin_or_register = AsyncMock(return_value="FCMTOKEN")
+    client.start = AsyncMock()
+    client.stop = AsyncMock()
+    return client
+
+
+@pytest.mark.parametrize("brand_code", ["ntk", "erth"])
+async def test_firebase_registration_uses_project_of_the_brand(
+    hass: HomeAssistant, brand_code: str
+) -> None:
+    """Токен получается в Firebase-проекте того приложения, что и `appId`."""
+    from custom_components.elektronny_gorod.brand import BRANDS
+
+    brand = BRANDS[brand_code]
+    listener, _ = _branded_listener(hass, brand)
+    with patch("firebase_messaging.FcmPushClient", return_value=_fake_client()), \
+         patch("firebase_messaging.FcmRegisterConfig") as register_config:
+        await listener.async_start()
+
+    register_config.assert_called_once_with(
+        project_id=brand.fcm_project_id,
+        app_id=brand.fcm_app_id,
+        api_key=brand.fcm_api_key,
+        messaging_sender_id=brand.fcm_sender_id,
+        bundle_id=brand.fcm_bundle_id,
+    )
+    await listener.async_stop()
+
+
+@pytest.mark.parametrize(
+    ("stored_project", "reused"),
+    [("myhome-3b9cc", True), ("ntk-myhome", False)],
+)
+async def test_credentials_of_another_project_are_not_reused(
+    hass: HomeAssistant, stored_project: str, reused: bool
+) -> None:
+    """Сменившая бренд запись регистрируется заново в проекте нового бренда."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    stored = {"fcm": {}, "gcm": {}, "keys": {}, "config": {"project_id": stored_project}}
+    listener, _ = _branded_listener(hass, SMART_DOMRU, stored)
+    with patch(
+        "firebase_messaging.FcmPushClient", return_value=_fake_client()
+    ) as client_cls, patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    passed = client_cls.call_args.args[2]
+    assert passed is (stored if reused else None)
+    await listener.async_stop()
+
+
+async def test_start_line_names_the_app_without_secrets(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Строка запуска — для живой приёмки бренда: приложение, проект, привязка."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    caplog.set_level(logging.INFO, logger=LOGGER.name)
+    with patch("firebase_messaging.FcmPushClient", return_value=_fake_client()), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    line = next(r.getMessage() for r in caplog.records if "listener запущен" in r.getMessage())
+    assert line == (
+        "FCM doorbell listener запущен: приложение erth (appId 4), "
+        "Firebase myhome-3b9cc, привязка у оператора принята"
+    )
+    assert "FCMTOKEN" not in caplog.text
+    await listener.async_stop()
+
+
+async def test_rejected_binding_retries_on_next_healthy_watchdog_tick_and_stops_after_success(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Отклонённая привязка повторяется на следующем healthy-тике и затихает после успеха."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    api.register_push_device = AsyncMock(side_effect=[False, True])
+    client = _fake_client()
+    client.is_started.return_value = True
+    caplog.set_level(logging.INFO, logger=LOGGER.name)
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    assert api.register_push_device.await_count == 1
+    assert listener._client is client
+
+    await listener._async_watchdog(NOW)
+    assert api.register_push_device.await_count == 2
+    api.register_push_device.assert_awaited_with("FCMTOKEN")
+    assert any(
+        "привязка push-токена у оператора восстановлена" in r.getMessage()
+        for r in caplog.records
+    )
+
+    await listener._async_watchdog(NOW + timedelta(minutes=2))
+    assert api.register_push_device.await_count == 2
+    await listener.async_stop()
+
+
+async def test_pending_binding_retry_respects_backoff_on_real_api_rejections(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Повтор привязки через настоящий API держит backoff и не трогает живой сокет."""
+    from custom_components.elektronny_gorod.api import ElektronnyGorodAPI
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+    from custom_components.elektronny_gorod.user_agent import UserAgent
+
+    ua = UserAgent()
+    ua.brand = SMART_DOMRU
+    api = ElektronnyGorodAPI(hass, ua)
+    # 1-я (старт), 2-я (первый тик) и 3-я (через 15 мин) попытки падают на
+    # транспорте и возвращают False; 4-я (через час) проходит оба POST.
+    api.http.post = AsyncMock(
+        side_effect=[
+            TimeoutError("SECRET_NET_ERR"),
+            TimeoutError("SECRET_NET_ERR"),
+            TimeoutError("SECRET_NET_ERR"),
+            MagicMock(),
+            MagicMock(),
+        ]
+    )
+    listener, _ = _listener(hass)
+    listener._api = api
+    client = _fake_client()
+    client.is_started.return_value = True
+    caplog.set_level(logging.WARNING, logger=LOGGER.name)
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    assert api.http.post.await_count == 1
+    assert listener._client is client
+
+    # Первый healthy-тик: отказ оператора → сокет жив, пауза 15 минут.
+    await listener._async_watchdog(NOW)
+    assert api.http.post.await_count == 2
+    assert listener._client is client
+    client.stop.assert_not_awaited()
+    assert "SECRET_NET_ERR" not in caplog.text
+    assert "FCMTOKEN" not in caplog.text
+
+    # Внутри первого backoff (15 минут) повторных вызовов нет.
+    await listener._async_watchdog(NOW + timedelta(minutes=2))
+    await listener._async_watchdog(NOW + timedelta(minutes=14))
+    assert api.http.post.await_count == 2
+
+    # Через 15 минут — попытка, снова False → следующая пауза 1 час.
+    await listener._async_watchdog(NOW + timedelta(minutes=15))
+    assert api.http.post.await_count == 3
+
+    await listener._async_watchdog(NOW + timedelta(minutes=74))
+    assert api.http.post.await_count == 3
+
+    # Через час — успех (оба POST: device-installations и subscriberNotifications),
+    # дальше healthy-тики не дёргают оператора.
+    await listener._async_watchdog(NOW + timedelta(minutes=75))
+    assert api.http.post.await_count == 5
+    await listener._async_watchdog(NOW + timedelta(minutes=77))
+    assert api.http.post.await_count == 5
+    await listener.async_stop()
+
+
+async def test_pending_binding_retry_skips_state_and_log_when_stopped_in_flight(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Если async_stop() пришёл во время повторной привязки, backoff не пишется."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def gated_register(_token: str) -> bool:
+        if api.register_push_device.await_count == 1:
+            return False
+        entered.set()
+        await release.wait()
+        return False
+
+    api.register_push_device = AsyncMock(side_effect=gated_register)
+    client = _fake_client()
+    client.is_started.return_value = True
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    caplog.clear()
+    caplog.set_level(logging.WARNING, logger=LOGGER.name)
+    watchdog_task = asyncio.create_task(listener._async_watchdog(NOW))
+    await entered.wait()
+    stop_task = asyncio.create_task(listener.async_stop())
+    await asyncio.sleep(0)
+    release.set()
+    await asyncio.gather(watchdog_task, stop_task)
+
+    assert listener._binding_pending is False
+    assert listener._binding_next_retry_at is None
+    assert not any("следующая попытка" in r.getMessage() for r in caplog.records)
+
+
+async def test_successful_initial_binding_is_not_retried_on_healthy_ticks(
+    hass: HomeAssistant,
+) -> None:
+    """Если привязка прошла на старте, healthy watchdog-тики не повторяют её."""
+    from custom_components.elektronny_gorod.brand import SMART_DOMRU
+
+    listener, api = _branded_listener(hass, SMART_DOMRU)
+    api.register_push_device = AsyncMock(return_value=True)
+    client = _fake_client()
+    client.is_started.return_value = True
+
+    with patch("firebase_messaging.FcmPushClient", return_value=client), \
+         patch("firebase_messaging.FcmRegisterConfig"):
+        await listener.async_start()
+
+    await listener._async_watchdog(NOW)
+    await listener._async_watchdog(NOW + timedelta(minutes=2))
+    await listener._async_watchdog(NOW + timedelta(minutes=20))
+
+    assert api.register_push_device.await_count == 1
+    await listener.async_stop()
