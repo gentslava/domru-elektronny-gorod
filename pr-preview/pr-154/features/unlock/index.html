@@ -72,9 +72,9 @@
   <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
 
-  <script type="module" crossorigin src="../../assets/code-block-DrAqsxKR.js"></script>
-  <script type="module" crossorigin src="../../assets/scenario-page-BlXM-lvu.js"></script>
-  <link rel="stylesheet" crossorigin href="../../assets/code-block-UxcSd_ZA.css">
+  <script type="module" crossorigin src="../../assets/code-block-IJxnC-_v.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-4tNkztwJ.js"></script>
+  <link rel="stylesheet" crossorigin href="../../assets/code-block-qaUL0-9t.css">
 <meta name="robots" content="noindex, nofollow" />
 <script type="application/ld+json">
 {
@@ -235,37 +235,50 @@
         <figure class="feat-visual-wrap">
           <div class="feat-visual"><div class="ha-mock" role="img" aria-label="Макет управления дверями в Home Assistant: список замков и защищённый слайдер открытия двери">
   <div class="ha-mock-head">
-    <strong>Двери адреса · Home Assistant</strong>
-    <span class="ha-mock-badge">lock.unlock</span>
+    <span>Двери адреса · Home Assistant</span>
+    <span class="ha-mock-badge is-accent">lock.unlock</span>
   </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Подъезд 2 · Замок</strong>
-      <div><code>lock.podezd_lock</code></div>
+  <div class="ha-mock-body">
+    <div class="ha-mock-list">
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Подъезд 2 · Замок</strong>
+          <code>lock.podezd_lock</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-chip">Закрыт</span>
+          <span class="ha-mock-pill is-primary">Открыть</span>
+        </div>
+      </div>
+      <div class="ha-mock-row">
+        <div class="ha-mock-meta">
+          <strong>Внешняя калитка · Замок</strong>
+          <code>lock.kalitka</code>
+        </div>
+        <div class="ha-mock-tags">
+          <span class="ha-mock-pill is-ok">Открыт · 5 с</span>
+          <span class="ha-mock-chip">Защёлка</span>
+        </div>
+      </div>
     </div>
-    <div>
-      <span class="ha-mock-chip">Закрыт</span>
-      <span class="ha-mock-pill">Открыть</span>
+    <div class="ha-mock-slider">
+      <span>Сдвиньте, чтобы открыть →</span>
+      <span class="ha-mock-badge">Без случайного тапа</span>
     </div>
-  </div>
-  <div class="ha-mock-row">
-    <div>
-      <strong>Внешняя калитка · Замок</strong>
-      <div><code>lock.kalitka</code></div>
+    <div class="ha-mock-flow">
+      <div class="ha-mock-step">
+        <strong>1. Открытие при звонке</strong>
+        <span>Из карточки, пуша или голосом</span>
+      </div>
+      <div class="ha-mock-step">
+        <strong>2. Замок открыт</strong>
+        <span>Защёлка срабатывает на ~5 с</span>
+      </div>
+      <div class="ha-mock-step">
+        <strong>3. Вызов снят</strong>
+        <span>Звонок завершается и на панели</span>
+      </div>
     </div>
-    <div>
-      <span class="ha-mock-chip">Открыт · 5 с</span>
-      <span class="ha-mock-pill">Защёлка</span>
-    </div>
-  </div>
-  <div class="ha-mock-slider">
-    <span>Сдвиньте, чтобы открыть →</span>
-    <span class="ha-mock-badge">Без случайного тапа</span>
-  </div>
-  <div class="ha-mock-flow">
-    <span class="ha-mock-step">Открытие во время звонка</span>
-    <span class="ha-mock-step">Дверь открыта</span>
-    <span class="ha-mock-step">Звонок завершён и на панели</span>
   </div>
 </div></div>
           <figcaption>Замки подъезда и калиток работают как обычные сущности lock, а в карточке вызова открытие защищено сдвигом от случайного касания.</figcaption>
