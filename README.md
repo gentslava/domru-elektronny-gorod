@@ -4,8 +4,7 @@
 
 Бесплатная интеграция с открытым кодом подключает **домофоны, камеры, калитки и замки** **Дом.ру** (ЭР-Телеком, приложение **«Умный Дом.ру»**) и **Электронного города** (Новотелеком, приложение **«Мой Дом»**) к **Home Assistant**. Гость позвонил в дверь — вы мгновенно получаете push-событие без опроса, видите живое видео, слышите и разговариваете с гостем прямо из браузера, открываете дверь одним касанием или голосом через **Яндекс Станцию («Алиса, открой»)**. Установка занимает две минуты через **Home Assistant Marketplace**.
 
-> [!IMPORTANT]
-> Требуется **Home Assistant 2026.12.0+**. При обновлении с ветки 4.x есть breaking changes — см. [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md). Перейти сразу к **[установке](#быстрая-установка)**.
+> ⚠️ Требуется **Home Assistant 2026.12.0+**. При обновлении с ветки 4.x есть breaking changes — см. [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md). Перейти сразу к **[установке](#быстрая-установка)**.
 
 <p>
   <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5?style=flat-square&logo=home-assistant&logoColor=white" alt="Home Assistant Marketplace"/></a>

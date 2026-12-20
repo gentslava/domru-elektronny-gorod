@@ -4,8 +4,7 @@
 
 A free, open-source integration that connects **intercoms, cameras, gates, and locks** from **Dom.ru** (ER-Telecom, **Umnyy Dom.ru** app) and **Elektronny Gorod** (Novotelecom, **My Home** app) to **Home Assistant**. When a visitor rings the bell, Home Assistant receives an instant **FCM push event** with no polling, lets you watch live video, talk back over **SIP** from your browser, and unlock the door with one tap or by voice via **Yandex Station ("Alice, open")**. Installation takes two minutes via the **Home Assistant Marketplace**.
 
-> [!IMPORTANT]
-> Requires **Home Assistant 2026.12.0+**. Upgrading from 4.x includes breaking changes — see [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian). Jump to **[Quick Installation](#quick-installation)**.
+> ⚠️ Requires **Home Assistant 2026.12.0+**. Upgrading from 4.x includes breaking changes — see [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian). Jump to **[Quick Installation](#quick-installation)**.
 
 <p>
   <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5?style=flat-square&logo=home-assistant&logoColor=white" alt="Home Assistant Marketplace"/></a>
