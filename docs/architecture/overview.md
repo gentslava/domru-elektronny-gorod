@@ -1,4 +1,4 @@
-Status: Active Owner: Architecture Agent Last reviewed: 2026-12-08 (guest audio over HA WebSocket independent of video, ADR-0018 / A-162; earlier: ServicePipe / WAF error flow synced for A-92)
+Status: Active Owner: Architecture Agent Last reviewed: 2026-12-20 (A-142: reauth credential errors stay on `reauth_confirm` with `{account}` / optional `{message}`; 2026-12-08: guest audio over HA WebSocket independent of video, ADR-0018 / A-162; earlier: ServicePipe / WAF error flow synced for A-92)
 
 Source files:
 - `custom_components/elektronny_gorod/__init__.py`
@@ -455,7 +455,7 @@ HA service call switch.turn_on / turn_off
 | `lock.async_unlock` | `except ClientError` → state = JAMMED + reset через `async_call_later` |
 | Внешние тайм-ауты и retry | ✅ REST 30с / binary 60с, connect 10с (`http.py`, A-21/S-09) + ограниченный application-level retry/backoff (0.5с, 1.0с, поверх встроенного disconnect-retry `aiohttp`) строго для non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`; `POST`/`DELETE`/`/auth/*`/`4xx`/`500`/`531`/WAF не повторяются (A-21/S-10 — REMEDIATION-IN-REVIEW) |
 | 429 rate limit | ловится в `request_sms_code` → `limit_exceeded`; в остальных местах не специально |
-| 401 unauthorized | `query_places` в координаторе → `is_unauthorized` → `ConfigEntryAuthFailed` → HA запускает `async_step_reauth` → `async_step_reauth_confirm`. Bearer на pre-auth endpoints больше не отправляется (см. `http.py`), поэтому reauth login проходит без коллизий. Auto-refresh access_token — отложен (см. A-22, [ADR-0006](../decisions/0006-mirror-app-behavior.md)) |
+| 401 unauthorized | `query_places` в координаторе → `is_unauthorized` → `ConfigEntryAuthFailed` → HA запускает `async_step_reauth` → `async_step_reauth_confirm`. Ошибки валидации и API на шаге повторного входа возвращают шаг `reauth_confirm` с подстановкой `{account}` и необязательной `{message}` вместо отката на `user` (A-142). Bearer на pre-auth endpoints больше не отправляется (см. `http.py`), поэтому reauth login проходит без коллизий. Auto-refresh access_token — отложен (см. A-22, [ADR-0006](../decisions/0006-mirror-app-behavior.md)) |
 | ServicePipe / WAF | `http.py` (`_raise_if_service_pipe_block`, bounded read ≤64 KiB) → `ServicePipeBlockError` с `redact_request_id` → в auth/profile `ValueError("waf_blocked")` (`config_flow` показывает ошибку `waf_blocked`), в `coordinator` `UpdateFailed` (places) / `_note_failure` (subcalls) без reauth + `last_waf_block` (`at`, redacted `request_id`) для `diagnostics.py` (A-92) |
 
 ## Entity model

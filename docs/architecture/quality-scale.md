@@ -1,4 +1,4 @@
-Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-11-30 (reauth сверяет аккаунт, `answer` отказывает при несостоявшейся связи, `entity-disabled-by-default` выполнено)
+Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-12-20 (A-142: ошибки повторного входа остаются на `reauth_confirm` с `{account}` / `{message}`; 2026-11-30: reauth сверяет аккаунт, `answer` отказывает при несостоявшейся связи, `entity-disabled-by-default` выполнено)
 
 Source files:
 - `custom_components/elektronny_gorod/**`
@@ -75,7 +75,7 @@ External reference:
 | `integration-owner` | ✅ `codeowners` | — |
 | `log-when-unavailable` | ✅ по фронту, одна строка на пропажу и одна на возвращение, с гранулярностью «вид данных + место»: баланс, домофоны, настройки экранов, камеры места, общедомовые камеры, соседние подъезды (`screen-sections`, #117), сборка камер, замки, режим «не беспокоить» и пустой список адресов. О полной недоступности пишет ядро, своего лога рядом нет: таймаут и обрыв сети — `UpdateFailedUnreachable`, одна строка `info` «… is unavailable», ответ оператора с ошибкой — `Error fetching … data`, возвращение — `… recovered` (A-150); транспорт об отказах говорит только на `debug` — значимость определяет вызывающий | `coordinator.py:_note_failure`, `_note_success` |
 | `parallel-updates` | ✅ задано во всех шести платформах: `1` у `lock`/`switch` (координатор централизует входящие данные, но не ограничивает исходящие вызовы действий), `0` у остальных — у `camera` осознанно, потому что превью идёт мимо семафора и наплыв держат кэш снимка и `_snapshot_retry_after` | платформы |
-| `reauthentication-flow` | ✅ `async_step_reauth` / `async_step_reauth_confirm`; 401 поднимает `ConfigEntryAuthFailed`. Правило требует, чтобы reauth чинил ту же учётную запись: у записей нет `unique_id`, поэтому `get_account` сверяет `account_id`/`subscriber_id` и при расхождении отказывает `wrong_account`, не меняя запись (S-31); устройство и `operator_id` записи сохраняются (S-14). Ошибки формы пока рисуются шагом `user` (A-142) | `config_flow.py`, `coordinator.py` |
+| `reauthentication-flow` | ✅ `async_step_reauth` / `async_step_reauth_confirm`; 401 поднимает `ConfigEntryAuthFailed`. Правило требует, чтобы reauth чинил ту же учётную запись: у записей нет `unique_id`, поэтому `get_account` сверяет `account_id`/`subscriber_id` и при расхождении отказывает `wrong_account`, не меняя запись (S-31); устройство и `operator_id` записи сохраняются (S-14); ошибки валидации и API на шаге повторного входа остаются на `reauth_confirm` с подстановкой `{account}` (и `{message}` при `OperatorMessageError`, A-142) | `config_flow.py`, `coordinator.py` |
 | `test-coverage` | ✅ «above 95% for all integration modules»: **каждый модуль выше 95%** | помодульный порог держит шаг CI «Enforce the per-module coverage floor»; текущие проценты — в отчёте coverage последнего CI-прогона (ADR-0015 §7) |
 
 **Silver blockers:** нет.

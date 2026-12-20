@@ -117,12 +117,22 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
             self._api = ElektronnyGorodAPI(self.hass, self.user_agent)
         return self._api
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Collect phone or access token and start the authentication flow."""
-        errors: dict[str, str] = {}
-        placeholders: dict[str, str] = {}
+        return await self._async_credentials_step("user", user_input, {})
 
-        if user_input:
+    async def _async_credentials_step(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        placeholders: dict[str, str],
+    ) -> ConfigFlowResult:
+        """Validate phone or access token and re-render `step_id` on form errors."""
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
             advanced = user_input.get(CONF_ADVANCED) or {}
             token = str(advanced.get(CONF_ACCESS_TOKEN) or "").strip()
             phone = normalize_login(str(user_input.get(CONF_PHONE) or ""))
@@ -167,7 +177,7 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
                     errors[CONF_PHONE] = _form_error(e, placeholders)
 
         return self.async_show_form(
-            step_id="user",
+            step_id=step_id,
             data_schema=self._credentials_schema(),
             errors=errors,
             description_placeholders=placeholders,
@@ -216,13 +226,11 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         показывает кнопку в уведомлении о проблеме, а по завершении обновляет
         существующую запись вместо создания второй.
         """
-        if user_input is None:
-            return self.async_show_form(
-                step_id="reauth_confirm",
-                data_schema=self._credentials_schema(),
-                description_placeholders={"account": self._get_reauth_entry().title},
-            )
-        return await self.async_step_user(user_input)
+        return await self._async_credentials_step(
+            "reauth_confirm",
+            user_input,
+            {"account": self._get_reauth_entry().title},
+        )
 
     def _apply_auth_tokens(self, auth: dict[str, Any]) -> bool:
         """Store tokens and operator id from an auth response; return whether a token was present."""
