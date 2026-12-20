@@ -191,12 +191,13 @@ class ElektronnyGorodUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def __init__(self, hass: HomeAssistant, *, entry: ConfigEntry) -> None:
         """Initialize coordinator."""
-        user_agent = UserAgent()
-        user_agent.from_json(json.loads(entry.data[CONF_USER_AGENT]))
+        # Тот же объект, что у API: бренд, досчитанный по адресам, сразу
+        # виден всем запросам записи.
+        self.user_agent = UserAgent.from_entry_data(entry.data)
 
         self._api = ElektronnyGorodAPI(
             hass,
-            user_agent,
+            self.user_agent,
             access_token=entry.data[CONF_ACCESS_TOKEN],
             refresh_token=entry.data[CONF_REFRESH_TOKEN],
             operator=str(entry.data[CONF_OPERATOR_ID]),

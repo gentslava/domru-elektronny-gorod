@@ -27,6 +27,7 @@ from homeassistant.exceptions import (
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 
 from .api import ElektronnyGorodAPI
+from .brand import async_settle_app_brand
 from .http import error_status
 from .clip_proxy import async_release_clip_cache
 from .const import (
@@ -34,7 +35,6 @@ from .const import (
     LOGGER,
     CONF_ACCESS_TOKEN,
     CONF_OPERATOR_ID,
-    HOME_INVITE_APP_BY_OPERATOR,
     CONF_REFRESH_TOKEN,
     CONF_USER_AGENT,
     CONF_USE_GO2RTC,
@@ -158,6 +158,30 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
+def _setup_stream_manager(
+    hass: HomeAssistant,
+    entry: ElektronnyGorodConfigEntry,
+    coordinator: ElektronnyGorodUpdateCoordinator,
+) -> CameraStreamManager | None:
+    """Create and register go2rtc stream manager when enabled for the entry."""
+    go2rtc_cfg = read_go2rtc_entry_settings(entry)
+    if not (go2rtc_cfg.use_go2rtc and go2rtc_cfg.base_url and go2rtc_cfg.rtsp_host):
+        return None
+    client = Go2RtcClient(
+        base_url=go2rtc_cfg.base_url,
+        rtsp_host=go2rtc_cfg.rtsp_host,
+        session=async_get_clientsession(hass),
+        username=go2rtc_cfg.username,
+        password=go2rtc_cfg.password,
+    )
+    stream_manager = CameraStreamManager(
+        hass=hass, entry=entry, coordinator=coordinator, client=client
+    )
+    hass.data.setdefault(STREAM_MANAGER_DATA, {})[entry.entry_id] = stream_manager
+    entry.async_on_unload(stream_manager.async_stop)
+    return stream_manager
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ElektronnyGorodConfigEntry
 ) -> None:
@@ -165,27 +189,10 @@ async def async_setup_entry(
     coordinator = ElektronnyGorodUpdateCoordinator(hass, entry=entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    # До FCM: push-токен регистрируется в Firebase-проекте бренда.
+    async_settle_app_brand(hass, entry, coordinator, operator_credentials)
 
-    stream_manager: CameraStreamManager | None = None
-    go2rtc_cfg = read_go2rtc_entry_settings(entry)
-    if go2rtc_cfg.use_go2rtc and go2rtc_cfg.base_url and go2rtc_cfg.rtsp_host:
-        client = Go2RtcClient(
-            base_url=go2rtc_cfg.base_url,
-            rtsp_host=go2rtc_cfg.rtsp_host,
-            session=async_get_clientsession(hass),
-            username=go2rtc_cfg.username,
-            password=go2rtc_cfg.password,
-        )
-        stream_manager = CameraStreamManager(
-            hass=hass,
-            entry=entry,
-            coordinator=coordinator,
-            client=client,
-        )
-        hass.data.setdefault(STREAM_MANAGER_DATA, {})[
-            entry.entry_id
-        ] = stream_manager
-        entry.async_on_unload(stream_manager.async_stop)
+    stream_manager = _setup_stream_manager(hass, entry, coordinator)
 
     # Slice 3c (A-12): legacy unique_id содержали динамический `name`.
     # Мигрируем ДО forward_entry_setups, чтобы entity повторно регистрировались
@@ -530,19 +537,8 @@ async def _service_create_home_invite(
         hass, call, "invite_requires_admin"
     )
 
-    operator_id = str(entry.data.get(CONF_OPERATOR_ID) or "")
-    app_id = HOME_INVITE_APP_BY_OPERATOR.get(operator_id)
-    if app_id is None:
-        # Код бренда для этого оператора живым запросом не подтверждён.
-        # Подставить его наугад значило бы сходить к оператору от имени
-        # человека с непроверенным запросом.
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="invite_operator_unsupported",
-        )
-
     try:
-        invite = await entry.runtime_data.api.create_home_invite(place_id, app_id)
+        invite = await entry.runtime_data.api.create_home_invite(place_id)
     except (ClientError, TimeoutError, ValueError) as err:
         # Сетевой отказ наружу нельзя отдавать сырым: HA показал бы
         # «Unknown error», а текст aiohttp содержит URL с id адреса.

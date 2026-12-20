@@ -1,7 +1,8 @@
 """FCM listener — серверный приём realtime-пуша о вызове домофона.
 
-Эмулирует регистрацию Android-устройства в FCM (firebase-messaging, project
-ntk-myhome), привязывает токен у оператора (api.register_push_device) и держит
+Эмулирует регистрацию Android-устройства в FCM (firebase-messaging, проект
+бренда записи — `brand.py`: ntk-myhome у «Мой Дом», myhome-3b9cc у «Умного
+Дом.ру»), привязывает токен у оператора (api.register_push_device) и держит
 MTalk-сокет. На CALL_INCOMING / CALL_END_ANSWERED_MOBILE рассылает SIGNAL_DOORBELL
 → event-сущность (event.py).
 
@@ -35,11 +36,6 @@ from .api import ElektronnyGorodAPI
 from .const import (
     CONF_FCM_CREDENTIALS,
     DOMAIN,
-    FCM_API_KEY,
-    FCM_APP_ID,
-    FCM_BUNDLE_ID,
-    FCM_PROJECT_ID,
-    FCM_SENDER_ID,
     LOGGER,
     SIGNAL_DOORBELL,
 )
@@ -249,6 +245,41 @@ class DoorbellFcmListener:
                 self._hass, self._async_watchdog, FCM_WATCHDOG_INTERVAL
             )
 
+    def _build_client(
+        self, app: Any, register_cls: Any, client_cls: Any, config_cls: Any
+    ) -> Any:
+        """Собрать локальный FcmPushClient для Firebase-проекта бренда (A-156)."""
+        register_config = register_cls(
+            project_id=app.fcm_project_id,
+            app_id=app.fcm_app_id,
+            api_key=app.fcm_api_key,
+            messaging_sender_id=app.fcm_sender_id,
+            bundle_id=app.fcm_bundle_id,
+        )
+        credentials = self._entry.data.get(CONF_FCM_CREDENTIALS)
+        # Токен другого Firebase-проекта — от прежнего бренда записи (A-156).
+        # Пары «appId бренда + токен чужого проекта» приложение не строит, и
+        # дойдёт ли по ней пуш, не доказано: регистрируемся заново в проекте бренда.
+        if (credentials or {}).get("config", {}).get("project_id") != app.fcm_project_id:
+            credentials = None
+        # Keep the candidate local until start(): firebase-messaging 0.4.5
+        # creates stopping_lock in start(), so stop() is unsafe beforehand.
+        client = client_cls(
+            self._on_notification,
+            register_config,
+            credentials,
+            self._on_credentials_updated,
+            config=config_cls(
+                abort_on_sequential_error_count=FCM_ABORT_AFTER_ERRORS
+            ),
+            http_client_session=async_get_clientsession(self._hass),
+        )
+        # Патч читает приватный метод зависимости, а верхней границы версии в
+        # manifest нет: вызывается внутри try в `_async_connect`, чтобы при
+        # переименовании уйти в graceful degradation до постановки watchdog'а.
+        _patch_push_headers(client)
+        return client
+
     async def _async_connect(self) -> None:
         """checkin/register → привязка токена у оператора → start MTalk-сокет.
 
@@ -270,31 +301,10 @@ class DoorbellFcmListener:
             return
 
         try:
-            register_config = FcmRegisterConfig(
-                project_id=FCM_PROJECT_ID,
-                app_id=FCM_APP_ID,
-                api_key=FCM_API_KEY,
-                messaging_sender_id=FCM_SENDER_ID,
-                bundle_id=FCM_BUNDLE_ID,
+            app = self._api.http.user_agent.app
+            client = self._build_client(
+                app, FcmRegisterConfig, FcmPushClient, FcmPushClientConfig
             )
-            credentials = self._entry.data.get(CONF_FCM_CREDENTIALS)
-            # Keep the candidate local until start(): firebase-messaging 0.4.5
-            # creates stopping_lock in start(), so stop() is unsafe beforehand.
-            client = FcmPushClient(
-                self._on_notification,
-                register_config,
-                credentials,
-                self._on_credentials_updated,
-                config=FcmPushClientConfig(
-                    abort_on_sequential_error_count=FCM_ABORT_AFTER_ERRORS
-                ),
-                http_client_session=async_get_clientsession(self._hass),
-            )
-            # Внутри `try`: патч читает приватный метод зависимости, а верхней
-            # границы версии в manifest нет. Если апстрим его переименует,
-            # ошибка должна уйти в graceful degradation, а не оборвать
-            # `_async_connect` до постановки watchdog'а.
-            _patch_push_headers(client)
             fcm_token = await client.checkin_or_register()
             self.fcm_token = fcm_token
             # Начатую выгрузку видно только здесь: `async_stop()` выставляет
@@ -302,7 +312,8 @@ class DoorbellFcmListener:
             # отбрасываем — `stop()` до `start()` упадёт на `stopping_lock`.
             if self._stopping:
                 return
-            if not await self._api.register_push_device(fcm_token):
+            bound = await self._api.register_push_device(fcm_token)
+            if not bound:
                 LOGGER.warning(
                     "FCM: привязка push-токена у оператора не удалась — пуши могут не прийти"
                 )
@@ -310,7 +321,16 @@ class DoorbellFcmListener:
                 return
             await client.start()
             self._client = client
-            LOGGER.info("FCM doorbell listener запущен")
+            # Обезличенная строка для живой проверки бренда (A-156): какое
+            # приложение, какой Firebase-проект и принял ли оператор токен.
+            LOGGER.info(
+                "FCM doorbell listener запущен: приложение %s (appId %s), "
+                "Firebase %s, привязка у оператора %s",
+                app.code,
+                app.app_id,
+                app.fcm_project_id,
+                "принята" if bound else "не принята",
+            )
         except Exception as err:  # noqa: BLE001
             # Текст исключения зависимости может нести credentials/payload —
             # логируем только класс (ADR-0004).

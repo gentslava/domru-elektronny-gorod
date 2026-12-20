@@ -368,12 +368,7 @@ class DoorbellCallController:
             if not fcm_token:
                 LOGGER.warning("SIP hold: FCM-токен не готов — REGISTER невозможен (degrade)")
                 return
-            manager = SipManager(
-                fcm_token,
-                uplink_provider=self._pull_uplink,
-                on_ended=self._schedule_audio_cleanup,
-                on_cancelled=self._on_ring_cancelled,
-            )
+            manager = self._create_sip_manager(fcm_token)
             try:
                 held = await manager.register_and_hold(
                     lambda: self._mint(call), fcm_call_id=call.call_id
@@ -447,12 +442,7 @@ class DoorbellCallController:
                     ok = await held_manager.accept(on_downlink=self._dispatch_downlink)
                 else:
                     # Fallback: held не поднялся → register-on-answer (приём не регрессирует).
-                    manager = SipManager(
-                        fcm_token,
-                        uplink_provider=self._pull_uplink,
-                        on_ended=self._schedule_audio_cleanup,
-                        on_cancelled=self._on_ring_cancelled,
-                    )
+                    manager = self._create_sip_manager(fcm_token)
                     ok = await manager.async_answer(
                         lambda: self._mint(call),
                         on_downlink=self._dispatch_downlink,
@@ -889,6 +879,16 @@ class DoorbellCallController:
         self._fire_call_state(False)
         if bridge is not None:
             self._hass.async_create_task(self._teardown_audio_bridge(bridge))
+
+    def _create_sip_manager(self, fcm_token: str) -> SipManager:
+        """Собрать SipManager с `app-id` того же бренда, что и FCM-токен (A-156)."""
+        return SipManager(
+            fcm_token,
+            uplink_provider=self._pull_uplink,
+            on_ended=self._schedule_audio_cleanup,
+            on_cancelled=self._on_ring_cancelled,
+            push_app_id=self._api.http.user_agent.app.sip_push_app_id,
+        )
 
     # ---- uplink-микрофон (Phase C, ADR-0013) ----
     @callback
