@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Дом.ру в Home Assistant — домофон, камеры и звонок | Умный Дом.ру</title>
-  <meta name="description" content="Домофон Дом.ру в Home Assistant: звонок и разговор с гостем, открытие двери, камеры, история вызовов. Вход аккаунтом «Умного Дом.ру», установка через Marketplace." />
+  <title>Интеграция Умный Дом.ру в Home Assistant — домофон, камеры, звонок</title>
+  <meta name="description" content="Интеграция домофона Дом.ру (Умный Дом.ру) в Home Assistant: звонок и разговор с гостем, открытие двери, камеры, история вызовов. Установка через Marketplace." />
   <link rel="canonical" href="https://gentslava.github.io/domru-elektronny-gorod/domru/" />
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
   <link rel="icon" type="image/png" href="../icon-192.png" sizes="192x192" />
@@ -14,13 +14,13 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ru_RU" />
   <meta property="og:site_name" content="Домофон в Home Assistant" />
-  <meta property="og:title" content="Домофон Дом.ру в Home Assistant" />
-  <meta property="og:description" content="Домофоны, камеры и замки из приложения «Умный Дом.ру» — в Home Assistant: звонок в реальном времени, разговор с гостем, открытие двери. Установка через Marketplace." />
+  <meta property="og:title" content="Интеграция Умный Дом.ру в Home Assistant" />
+  <meta property="og:description" content="Интеграция домофона Дом.ру (Умный Дом.ру) в Home Assistant: звонок и разговор с гостем, открытие двери, камеры, история вызовов. Установка через Marketplace." />
   <meta property="og:url" content="https://gentslava.github.io/domru-elektronny-gorod/domru/" />
   <meta property="og:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Домофон Дом.ру в Home Assistant" />
-  <meta name="twitter:description" content="Домофоны, камеры и замки из приложения «Умный Дом.ру» — в Home Assistant: звонок в реальном времени, разговор с гостем, открытие двери. Установка через Marketplace." />
+  <meta name="twitter:title" content="Интеграция Умный Дом.ру в Home Assistant" />
+  <meta name="twitter:description" content="Интеграция домофона Дом.ру (Умный Дом.ру) в Home Assistant: звонок и разговор с гостем, открытие двери, камеры, история вызовов. Установка через Marketplace." />
   <meta name="twitter:image" content="https://gentslava.github.io/domru-elektronny-gorod/og.jpg" />
   <!-- JSON-LD SoftwareApplication и FAQPage вставляет при сборке seo/plugin.ts; цепочка навигации — ниже, она своя у каждой страницы -->
   <script type="application/ld+json">
@@ -39,10 +39,10 @@
   <link rel="preload" href="../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="../fonts/GolosText-latin.woff2" as="font" type="font/woff2" crossorigin />
 
-  <script type="module" crossorigin src="../assets/code-block-DGb301XA.js"></script>
-  <script type="module" crossorigin src="../assets/automations-62gG81eE.js"></script>
-  <script type="module" crossorigin src="../assets/subpage-CQaJsuX8.js"></script>
-  <link rel="stylesheet" crossorigin href="../assets/code-block-mENEqsZm.css">
+  <script type="module" crossorigin src="../assets/code-block-Bn9FED3n.js"></script>
+  <script type="module" crossorigin src="../assets/automations-2mRESDrv.js"></script>
+  <script type="module" crossorigin src="../assets/subpage-CXaKWpEz.js"></script>
+  <link rel="stylesheet" crossorigin href="../assets/code-block-BPzZjSjE.css">
 <meta name="robots" content="noindex, nofollow" />
 <script type="application/ld+json">
 {
@@ -131,6 +131,14 @@
     },
     {
       "@type": "Question",
+      "name": "Можно ли принимать звонки и говорить с гостем в Дом.ру?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Да, Home Assistant получает событие входящего звонка с домофона Дом.ру сразу по FCM, без опроса. Чтобы поговорить с гостем, откройте карточку вызова, нажмите «Принять» и разрешите браузеру доступ к микрофону: для него нужен HTTPS или localhost (в том числе в локальной сети). Звук обычного потока камер настраивается отдельно через go2rtc."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Нужен пароль или хватит SMS?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -158,7 +166,7 @@
       "name": "Как сделать, чтобы Алиса объявляла звонок в домофон Дом.ру и открывала дверь?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Понадобятся Яндекс Станция и интеграция Yandex.Station из Marketplace, колонка — в локальном режиме. В приложении «Дом с Алисой» создайте два сценария: «Домофон открыть» с фразами «открой», «открой дверь» и «Домофон отбой» с фразами «отбой», «сбрось». В «Тогда» у обоих — ваша колонка и «Выполнить команду» с текстом «ничего не делай». Положите мелодию в /config/www/doorbell_ring.mp3 и скопируйте автоматизации сценария «Звонок на Яндекс Станции» из раздела «Готовые сценарии». Станция назовёт дверь и будет играть мелодию, а «Алиса, открой» откроет дверь во время звонка и две минуты после: голосом дверь откроет любой, кого услышит колонка, поэтому окно ограничено. Поговорить с гостем через колонку нельзя — разговор остаётся на телефоне или в карточке звонка."
+        "text": "Установите интеграцию Yandex.Station из Marketplace и включите локальный режим колонок. В приложении «Дом с Алисой» создайте два сценария: «Домофон открыть» с фразами «открой», «открой дверь» и «Домофон отбой» с фразой «сброс»; в «Тогда» у обоих выберите вашу колонку и «Выполнить команду» с текстом «ничего не делай». Загрузите мелодию под именем doorbell_ring.mp3 в «Мультимедиа» → «My media». Скопируйте автоматизации сценария «Звонок на Яндекс Станции» из раздела «Готовые сценарии». Станция назовёт дверь и будет играть мелодию, а «Алиса, открой» откроет дверь во время звонка и две минуты после: голосом дверь откроет любой, кого услышит колонка, поэтому окно ограничено. Поговорить с гостем через колонку нельзя — разговор остаётся на телефоне или в карточке звонка."
       }
     },
     {
@@ -166,7 +174,7 @@
       "name": "Звонок в домофон Дом.ру не приходит на телефон или в Home Assistant — что проверить?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Сначала проверьте, приходит ли звонок в «Умный Дом.ру». Если нет, дело в операторе или договоре. Проверьте, что у адреса выключен «Не беспокоить»: пока включены он и «Без звонков с домофона», оператор звонки не присылает ни в приложение, ни в Home Assistant. Если в Home Assistant появилось предупреждение «Уведомления о звонках недоступны», интеграция потеряла канал, по которому приходят звонки. Камеры, замки и баланс при этом работают, а канал интеграция восстанавливает сама. Если предупреждение не уходит, перезагрузите запись интеграции, а если и это не помогло — переподключите аккаунт. Если звонок в Home Assistant есть, но пуш приходит не на все телефоны, проверьте имена устройств в приложении Home Assistant Companion. Два телефона одной модели по умолчанию получают одно имя, и уведомление достаётся только одному. Переименуйте телефон: «Настройки → Приложение-компаньон → Серверы и устройства → ваш сервер → Имя устройства». Не помогло — посмотрите журнал по слову elektronny_gorod и приложите диагностику к сообщению об ошибке."
+        "text": "Проверьте, приходит ли звонок в приложение «Умный Дом.ру»: если нет, дело в операторе или договоре. Убедитесь, что у адреса выключен «Не беспокоить»: пока включены «Не беспокоить» и «Без звонков с домофона», оператор не присылает звонки ни в приложение, ни в Home Assistant. Если в Home Assistant появилось предупреждение «Уведомления о звонках недоступны», интеграция потеряла канал звонков (камеры, замки и баланс продолжают работать, канал обычно восстанавливается сам); если предупреждение не уходит, перезагрузите запись интеграции или переподключите аккаунт. Если звонок в Home Assistant есть, но пуш приходит не на все телефоны, проверьте имена устройств в Home Assistant Companion («Настройки → Приложение-компаньон → Серверы и устройства → ваш сервер → Имя устройства»): два телефона одной модели получают одинаковое имя — при совпадении переименуйте одно из них. Если проблема остаётся, посмотрите журнал по слову elektronny_gorod и приложите диагностику к сообщению об ошибке."
       }
     },
     {
@@ -273,7 +281,7 @@
           <div class="trust-item"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><div><h3>Оператора выбирать не нужно</h3>
             <p>У Дом.ру и Электронного города общий сервер. Поэтому интеграция одна — в Home Assistant она называется «Дом.ру и Электронный город». Она найдёт договоры по вашему номеру и определит оператора при входе.</p></div></div>
           <div class="trust-item"><span class="ic" style="--c:var(--success)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span><div><h3>Ваши данные — только у вас</h3>
-            <p>Номер, код из SMS и пароль вы вводите в своём Home Assistant. Там же они хранятся. Этот сайт их не запрашивает и не видит.</p></div></div>
+            <p>Номер, код из SMS и пароль вы вводите только в своём Home Assistant. Этот сайт их не запрашивает и не видит.</p></div></div>
         </div>
       </div>
     </section>
@@ -289,7 +297,7 @@
           <article class="feat"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg></span><h3>Видео с домофона и двора</h3><p>Смотрите видео с домофона, камер двора и соседних подъездов, как в «Умном Дом.ру». go2rtc добавляет звук и уменьшает задержку.</p></article>
           <article class="feat"><span class="ic" style="--c:var(--success)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><h3>Открывать дверь</h3><p>Открывайте дверь подъезда и калитку из карточки, уведомления или сценария. В Home Assistant замки доступны как <code>lock</code>.</p></article>
           <article class="feat"><span class="ic" style="--c:var(--warn)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></span><h3>Сразу узнавать о звонке</h3><p>Звонок приходит сразу, тем же push-каналом, что и в «Умный Дом.ру». Дальше — куда удобно: пуш с кадром камеры и кнопкой «Открыть», любой сервис уведомлений Home Assistant, свет или колонка.</p></article>
-          <article class="feat"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></svg></span><h3>Алиса объявит звонок</h3><p>Станция назовёт дверь и играет мелодию, пока не откроют. «Алиса, открой» откроет дверь во время звонка и две минуты после, «Алиса, отбой» выключит мелодию и завершит звонок в Home Assistant. Нужны Yandex.Station и два сценария в «Доме с Алисой» — <a href="#alice">как настроить</a>.</p></article>
+          <article class="feat"><span class="ic" style="--c:var(--accent)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></svg></span><h3>Алиса объявит звонок</h3><p>Станция назовёт дверь и играет мелодию, пока не откроют. «Алиса, открой» откроет дверь во время звонка и две минуты после, «Алиса, сброс» выключит мелодию и завершит звонок в Home Assistant. Нужны Yandex.Station и два сценария в «Доме с Алисой» — <a href="#alice">как настроить</a>.</p></article>
           <article class="feat"><span class="ic" style="--c:var(--success)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span><h3>Разговор с гостем</h3><p>Отвечайте на звонок: видите и слышите гостя, говорите через микрофон браузера. Для микрофона Home Assistant должен открываться по https://.</p></article>
           <article class="feat"><span class="ic" style="--c:var(--success)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/></svg></span><h3>Открыть, не отвечая</h3><p>Пришёл курьер — откройте дверь прямо со звонка, не начиная разговор.</p></article>
           <article class="feat"><span class="ic" style="--c:var(--ink-2)" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/></svg></span><h3>История звонков</h3><p>Принятые и пропущенные звонки по дням, с фильтром по устройствам. Несколько адресов собираются в одну ленту.</p></article>
@@ -357,6 +365,10 @@
             <div class="faq-a"><p>Да. Вы входите в тот же аккаунт, что и в «Умном Дом.ру». Интеграция использует API этого приложения и показывает те же устройства. Если домофон виден в приложении, он появится и в Home Assistant.</p></div>
           </details>
           <details>
+            <summary>Можно ли принимать звонки и говорить с гостем в Дом.ру?</summary>
+            <div class="faq-a"><p>Да, Home Assistant получает событие входящего звонка с домофона Дом.ру сразу по FCM, без опроса. Чтобы поговорить с гостем, откройте <a href="https://github.com/gentslava/domru-elektronny-gorod/blob/master/docs/features/intercom-two-way-audio/call-card-install.md" rel="noopener">карточку вызова</a>, нажмите «Принять» и разрешите браузеру доступ к микрофону: для него нужен HTTPS или <code>localhost</code> (в том числе в локальной сети). Звук обычного потока камер настраивается отдельно через go2rtc.</p></div>
+          </details>
+          <details>
             <summary>Нужен пароль или хватит SMS?</summary>
             <div class="faq-a"><p>Обычно достаточно SMS. Введите номер, привязанный к аккаунту, выберите договор и подтвердите вход четырьмя цифрами из сообщения оператора. Если у аккаунта есть пароль, после номера спросят его. Тогда выбирать договор и ждать SMS не нужно.</p></div>
           </details>
@@ -370,11 +382,27 @@
           </details>
           <details>
             <summary>Как сделать, чтобы Алиса объявляла звонок в домофон Дом.ру и открывала дверь?</summary>
-            <div class="faq-a"><p>Понадобятся Яндекс Станция и интеграция Yandex.Station из Marketplace, колонка — в локальном режиме. В приложении «Дом с Алисой» создайте два сценария: «Домофон открыть» с фразами «открой», «открой дверь» и «Домофон отбой» с фразами «отбой», «сбрось». В «Тогда» у обоих — ваша колонка и «Выполнить команду» с текстом «ничего не делай». Положите мелодию в <code>/config/www/doorbell_ring.mp3</code> и скопируйте автоматизации сценария «Звонок на Яндекс Станции» из раздела <a href="#alice">«Готовые сценарии»</a>. Станция назовёт дверь и будет играть мелодию, а «Алиса, открой» откроет дверь во время звонка и две минуты после: голосом дверь откроет любой, кого услышит колонка, поэтому окно ограничено. Поговорить с гостем через колонку нельзя — разговор остаётся на телефоне или в карточке звонка.</p></div>
+            <div class="faq-a">
+              <ol>
+                <li>Установите интеграцию Yandex.Station из Marketplace и включите локальный режим колонок.</li>
+                <li>В приложении «Дом с Алисой» создайте два сценария: «Домофон открыть» с фразами «открой», «открой дверь» и «Домофон отбой» с фразой «сброс»; в «Тогда» у обоих выберите вашу колонку и «Выполнить команду» с текстом «ничего не делай».</li>
+                <li>Загрузите мелодию под именем <code>doorbell_ring.mp3</code> в «Мультимедиа» → «My media».</li>
+                <li>Скопируйте автоматизации сценария «Звонок на Яндекс Станции» из раздела <a href="#alice">«Готовые сценарии»</a>.</li>
+              </ol>
+              <p>Станция назовёт дверь и будет играть мелодию, а «Алиса, открой» откроет дверь во время звонка и две минуты после: голосом дверь откроет любой, кого услышит колонка, поэтому окно ограничено. Поговорить с гостем через колонку нельзя — разговор остаётся на телефоне или в карточке звонка.</p>
+            </div>
           </details>
           <details>
             <summary>Звонок в домофон Дом.ру не приходит на телефон или в Home Assistant — что проверить?</summary>
-            <div class="faq-a"><p>Сначала проверьте, приходит ли звонок в «Умный Дом.ру». Если нет, дело в операторе или договоре. Проверьте, что у адреса выключен «Не беспокоить»: пока включены он и «Без звонков с домофона», оператор звонки не присылает ни в приложение, ни в Home Assistant. Если в Home Assistant появилось предупреждение «Уведомления о звонках недоступны», интеграция потеряла канал, по которому приходят звонки. Камеры, замки и баланс при этом работают, а канал интеграция восстанавливает сама. Если предупреждение не уходит, перезагрузите запись интеграции, а если и это не помогло — переподключите аккаунт. Если звонок в Home Assistant есть, но пуш приходит не на все телефоны, проверьте имена устройств в приложении Home Assistant Companion. Два телефона одной модели по умолчанию получают одно имя, и уведомление достаётся только одному. Переименуйте телефон: «Настройки → Приложение-компаньон → Серверы и устройства → ваш сервер → Имя устройства». Не помогло — посмотрите журнал по слову <code>elektronny_gorod</code> и приложите диагностику к <a href="https://github.com/gentslava/domru-elektronny-gorod/issues" rel="noopener">сообщению об ошибке</a>.</p></div>
+            <div class="faq-a">
+              <ol>
+                <li>Проверьте, приходит ли звонок в приложение «Умный Дом.ру»: если нет, дело в операторе или договоре.</li>
+                <li>Убедитесь, что у адреса выключен «Не беспокоить»: пока включены «Не беспокоить» и «Без звонков с домофона», оператор не присылает звонки ни в приложение, ни в Home Assistant.</li>
+                <li>Если в Home Assistant появилось предупреждение «Уведомления о звонках недоступны», интеграция потеряла канал звонков (камеры, замки и баланс продолжают работать, канал обычно восстанавливается сам); если предупреждение не уходит, перезагрузите запись интеграции или переподключите аккаунт.</li>
+                <li>Если звонок в Home Assistant есть, но пуш приходит не на все телефоны, проверьте имена устройств в Home Assistant Companion («Настройки → Приложение-компаньон → Серверы и устройства → ваш сервер → Имя устройства»): два телефона одной модели получают одинаковое имя — при совпадении переименуйте одно из них.</li>
+                <li>Если проблема остаётся, посмотрите журнал по слову <code>elektronny_gorod</code> и приложите диагностику к <a href="https://github.com/gentslava/domru-elektronny-gorod/issues" rel="noopener">сообщению об ошибке</a>.</li>
+              </ol>
+            </div>
           </details>
           <details>
             <summary>Видны ли в Home Assistant камеры соседних подъездов Дом.ру?</summary>

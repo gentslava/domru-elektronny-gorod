@@ -57,7 +57,7 @@
   "description": "При звонке планшет в прихожей сам откроет экран с видео и кнопками ответа и открытия двери.",
   "url": "https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/",
   "inLanguage": "ru",
-  "dependencies": "Интеграция «Дом.ру и Электронный город» в Home Assistant; Готовые blueprint-ы интеграции (doorbell_screen_controller); Дашборд /doorbell-call/call из инструкции по экрану вызова",
+  "dependencies": "Интеграция «Дом.ру и Электронный город» в Home Assistant; Home Assistant Companion для Android на планшете; Дашборд /doorbell-call/call из инструкции по экрану вызова",
   "about": {
     "@type": "SoftwareApplication",
     "name": "Дом.ру и Электронный город для Home Assistant",
@@ -72,7 +72,7 @@
     "programmingLanguage": "YAML",
     "runtimePlatform": "Home Assistant",
     "codeSampleType": "code snippet",
-    "text": "# Рекомендуемый способ — готовый blueprint doorbell_screen_controller:\n# он сам ведёт экран вызова по состоянию звонка и обрабатывает открытие\n# двери из пуша. Импорт и настройка — в docs/features/intercom-two-way-audio/\n# call-screen-setup.md. Вариант вручную (Companion-приложение планшета):\nautomation:\n  - alias: \"Домофон: экран вызова на планшете\"\n    triggers:\n      - trigger: state\n        entity_id: event.YOUR_INTERCOM_doorbell_call\n    conditions:\n      - \"{{ trigger.to_state.attributes.event_type == 'ring' }}\"\n    actions:\n      - action: notify.mobile_app_YOUR_TABLET\n        data:\n          message: \"command_webview\"\n          data:\n            command: \"/doorbell-call/call\""
+    "text": "# Настройте экран вызова с карточкой eg-intercom-call-card или парой\n# шаблонов doorbell_call_notify и doorbell_screen_controller.\nautomation:\n  - alias: \"Домофон: экран вызова на планшете\"\n    triggers:\n      - trigger: state\n        # события звонка всех ваших дверей, по одному на дверь\n        entity_id:\n          - event.YOUR_INTERCOM_doorbell_call\n        not_from: [unavailable, unknown]\n    conditions:\n      - \"{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}\"\n    actions:\n      - action: notify.mobile_app_YOUR_TABLET\n        data:\n          message: \"command_webview\"\n          data:\n            command: \"/doorbell-call/call\""
   }
 }
 </script>
@@ -80,9 +80,9 @@
   <link rel="preload" href="../../fonts/Unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="../../fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
 
-  <script type="module" crossorigin src="../../assets/code-block-DGb301XA.js"></script>
-  <script type="module" crossorigin src="../../assets/scenario-page-BeFnJaIy.js"></script>
-  <link rel="stylesheet" crossorigin href="../../assets/code-block-mENEqsZm.css">
+  <script type="module" crossorigin src="../../assets/code-block-Bn9FED3n.js"></script>
+  <script type="module" crossorigin src="../../assets/scenario-page-yuegiNZt.js"></script>
+  <link rel="stylesheet" crossorigin href="../../assets/code-block-BPzZjSjE.css">
 <meta name="robots" content="noindex, nofollow" />
 <script type="application/ld+json">
 {
@@ -201,29 +201,30 @@
         <i class="node" aria-hidden="true"></i>
         <div class="scn-grid">
           <div class="scn-side">
+            <h2>Замените на свои</h2>
+            <p class="scn-ents-lead">Имена устройств в коде — заготовки. Подставьте имена из своего Home Assistant.</p>
+            <ul class="scn-ents"><li><code>event.YOUR_INTERCOM_doorbell_call</code></li><li><code>notify.mobile_app_YOUR_TABLET</code></li></ul>
             <h2>Что понадобится</h2>
             <ul class="scn-list">
               <li>Интеграция «Дом.ру и Электронный город» в Home Assistant — <a href="../../#install">как установить</a></li>
-              <li>Готовые blueprint-ы интеграции (doorbell_screen_controller)</li>
+              <li>Home Assistant Companion для Android на планшете</li>
               <li>Дашборд /doorbell-call/call из инструкции по экрану вызова</li>
             </ul>
-            <h3>Замените на свои</h3>
-            <p>Имена устройств в коде — заготовки. Подставьте имена из своего Home Assistant.</p>
-            <ul class="scn-ents"><li><code>event.YOUR_INTERCOM_doorbell_call</code></li></ul>
           </div>
           <div class="scn-code">
             <h2>Код</h2>
-            <div class="code-block" data-code="tablet-call-screen"><div class="code-bar"><span class="code-lang">YAML</span><button class="code-btn code-copy" type="button" aria-label="Скопировать код" title="Скопировать код" hidden><svg class="ic-copy" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg><svg class="ic-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button><span class="code-live" aria-live="polite"></span></div><pre><code># Рекомендуемый способ — готовый blueprint doorbell_screen_controller:
-# он сам ведёт экран вызова по состоянию звонка и обрабатывает открытие
-# двери из пуша. Импорт и настройка — в docs/features/intercom-two-way-audio/
-# call-screen-setup.md. Вариант вручную (Companion-приложение планшета):
+            <div class="code-block" data-code="tablet-call-screen"><div class="code-bar"><span class="code-lang">YAML</span><button class="code-btn code-copy" type="button" aria-label="Скопировать код" title="Скопировать код" hidden><svg class="ic-copy" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg><svg class="ic-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button><span class="code-live" aria-live="polite"></span></div><pre><code># Настройте экран вызова с карточкой eg-intercom-call-card или парой
+# шаблонов doorbell_call_notify и doorbell_screen_controller.
 automation:
   - alias: &quot;Домофон: экран вызова на планшете&quot;
     triggers:
       - trigger: state
-        entity_id: event.YOUR_INTERCOM_doorbell_call
+        # события звонка всех ваших дверей, по одному на дверь
+        entity_id:
+          - event.YOUR_INTERCOM_doorbell_call
+        not_from: [unavailable, unknown]
     conditions:
-      - &quot;{{ trigger.to_state.attributes.event_type == 'ring' }}&quot;
+      - &quot;{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}&quot;
     actions:
       - action: notify.mobile_app_YOUR_TABLET
         data:
