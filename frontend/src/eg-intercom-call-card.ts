@@ -248,7 +248,7 @@ export class EgIntercomCallCard extends LitElement {
     this._stopTick();
     if (this._errHide) clearTimeout(this._errHide);
     if (this._openReset) clearTimeout(this._openReset);
-    if (this._endedHide) clearTimeout(this._endedHide);
+    this._cancelEndedTimer();
   }
 
   private _phaseOf(d: DoorbellCfg): CallPhase {
@@ -316,10 +316,6 @@ export class EgIntercomCallCard extends LitElement {
       if (ph === "ended" && prev !== undefined && LIVE_PHASES.has(prev) && prev !== "error" && !this._detached) {
         this._enterEnded(d);
       }
-      // удерживаемый ended снова ожил → снять удержание
-      if (this._endedEntity === d.call_state && LIVE_PHASES.has(ph)) {
-        this._clearEnded();
-      }
     }
     // Скрытой карточке HA (`hui-card`) продолжает присваивать hass. Переходы фаз
     // ресурсов у неё не поднимают: звук, микрофон, таймеры и диагностику согласует
@@ -335,14 +331,20 @@ export class EgIntercomCallCard extends LitElement {
   /** Фаза сменилась (или карточку вернули, `resume`) — согласовать звук и таймеры. */
   private _syncPhase(resume: boolean): void {
     const a = this._active;
+    const phase = this._phase;
+    // Живой вызов (того же или другого домофона) перекрыл экран «Завершён» — снять
+    // таймер старого удержания сразу, чтобы его срабатывание не стёрло ошибку нового.
+    if (this._endedEntity && phase !== "ended") {
+      this._cancelEndedTimer();
+    }
     const callId = this._activeCallIdentity(a);
-    const key = a ? `${callId}|${this._phase}` : "idle";
+    const key = a ? `${callId}|${phase}` : "idle";
     if (key !== this._prevKey) {
       const callChanged = callId !== this._prevCallId;
       this._prevKey = key;
       this._prevCallId = callId;
       if (callChanged) this._resetActionState();
-      this._onPhase(this._phase, a, resume);
+      this._onPhase(phase, a, resume);
     }
   }
 
@@ -353,13 +355,18 @@ export class EgIntercomCallCard extends LitElement {
     this._endedHide = window.setTimeout(() => this._clearEnded(), ENDED_MS);
   }
 
-  private _clearEnded = (): void => {
+  private _cancelEndedTimer(): void {
     if (this._endedHide) {
       clearTimeout(this._endedHide);
       this._endedHide = undefined;
     }
     this._endedEntity = "";
-    this._clearServiceError();
+  }
+
+  private _clearEnded = (): void => {
+    const showingEnded = Boolean(this._endedEntity) && this._phase === "ended";
+    this._cancelEndedTimer();
+    if (showingEnded) this._clearServiceError();
     this.requestUpdate();
   };
 

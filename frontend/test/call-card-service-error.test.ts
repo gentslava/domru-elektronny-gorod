@@ -13,7 +13,7 @@ const SENSOR = "sensor.test_call_state";
 const SENSOR_B = "sensor.test_call_state_b";
 
 type CallServiceFn = (domain: string, service: string, data?: Record<string, unknown>) => Promise<unknown>;
-type Card = HTMLElement & { setConfig(c: unknown): void; hass: unknown };
+type Card = HTMLElement & { setConfig(c: unknown): void; hass: unknown; updateComplete: Promise<boolean> };
 
 interface SensorSpec {
   phase: string;
@@ -73,6 +73,12 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
+async function flushFake(c?: Card): Promise<void> {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  if (c) await c.updateComplete;
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+}
+
 let card: Card | undefined;
 let unhandled: unknown[] = [];
 const onUnhandled = (reason: unknown): void => {
@@ -103,6 +109,7 @@ async function mountDual(
   sensors: Record<string, SensorSpec>,
   callService: CallServiceFn,
   language = "ru",
+  flusher: (c: Card) => Promise<void> = () => flush(),
 ): Promise<Card> {
   card = document.createElement("eg-intercom-call-card") as Card;
   card.setConfig({
@@ -117,7 +124,7 @@ async function mountDual(
   });
   card.hass = makeHassMulti(sensors, callService, language);
   document.body.append(card);
-  await flush();
+  await flusher(card);
   return card;
 }
 
@@ -139,6 +146,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   process.off("unhandledRejection", onUnhandled);
   card?.remove();
   card = undefined;
@@ -339,43 +347,153 @@ describe("eg-intercom-call-card: ошибки сервисов answer / hangup (
     cancelReq.resolve(undefined);
     await flush();
     expect(errorBanner(c)).toBeNull();
+
+    // 3. В фазе error кнопка Retry тоже блокируется во время hangup в полёте.
+    const errHangupReq = deferred();
+    callService.mockImplementationOnce(() => errHangupReq.promise);
+    c.hass = makeHass("error", callService);
+    await flush();
+
+    btn(c, s.action.hangup)!.click();
+    await flush();
+    expect(btn(c, s.action.hangup)?.disabled).toBe(true);
+    expect(btn(c, s.action.retry)?.disabled).toBe(true);
+    btn(c, s.action.retry)!.click();
+    await flush();
+    expect(callService).toHaveBeenCalledTimes(4);
+
+    errHangupReq.resolve(undefined);
+    await flush();
+    expect(btn(c, s.action.retry)?.disabled).toBe(false);
     expect(unhandled).toEqual([]);
   });
 
-  it("смена вызова A → B (hangup A pending → ended A → ringing B): B не наследует disabled и поздний отказ A", async () => {
+  it("ошибка очищается следующим действием и переходом в active", async () => {
+    let fail = true;
+    const callService = vi.fn<CallServiceFn>(async () => {
+      if (fail) throw { message: "Временная ошибка" };
+    });
+    const c = await mount("ringing", callService);
+    const s = t("ru");
+
+    // 1. Ошибка очищается при запуске следующего действия.
+    btn(c, s.action.accept)!.click();
+    await flush();
+    expect(errorBanner(c)?.textContent).toContain("Временная ошибка");
+
+    fail = false;
+    btn(c, s.action.accept)!.click();
+    await flush();
+    expect(errorBanner(c)).toBeNull();
+
+    // 2. Ошибка от hangup/reject очищается при переходе вызова в active.
+    fail = true;
+    btn(c, s.action.reject)!.click();
+    await flush();
+    expect(errorBanner(c)?.textContent).toContain("Временная ошибка");
+
+    c.hass = makeHass("active", callService);
+    await flush();
+    expect(errorBanner(c)).toBeNull();
+    expect(unhandled).toEqual([]);
+  });
+
+  it("смена вызова A → B (hangup A pending → ended A → ringing B): B не наследует disabled, поздний отказ A и таймер ended A", async () => {
+    vi.useFakeTimers();
     const reqA = deferred();
     const callService = vi.fn<CallServiceFn>(() => reqA.promise);
     const c = await mountDual(
       { [SENSOR]: { phase: "ringing", callId: "cA" }, [SENSOR_B]: { phase: "idle", callId: "" } },
       callService,
+      "ru",
+      flushFake,
     );
     const s = t("ru");
 
     btn(c, s.action.reject)!.click();
-    await flush();
+    await flushFake(c);
     expect(btn(c, s.action.reject)?.disabled).toBe(true);
 
-    // A завершился, затем позвонил домофон B.
+    // A завершился (запустил 2500 мс таймер удержания «Вызов завершён»), затем A→idle и позвонил B.
     c.hass = makeHassMulti(
       { [SENSOR]: { phase: "ended", callId: "cA" }, [SENSOR_B]: { phase: "idle", callId: "" } },
       callService,
     );
-    await flush();
+    await flushFake(c);
     c.hass = makeHassMulti(
-      { [SENSOR]: { phase: "ended", callId: "cA" }, [SENSOR_B]: { phase: "ringing", callId: "cB" } },
+      { [SENSOR]: { phase: "idle", callId: "" }, [SENSOR_B]: { phase: "ringing", callId: "cB" } },
       callService,
     );
-    await flush();
+    await flushFake(c);
 
-    // На домофоне B кнопка Отклонить активна, старых ошибок нет.
+    // На домофоне B кнопки активны, старых ошибок нет; поздний отказ hangup A игнорируется.
     expect(btn(c, s.action.reject)?.disabled).toBe(false);
     expect(btn(c, s.action.accept)?.disabled).toBe(false);
-
-    // Поздний отказ hangup от A игнорируется на B.
     reqA.reject({ message: "Late error from A" });
-    await flush();
+    await flushFake(c);
     expect(errorBanner(c)).toBeNull();
-    expect(btn(c, s.action.reject)?.disabled).toBe(false);
+
+    // B отвечает, переходит в connecting и получает отказ answer_failed.
+    const reqBConnecting = deferred();
+    callService.mockImplementationOnce(() => reqBConnecting.promise);
+    btn(c, s.action.accept)!.click();
+    c.hass = makeHassMulti(
+      { [SENSOR]: { phase: "idle", callId: "" }, [SENSOR_B]: { phase: "connecting", callId: "cB" } },
+      callService,
+    );
+    await flushFake(c);
+    reqBConnecting.reject({
+      code: "home_assistant_error",
+      message: "Voice link failed",
+      translation_domain: "elektronny_gorod",
+      translation_key: "answer_failed",
+    });
+    await flushFake(c);
+
+    // Проходит >2500 мс (срок старого ended-таймера A): ошибка и Retry на B не стираются!
+    await vi.advanceTimersByTimeAsync(2600);
+    await flushFake(c);
+    expect(errorBanner(c)?.textContent).toContain(s.serviceError.reasons.answer_failed);
+    expect(btn(c, s.action.retry)).not.toBeNull();
+    expect(c.shadowRoot!.querySelector(".spinner-btn")).toBeNull();
+
+    // Повторяем сценарий для B в фазе error (A снова прошёл ringing → ended, затем A idle & B ringing → error).
+    c.hass = makeHassMulti(
+      { [SENSOR]: { phase: "ringing", callId: "cA2" }, [SENSOR_B]: { phase: "idle", callId: "" } },
+      callService,
+    );
+    await flushFake(c);
+    c.hass = makeHassMulti(
+      { [SENSOR]: { phase: "ended", callId: "cA2" }, [SENSOR_B]: { phase: "idle", callId: "" } },
+      callService,
+    );
+    await flushFake(c);
+    c.hass = makeHassMulti(
+      { [SENSOR]: { phase: "idle", callId: "" }, [SENSOR_B]: { phase: "ringing", callId: "cB2" } },
+      callService,
+    );
+    await flushFake(c);
+
+    const reqBError = deferred();
+    callService.mockImplementationOnce(() => reqBError.promise);
+    btn(c, s.action.accept)!.click();
+    c.hass = makeHassMulti(
+      { [SENSOR]: { phase: "idle", callId: "" }, [SENSOR_B]: { phase: "error", callId: "cB2" } },
+      callService,
+    );
+    await flushFake(c);
+    reqBError.reject({
+      code: "home_assistant_error",
+      message: "Voice link failed",
+      translation_domain: "elektronny_gorod",
+      translation_key: "answer_failed",
+    });
+    await flushFake(c);
+
+    await vi.advanceTimersByTimeAsync(2600);
+    await flushFake(c);
+    expect(errorBanner(c)?.textContent).toContain(s.serviceError.reasons.answer_failed);
+    expect(btn(c, s.action.retry)).not.toBeNull();
     expect(unhandled).toEqual([]);
   });
 
