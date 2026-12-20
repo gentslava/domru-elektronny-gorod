@@ -56,7 +56,7 @@ class ElektronnyGorodCallCamera(Camera):
     """Camera-сущность активного вызова (video домофона + downlink-аудио)."""
 
     _attr_has_entity_name = True
-    _attr_name = None  # имя берётся из DeviceInfo(name="Вызов домофона")
+    _attr_name = None  # имя берётся из DeviceInfo(translation_key="intercom_call")
     # `STREAM` — только на время готового media вызова (`_async_call_started`).
     _attr_supported_features = CameraEntityFeature(0)
     _attr_frame_interval = CALL_FRAME_INTERVAL_SECONDS
@@ -108,7 +108,8 @@ class ElektronnyGorodCallCamera(Camera):
         self._call_lock = asyncio.Lock()
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_intercom_call"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry_id}_intercom_call")}, name="Вызов домофона"
+            identifiers={(DOMAIN, f"{entry_id}_intercom_call")},
+            translation_key="intercom_call",
         )
 
     async def async_added_to_hass(self) -> None:

@@ -154,6 +154,11 @@
       "go2rtc_rtsp_port_closed": "[%key:component::elektronny_gorod::common::go2rtc_rtsp_port_closed%]"
     }
   },
+  "device": {
+    "intercom_call": {
+      "name": "Intercom call"
+    }
+  },
   "entity": {
     "sensor": {
       "balance": {

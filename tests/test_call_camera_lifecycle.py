@@ -884,3 +884,80 @@ async def test_unload_during_call_stops_ha_stream(
 
     assert stream._thread is None or not stream._thread.is_alive()
 
+
+@pytest.mark.parametrize(
+    ("language", "expected_name", "expected_entity_id"),
+    [
+        ("en", "Intercom call", "camera.intercom_call"),
+        ("ru", "Вызов домофона", "camera.vyzov_domofona"),
+    ],
+)
+async def test_call_camera_name_follows_ha_language(
+    hass: HomeAssistant,
+    mock_api,
+    call: _Call,
+    language: str,
+    expected_name: str,
+    expected_entity_id: str,
+) -> None:
+    """A-144: устройство и имя камеры вызова берутся из перевода языка HA."""
+    from homeassistant.helpers import device_registry as dr
+
+    hass.config.language = language
+    entry = await _setup(hass)
+    entity_id = _call_entity_id(hass, entry)
+
+    assert entity_id == expected_entity_id
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, f"{entry.entry_id}_intercom_call"),
+        entry.entry_id,
+    )
+    assert device is not None
+    assert device.name == expected_name
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.attributes["friendly_name"] == expected_name
+
+
+async def test_existing_call_camera_entity_id_preserved_after_a144(
+    hass: HomeAssistant,
+    mock_api,
+    call: _Call,
+) -> None:
+    """A-144: прежний entity_id в реестре сохраняется, имя обновляется по языку HA."""
+    from homeassistant.helpers import device_registry as dr
+
+    hass.config.language = "en"
+    assert await async_setup_component(hass, "stream", {})
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    legacy_device = dev_reg.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"{entry.entry_id}_intercom_call")},
+        name="Вызов домофона",
+    )
+    legacy_entity = ent_reg.async_get_or_create(
+        "camera",
+        DOMAIN,
+        _CALL_UID.format(domain=DOMAIN, entry=entry.entry_id),
+        config_entry=entry,
+        device_id=legacy_device.id,
+        has_entity_name=True,
+    )
+    assert legacy_entity.entity_id == "camera.vyzov_domofona"
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_id = _call_entity_id(hass, entry)
+    assert entity_id == "camera.vyzov_domofona"
+    device = dev_reg.async_get(legacy_device.id)
+    assert device is not None
+    assert device.name == "Intercom call"
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.attributes["friendly_name"] == "Intercom call"
+
