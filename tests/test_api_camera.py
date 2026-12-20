@@ -10,6 +10,7 @@ from aiohttp import ClientError, ClientResponse
 
 from custom_components.elektronny_gorod.api import ElektronnyGorodAPI
 from custom_components.elektronny_gorod.const import BASE_API_URL
+from custom_components.elektronny_gorod.http import OperatorResponseError
 from custom_components.elektronny_gorod.user_agent import UserAgent
 
 
@@ -91,12 +92,13 @@ async def test_archive_stream_non_object_payload_is_none(hass, payload) -> None:
 
 async def test_archive_stream_out_of_retention_500_is_none(hass) -> None:
     """HTTP 500 / errorCode 11005 («Архив доступен с …») не выходит из метода."""
-    failed = MagicMock(spec=ClientResponse)
-    failed.status = 500
-    failed.json = AsyncMock(
-        return_value={"errorCode": "11005", "errorMessage": "Архив доступен с 01.01"}
+    api = _archive_api(
+        hass,
+        side_effect=OperatorResponseError(
+            500,
+            error_body={"errorCode": "11005", "errorMessage": "Архив доступен с 01.01"},
+        ),
     )
-    api = _archive_api(hass, side_effect=ClientError(failed))
 
     assert await api.query_camera_archive_stream("CAMERA", 1770000000, 25200) is None
 

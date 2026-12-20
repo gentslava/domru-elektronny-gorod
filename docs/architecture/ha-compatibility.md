@@ -104,7 +104,7 @@ async_step_user
 | Миграции | ✅ v1→2→3 | `__init__.py:async_migrate_entry` |
 | Проверка соединения до сохранения | ⚠️ Частично: `query_profile` ходит до create_entry; `validate_go2rtc` отдельно | `config_flow.py:get_account`, `async_step_go2rtc` |
 | Защита от дубликатов | ✅ `_async_abort_entries_match`: тот же `access_token` или тот же `account_id`+`subscriber_id` → abort `already_configured`, запись не меняется; чинят её только нативным reauth ([S-14](../audit/security.md#s-14-uuid-не-привязан-к-ha-install_id), ветка `feat/ha-2026-12-minimum`) | `config_flow.py:get_account` |
-| Обработка ошибок | ⚠️ есть `errors`-словарь, но широкие `except Exception` | `api.py` (A-19) |
+| Обработка ошибок | 🟡 `errors`-словарь + узкие транспортные/парсинговые исключения в `api.py` и типизированный `OperatorResponseError(ClientResponseError)` в `http.py` (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`) | `api.py`, `http.py` (A-19, A-20) |
 | Translations всех steps | ✅ ru/en | `translations/*.json` |
 | **Native reauth step** (`async_step_reauth`) | ✅ — при 401 координатор поднимает `ConfigEntryAuthFailed`, HA запускает `async_step_reauth` → `async_step_reauth_confirm`. Успешный вход перезагружает запись ровно один раз ([A-148](../audit/project-audit.md#a-148-повторный-вход-перезагружал-запись-дважды-и-вызывал-предупреждение-ядра)). Reauth входит от имени устройства записи (User-Agent и `operator_id` восстанавливаются из `entry.data`) и сверяет `account_id`/`subscriber_id`: вход в другой аккаунт → abort `wrong_account`, запись не меняется ([S-31](../audit/security.md#s-31-повторный-вход-молча-перепривязывал-запись-к-другому-аккаунту)). Ошибки формы пока рисуются шагом `user` без описания аккаунта ([A-142](../audit/project-audit.md#a-142-ошибки-повторного-входа-показываются-на-шаге-user-без-описания-аккаунта)) | `coordinator.py`, `config_flow.py`; тесты `test_operator_failures.py`, `test_config_flow.py` |
 | **Reconfigure flow** | ❌ | требуется `async_step_reconfigure` |
@@ -124,14 +124,14 @@ async_step_user
 | `UpdateFailed` при ошибке | ✅ fatal places; per-place partial data. Таймаут и обрыв сети на списке адресов — `UpdateFailedUnreachable` (переход в журнале на `info`), ответ оператора с ошибкой — `UpdateFailed` (A-150) | `coordinator.py:_fetch_places` |
 | Timeout per request | ✅ REST 30с / binary 60с / connect 10с; DELETE стрима go2rtc — 10с (A-132) | `http.py:_REST_TIMEOUT`, `_BINARY_TIMEOUT`; `go2rtc.py:_STREAM_API_TIMEOUT` |
 | Битые строки ответа оператора | ✅ одна граница нормализации: от списков камер, домофонов и подъездов остаются только объекты, не-список считается пустым (A-128) | `coordinator.py:_dict_rows`, `_access_control_rows` |
-| Retry / backoff | 🟡 нет; history error изолируется до следующего poll/UI refresh | `api.py`, `history.py`, `history_ws.py`, A-21 |
+| Retry / backoff | 🟡 ограниченный application-level retry/backoff (до 2 повторов: 0.5с, 1.0с) строго для идемпотентных non-auth GET на `502`/`503`/`504` и `ClientConnectionError`/`ClientPayloadError`/`TimeoutError`; `POST`/`DELETE`/`/auth/*`/`4xx`/`500`/`531`/WAF не повторяются (REMEDIATION-IN-REVIEW на `gentslava/fix-http-api-reliability`); history error изолируется до следующего poll/UI refresh | `http.py`, `history.py`, `history_ws.py`, A-21/S-10 |
 | Rate limiting | 🔴 нет | — |
 | Caching | 🔴 нет | — |
 | Никаких blocking ops в loop | ✅ async I/O; blocking subprocess не используется | integration code |
 | `async_unsubscribe` вызывается при unload | ✅ через `entry.async_on_unload` | `__init__.py:async_setup_entry` |
 | History interval cleanup | ✅ `HistoryManager.async_stop` через config-entry unload; overlapping tick пропускается | `history.py`, `__init__.py` |
 | Camera-history request bound | ✅ motion entities disabled-by-default; API poll выполняется только для enabled registry entries | `__init__.py`, `event.py`, `history.py` |
-| Использование `async_get_clientsession(hass)` | ✅ shared HA session; ответы без тела освобождаются (`request_sms_code` — A-55; `delete_temp_pass` — открыт, A-141) | `http.py:HTTP.__init__`, `api.py` |
+| Использование `async_get_clientsession(hass)` | ✅ shared HA session; ответы без тела (`request_sms_code` — A-55; `delete_temp_pass`, `post_dnd_settings`, `open_lock`, `query_contracts` 200/204, push — REMEDIATION-IN-REVIEW, A-141) и ответы с ошибками/отменой освобождаются/закрываются немедленно | `http.py`, `api.py` |
 | External RTSP lifecycle | ✅ HA-managed tasks/timers/listeners; manager stopped on unload | `stream_manager.py`, `__init__.py`, `test_stream_manager_lifecycle.py` |
 
 ## Entities

@@ -13,6 +13,7 @@ from custom_components.elektronny_gorod.api import (
     ElektronnyGorodAPI,
 )
 from custom_components.elektronny_gorod.const import BASE_API_URL
+from custom_components.elektronny_gorod.http import OperatorResponseError
 from custom_components.elektronny_gorod.user_agent import UserAgent
 
 
@@ -57,8 +58,12 @@ async def test_query_event_download_missing_data_is_no_recording(hass) -> None:
 async def test_query_event_download_parses_forpost_error_code(hass) -> None:
     """HTTP 500 business errors carry errorCode in the JSON body."""
     api = _api(hass)
-    failed = _response({"errorCode": "11005", "errorMessage": "Архив доступен с 01.01"})
-    api.http.get = AsyncMock(side_effect=ClientError(failed))
+    api.http.get = AsyncMock(
+        side_effect=OperatorResponseError(
+            500,
+            error_body={"errorCode": "11005", "errorMessage": "Архив доступен с 01.01"},
+        )
+    )
 
     try:
         await api.query_event_download("3001")
@@ -71,14 +76,13 @@ async def test_query_event_download_parses_forpost_error_code(hass) -> None:
 async def test_query_event_download_non_json_error_body_propagates(hass) -> None:
     """A 502-style non-JSON body is transient, not a business 'no recording'."""
     api = _api(hass)
-    failed = MagicMock(spec=ClientResponse)
-    failed.json = AsyncMock(side_effect=ValueError("<html>Bad Gateway</html>"))
-    api.http.get = AsyncMock(side_effect=ClientError(failed))
+    err = OperatorResponseError(502, error_body=None)
+    api.http.get = AsyncMock(side_effect=err)
 
     with pytest.raises(ClientError) as excinfo:
         await api.query_event_download("3001")
 
-    assert excinfo.value.args[0] is failed
+    assert excinfo.value is err
 
 
 async def test_query_event_download_timeout_propagates_as_client_error(
@@ -153,10 +157,16 @@ async def test_query_event_download_real_http_never_logs_signed_url(
 async def test_query_event_download_parses_prepare_pending_shape(hass) -> None:
     """423 preparation carries PascalCase ErrorCode as an int (runtime 2026-08-30)."""
     api = _api(hass)
-    failed = _response(
-        {"Error": "Файл не готов для загрузки", "ErrorCode": 102, "status": 423}
+    api.http.get = AsyncMock(
+        side_effect=OperatorResponseError(
+            423,
+            error_body={
+                "Error": "Файл не готов для загрузки",
+                "ErrorCode": 102,
+                "status": 423,
+            },
+        )
     )
-    api.http.get = AsyncMock(side_effect=ClientError(failed))
 
     try:
         await api.query_event_download("3001")

@@ -136,8 +136,10 @@ async def test_invite_refusal_is_not_disguised_as_emptiness(hass) -> None:
     Пустое приглашение выглядело бы как успешное — человек отправил бы
     гостю ничего и узнал бы об этом у двери.
     """
+    from custom_components.elektronny_gorod.http import OperatorResponseError
+
     api = _api(hass)
-    api.http.post = AsyncMock(side_effect=ClientError(_response(401)))
+    api.http.post = AsyncMock(side_effect=OperatorResponseError(401, method="POST"))
 
     with pytest.raises(ClientError):
         await api.create_home_invite(_PLACE)

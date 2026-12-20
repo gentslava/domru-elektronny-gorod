@@ -21,7 +21,7 @@ from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from aiohttp import ClientError, ClientResponse
+from aiohttp import ClientError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
@@ -43,15 +43,14 @@ from custom_components.elektronny_gorod.const import (
     DOMAIN,
     STREAM_MANAGER_DATA,
 )
+from custom_components.elektronny_gorod.http import OperatorResponseError
 from custom_components.elektronny_gorod.user_agent import UserAgent
 
 _SUBSCRIBER = {"name": "Test", "accountId": "A1", "id": "S1"}
 
 
-def _unauthorized() -> ClientError:
-    response = MagicMock(spec=ClientResponse)
-    response.status = 401
-    return ClientError(response)
+def _unauthorized() -> OperatorResponseError:
+    return OperatorResponseError(401)
 
 
 @pytest.fixture

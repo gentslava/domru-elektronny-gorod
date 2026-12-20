@@ -4,19 +4,32 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
+import traceback
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
-from aiohttp import ClientError, ClientResponse
+from aiohttp import (
+    ClientConnectionError,
+    ClientError,
+    ClientPayloadError,
+    ClientResponse,
+    ClientResponseError,
+    ClientSession,
+    ServerDisconnectedError,
+    TCPConnector,
+)
 
 from custom_components.elektronny_gorod.http import (
     HTTP,
+    OperatorResponseError,
     ServicePipeBlockError,
     error_status,
     is_service_pipe_block,
+    is_unauthorized,
     redact_request_id,
 )
 
@@ -349,7 +362,7 @@ async def test_persistent_rest_failure_is_not_shouted_on_every_response(
 
     fake_session.get = AsyncMock(side_effect=_responder(503))
 
-    with caplog.at_level(logging.DEBUG):
+    with patch("asyncio.sleep", new=AsyncMock()), caplog.at_level(logging.DEBUG):
         for _ in range(12):
             with pytest.raises(ClientError):
                 await http_client.get("/rest/v1/subscriber-places")
@@ -687,8 +700,9 @@ async def test_non_servicepipe_html_error_raises_plain_client_error(
     )
     fake_session.get = AsyncMock(return_value=resp)
 
-    with pytest.raises(ClientError) as exc_info:
-        await http_client.get("/rest/v3/subscriber-places")
+    with patch("asyncio.sleep", new=AsyncMock()):
+        with pytest.raises(ClientResponseError) as exc_info:
+            await http_client.get("/rest/v3/subscriber-places")
 
     assert not is_service_pipe_block(exc_info.value)
     assert error_status(exc_info.value) == 502
@@ -783,8 +797,9 @@ async def test_servicepipe_body_read_error_falls_back_gracefully(
     resp.read = AsyncMock(side_effect=ClientError("stream broken"))
     fake_session.get = AsyncMock(return_value=resp)
 
-    with pytest.raises(ClientError) as exc_info:
-        await http_client.get("/rest/v3/subscriber-places")
+    with patch("asyncio.sleep", new=AsyncMock()):
+        with pytest.raises(ClientResponseError) as exc_info:
+            await http_client.get("/rest/v3/subscriber-places")
 
     assert not is_service_pipe_block(exc_info.value)
     assert error_status(exc_info.value) == 502
@@ -793,7 +808,7 @@ async def test_servicepipe_body_read_error_falls_back_gracefully(
 async def test_non_2xx_json_with_x_sp_crid_does_not_drain_stream(
     http_client, fake_session
 ) -> None:
-    """F-01: 400 application/json с X-SP-CRID не читает StreamReader — тело остаётся целым."""
+    """F-01: 400 application/json с X-SP-CRID не читается WAF-проверкой — JSON-тело сохраняется."""
     import asyncio
     from aiohttp import StreamReader
     from aiohttp.base_protocol import BaseProtocol
@@ -817,12 +832,14 @@ async def test_non_2xx_json_with_x_sp_crid_does_not_drain_stream(
     resp.content = stream
     fake_session.get = AsyncMock(return_value=resp)
 
-    with pytest.raises(ClientError) as exc_info:
+    with pytest.raises(OperatorResponseError) as exc_info:
         await http_client.get("/rest/v1/forpost/events/3001/downloads?container=mp4")
 
     assert not is_service_pipe_block(exc_info.value)
+    assert isinstance(exc_info.value, ClientResponseError)
     assert error_status(exc_info.value) == 400
-    assert await exc_info.value.args[0].content.read() == payload
+    assert exc_info.value.error_body == {"errorCode": "11005"}
+    resp.release.assert_called_once_with()
 
 
 async def test_servicepipe_bounded_read_stops_at_64kib(
@@ -1018,12 +1035,14 @@ async def test_real_aiohttp_binary_text_html_preserves_bytes_and_block_closes_re
         assert got == expected
 
     # 2) 403 application/json (голый и с параметром, содержащим text/html) с X-SP-CRID
-    #    остаётся обычным ClientError и читается целиком.
+    #    остаётся OperatorResponseError с error_body и освобождает response сразу.
     for path in ("/json403", "/json403?param=1"):
-        with pytest.raises(ClientError) as json_exc:
+        with pytest.raises(OperatorResponseError) as json_exc:
             await client.get(path)
         assert not is_service_pipe_block(json_exc.value)
-        assert await json_exc.value.args[0].json() == {"errorCode": "11005"}
+        assert json_exc.value.status == 403
+        assert json_exc.value.error_body == {"errorCode": "11005"}
+        assert captured_responses[-1].closed is True
 
     # 3) Подтверждённый ServicePipe 403 с медленным хвостом закрывает соединение.
     with pytest.raises(ServicePipeBlockError) as waf_exc:
@@ -1032,3 +1051,555 @@ async def test_real_aiohttp_binary_text_html_preserves_bytes_and_block_closes_re
     assert waf_exc.value.request_id == "sp-r...90ab"
     assert all(not isinstance(a, ClientResponse) for a in waf_exc.value.args)
     assert captured_responses[-1].closed is True
+
+
+# --- A-20: OperatorResponseError (ClientResponseError) & release ----------- #
+
+
+def _mock_response(
+    status: int,
+    *,
+    method: str = "GET",
+    url: str = "https://example/rest/v3/subscriber-places",
+    headers: dict[str, str] | None = None,
+    payload: object = None,
+    json_side_effect: BaseException | None = None,
+    body_bytes: bytes | None = None,
+) -> MagicMock:
+    resp = MagicMock(spec=ClientResponse)
+    resp.status = status
+    resp.ok = 200 <= status < 300
+    resp.reason = "OK" if resp.ok else f"HTTP {status}"
+    resp.method = method
+    resp.url = url
+    resp.headers = {} if headers is None else headers
+    if json_side_effect is not None:
+        resp.json = AsyncMock(side_effect=json_side_effect)
+    else:
+        resp.json = AsyncMock(return_value=payload)
+    if body_bytes is not None:
+        resp.read = AsyncMock(return_value=body_bytes)
+    return resp
+
+
+async def test_http_error_raises_sanitized_client_response_error_and_releases(
+    http_client, fake_session
+) -> None:
+    """A-20: отказ оператора даёт ClientResponseError без PII/секретов и освобождает ответ."""
+    resp = _mock_response(
+        401,
+        url="https://example/auth/v2/login/+79991112233",
+        headers={
+            "Content-Type": "application/json",
+            "Set-Cookie": "session=SECRET_COOKIE",
+        },
+        payload={"errorCode": "401", "sharedLinkMessage": "SECRET_LINK_VALUE"},
+    )
+    fake_session.get = AsyncMock(return_value=resp)
+
+    with pytest.raises(OperatorResponseError) as exc_info:
+        await http_client.get("/auth/v2/login/+79991112233")
+
+    err = exc_info.value
+    assert isinstance(err, ClientResponseError)
+    assert err.status == 401
+    assert error_status(err) == 401
+    assert is_unauthorized(err) is True
+    assert err.headers is None
+    assert err.error_body == {"errorCode": "401", "sharedLinkMessage": "SECRET_LINK_VALUE"}
+    resp.release.assert_called_once_with()
+
+    rendered = f"{err!s}\n{err!r}"
+    for forbidden in (
+        "+79991112233",
+        "EXPIRED_BEARER_TOKEN",
+        "SECRET_COOKIE",
+        "SECRET_LINK_VALUE",
+    ):
+        assert forbidden not in rendered
+    assert "/auth/v2/login/***" in rendered
+
+
+async def test_binary_error_raises_client_response_error_and_releases(
+    http_client, fake_session
+) -> None:
+    """A-20: binary-ошибка (531) поднимает ClientResponseError и сразу освобождает ответ."""
+    resp = _mock_response(
+        531,
+        url="https://example/rest/v1/forpost/cameras/1/snapshots",
+        headers={"Content-Type": "application/json"},
+    )
+    fake_session.get = AsyncMock(return_value=resp)
+
+    with pytest.raises(OperatorResponseError) as exc_info:
+        await http_client.get("/rest/v1/forpost/cameras/1/snapshots", binary=True)
+
+    assert isinstance(exc_info.value, ClientResponseError)
+    assert exc_info.value.status == 531
+    assert exc_info.value.error_body is None
+    resp.json.assert_not_awaited()
+    resp.release.assert_called_once_with()
+
+
+def test_error_status_handles_typed_and_statusless_errors() -> None:
+    """error_status извлекает статус без обращения к err.args[0]."""
+    assert error_status(OperatorResponseError(404)) == 404
+    assert error_status(ServicePipeBlockError(403)) == 403
+    assert error_status(ClientResponseError(MagicMock(), (), status=502)) == 502
+    assert error_status(ClientResponseError(MagicMock(), (), message="bad")) is None
+    assert error_status(ClientConnectionError("net")) is None
+    assert error_status(TimeoutError()) is None
+
+
+async def test_oversized_json_error_stream_is_bounded_and_released(
+    http_client, fake_session
+) -> None:
+    """Большое JSON-тело ошибки (>64 KiB) не вычитывается целиком и не ломает разбор."""
+    from aiohttp import StreamReader
+    from aiohttp.base_protocol import BaseProtocol
+    from custom_components.elektronny_gorod.http import _MAX_BLOCK_BODY_BYTES
+
+    big_payload = b'{"errorCode": "' + b"a" * (_MAX_BLOCK_BODY_BYTES + 10000) + b'"}'
+    stream = StreamReader(
+        MagicMock(spec=BaseProtocol),
+        limit=2**17,
+        loop=asyncio.get_running_loop(),
+    )
+    stream.feed_data(big_payload)
+    stream.feed_eof()
+
+    resp = _mock_response(
+        400,
+        headers={"Content-Type": "application/problem+json"},
+    )
+    resp.content = stream
+    fake_session.get = AsyncMock(return_value=resp)
+
+    with pytest.raises(OperatorResponseError) as exc_info:
+        await http_client.get("/rest/v3/subscriber-places")
+
+    assert exc_info.value.status == 400
+    assert exc_info.value.error_body is None
+    resp.release.assert_called_once_with()
+    remaining = await stream.read()
+    assert len(remaining) == len(big_payload) - _MAX_BLOCK_BODY_BYTES
+
+
+# --- A-21 / S-10: bounded retry/backoff strictly for idempotent GET -------- #
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+async def test_idempotent_get_retries_transient_5xx_and_releases_each_attempt(
+    http_client, fake_session, status: int
+) -> None:
+    """Транзиентные 502/503/504 на non-auth GET повторяются с освобождением каждого ответа."""
+    sleep_mock = AsyncMock()
+    first = _mock_response(status)
+    second = _mock_response(status)
+    ok_resp = _mock_response(200)
+    fake_session.get = AsyncMock(side_effect=[first, second, ok_resp])
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        result = await http_client.get("/rest/v3/subscriber-places")
+
+    assert result is ok_resp
+    assert fake_session.get.await_count == 3
+    first.release.assert_called_once_with()
+    second.release.assert_called_once_with()
+    ok_resp.release.assert_not_called()
+    assert sleep_mock.await_args_list == [call(0.5), call(1.0)]
+
+
+async def test_idempotent_get_stops_after_retry_budget_on_persistent_503(
+    http_client, fake_session
+) -> None:
+    """После исчерпания бюджета повторов поднимается OperatorResponseError и все ответы освобождены."""
+    sleep_mock = AsyncMock()
+    responses = [_mock_response(503) for _ in range(3)]
+    fake_session.get = AsyncMock(side_effect=responses)
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        with pytest.raises(OperatorResponseError) as exc_info:
+            await http_client.get("/rest/v3/subscriber-places")
+
+    assert exc_info.value.status == 503
+    assert fake_session.get.await_count == 3
+    assert sleep_mock.await_args_list == [call(0.5), call(1.0)]
+    for resp in responses:
+        resp.release.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    "exc_factory",
+    [
+        pytest.param(lambda: ServerDisconnectedError(), id="server-disconnected"),
+        pytest.param(lambda: ClientConnectionError("reset"), id="connection-error"),
+        pytest.param(lambda: TimeoutError(), id="timeout"),
+    ],
+)
+async def test_idempotent_get_retries_transient_transport_errors_and_recovers(
+    http_client, fake_session, exc_factory
+) -> None:
+    """Сетевой обрыв/таймаут на non-auth GET повторяется и восстанавливается."""
+    sleep_mock = AsyncMock()
+    ok_resp = _mock_response(200)
+    fake_session.get = AsyncMock(side_effect=[exc_factory(), ok_resp])
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        result = await http_client.get("/rest/v3/subscriber-places")
+
+    assert result is ok_resp
+    assert fake_session.get.await_count == 2
+    assert sleep_mock.await_args_list == [call(0.5)]
+
+
+async def test_idempotent_get_propagates_timeout_after_budget_exhausted(
+    http_client, fake_session
+) -> None:
+    """После исчерпания повторов TimeoutError пробрасывается как есть (для UpdateFailedUnreachable)."""
+    sleep_mock = AsyncMock()
+    fake_session.get = AsyncMock(side_effect=[TimeoutError(), TimeoutError(), TimeoutError()])
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        with pytest.raises(TimeoutError):
+            await http_client.get("/rest/v3/subscriber-places")
+
+    assert fake_session.get.await_count == 3
+    assert sleep_mock.await_args_list == [call(0.5), call(1.0)]
+
+
+async def test_binary_get_retries_503_and_mid_read_disconnect(
+    http_client, fake_session
+) -> None:
+    """Binary GET повторяет 503 и усечённое тело (ClientPayloadError), освобождая/закрывая ответы."""
+    sleep_mock = AsyncMock()
+    first_503 = _mock_response(503)
+    broken_ok = _mock_response(200)
+    broken_ok.read = AsyncMock(
+        side_effect=ClientPayloadError("Response payload is not completed")
+    )
+    good_ok = _mock_response(200, body_bytes=b"\xff\xd8jpeg")
+    fake_session.get = AsyncMock(side_effect=[first_503, broken_ok, good_ok])
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        data = await http_client.get("/rest/v1/forpost/cameras/1/snapshots", binary=True)
+
+    assert data == b"\xff\xd8jpeg"
+    assert fake_session.get.await_count == 3
+    first_503.release.assert_called_once_with()
+    broken_ok.close.assert_called_once_with()
+    assert sleep_mock.await_args_list == [call(0.5), call(1.0)]
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 429, 500, 531])
+async def test_non_transient_statuses_are_never_retried(
+    http_client, fake_session, status: int
+) -> None:
+    """4xx, 500 (архив 11005) и 531 (снимок busy) не повторяются никогда."""
+    sleep_mock = AsyncMock()
+    resp = _mock_response(status)
+    fake_session.get = AsyncMock(return_value=resp)
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        with pytest.raises(OperatorResponseError) as exc_info:
+            await http_client.get(
+                "/rest/v1/forpost/cameras/1/snapshots", binary=(status == 531)
+            )
+
+    assert exc_info.value.status == status
+    assert fake_session.get.await_count == 1
+    sleep_mock.assert_not_awaited()
+    resp.release.assert_called_once_with()
+
+
+async def test_servicepipe_block_on_503_is_never_retried(
+    http_client, fake_session
+) -> None:
+    """ServicePipe WAF (даже со статусом 503) прерывается сразу без повторов."""
+    sleep_mock = AsyncMock()
+    html = (_FIXTURES / "servicepipe_shape1.html").read_bytes()
+    resp = _html_response(503, html)
+    fake_session.get = AsyncMock(return_value=resp)
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        with pytest.raises(ServicePipeBlockError):
+            await http_client.get("/rest/v3/subscriber-places")
+
+    assert fake_session.get.await_count == 1
+    sleep_mock.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("method", "endpoint", "data"),
+    [
+        pytest.param(
+            "POST",
+            "/rest/v1/places/1/accesscontrols/2/actions",
+            '{"name": "accessControlOpen"}',
+            id="post-open-lock",
+        ),
+        pytest.param(
+            "DELETE",
+            "/api/mh-temp-pass/mobile/v1/rest/v1/temp-passes/7",
+            '{"placeId": 1}',
+            id="delete-temp-pass",
+        ),
+        pytest.param("GET", "/auth/v2/login/9990000000", None, id="get-auth-login"),
+        pytest.param(
+            "POST", "/auth/v2/confirmation/9990000000", "{}", id="post-auth-sms"
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "failure_kind",
+    ["http_503", "timeout"],
+)
+async def test_non_idempotent_and_auth_requests_are_never_retried(
+    http_client,
+    fake_session,
+    method: str,
+    endpoint: str,
+    data: str | None,
+    failure_kind: str,
+) -> None:
+    """POST, DELETE и /auth/* никогда не повторяются ни на 503, ни на таймауте."""
+    sleep_mock = AsyncMock()
+    if failure_kind == "http_503":
+        resp = _mock_response(503, method=method)
+        mock_call = AsyncMock(return_value=resp)
+        expected_exc: type[BaseException] = OperatorResponseError
+    else:
+        resp = None
+        mock_call = AsyncMock(side_effect=TimeoutError())
+        expected_exc = TimeoutError
+
+    setattr(fake_session, method.lower(), mock_call)
+
+    with patch("asyncio.sleep", new=sleep_mock):
+        with pytest.raises(expected_exc):
+            if method == "GET":
+                await http_client.get(endpoint)
+            elif method == "POST":
+                await http_client.post(endpoint, data)
+            else:
+                await http_client.delete(endpoint, data)
+
+    assert mock_call.await_count == 1
+    sleep_mock.assert_not_awaited()
+    if resp is not None:
+        resp.release.assert_called_once_with()
+
+
+async def test_cancelled_error_during_retry_backoff_is_not_swallowed(
+    http_client, fake_session
+) -> None:
+    """Отмена задачи во время retry-паузы пробрасывается немедленно."""
+    first = _mock_response(503)
+    fake_session.get = AsyncMock(return_value=first)
+
+    with patch("asyncio.sleep", new=AsyncMock(side_effect=asyncio.CancelledError())):
+        with pytest.raises(asyncio.CancelledError):
+            await http_client.get("/rest/v3/subscriber-places")
+
+    assert fake_session.get.await_count == 1
+    first.release.assert_called_once_with()
+
+
+# --- Round-1 review regressions: S-39 reason, CancelledError pool slot, truncated WAF --- #
+
+
+async def test_raw_http_reason_never_leaks_into_logs_or_exception(
+    http_client, fake_session, caplog
+) -> None:
+    """S-39: сырой server `reason` не попадает в debug-логи, str/repr и traceback."""
+    secret_reason = "SECRET-REASON-DO-NOT-LOG"
+    caplog.set_level(logging.DEBUG)
+
+    ok_resp = _mock_response(200)
+    ok_resp.reason = secret_reason
+    fake_session.get = AsyncMock(return_value=ok_resp)
+    await http_client.get("/rest/v3/subscriber-places")
+
+    err_resp = _mock_response(
+        500,
+        headers={"Content-Type": "application/json"},
+        payload={"errorCode": "500"},
+    )
+    err_resp.reason = secret_reason
+    fake_session.get = AsyncMock(return_value=err_resp)
+
+    with pytest.raises(OperatorResponseError) as exc_info:
+        await http_client.get("/rest/v3/subscriber-places")
+
+    err = exc_info.value
+    formatted_tb = "".join(traceback.format_exception(err))
+    assert err.message == ""
+    assert secret_reason not in caplog.text
+    assert secret_reason not in str(err)
+    assert secret_reason not in repr(err)
+    assert secret_reason not in formatted_tb
+
+
+async def test_text_plain_json_error_body_is_parsed_and_plain_text_degrades(
+    http_client, fake_session
+) -> None:
+    """`text/plain` с JSON-отказом разбирается (A-151), обычный текст даёт None."""
+    from aiohttp import StreamReader
+    from aiohttp.base_protocol import BaseProtocol
+
+    json_stream = StreamReader(
+        MagicMock(spec=BaseProtocol),
+        limit=2**16,
+        loop=asyncio.get_running_loop(),
+    )
+    json_stream.feed_data(b'{"errorCode": "3001"}')
+    json_stream.feed_eof()
+    json_resp = _mock_response(406, headers={"Content-Type": "text/plain; charset=utf-8"})
+    json_resp.content = json_stream
+    fake_session.post = AsyncMock(return_value=json_resp)
+
+    with pytest.raises(OperatorResponseError) as exc_json:
+        await http_client.post("/auth/v3/auth/9990000001/confirmation", "{}")
+
+    assert exc_json.value.error_body == {"errorCode": "3001"}
+    json_resp.release.assert_called_once_with()
+
+    plain_stream = StreamReader(
+        MagicMock(spec=BaseProtocol),
+        limit=2**16,
+        loop=asyncio.get_running_loop(),
+    )
+    plain_stream.feed_data(b"Unauthorized")
+    plain_stream.feed_eof()
+    plain_resp = _mock_response(401, headers={"Content-Type": "text/plain"})
+    plain_resp.content = plain_stream
+    fake_session.post = AsyncMock(return_value=plain_resp)
+
+    with pytest.raises(OperatorResponseError) as exc_plain:
+        await http_client.post("/api/mh-auth/mobile/v1/guests/link", None)
+
+    assert exc_plain.value.status == 401
+    assert exc_plain.value.error_body is None
+    plain_resp.release.assert_called_once_with()
+
+
+@pytest.mark.parametrize("binary", [False, True], ids=["rest", "binary"])
+async def test_real_aiohttp_cancelled_waf_read_closes_response_and_frees_pool_slot(
+    hass, monkeypatch, aiohttp_server, socket_enabled, binary: bool
+) -> None:
+    """Отмена во время зависшего чтения HTML-тела закрывает response и освобождает слот пула."""
+    from aiohttp import web
+
+    chunk_sent = asyncio.Event()
+    release_server = asyncio.Event()
+
+    async def handle_stall(request: web.Request) -> web.StreamResponse:
+        resp = web.StreamResponse(
+            status=200,
+            headers={"Content-Type": "text/html; charset=utf-8"},
+        )
+        await resp.prepare(request)
+        await resp.write(b"<html><body>waiting")
+        chunk_sent.set()
+        try:
+            await asyncio.wait_for(release_server.wait(), timeout=5)
+        except (TimeoutError, asyncio.CancelledError):
+            pass
+        return resp
+
+    async def handle_ok(request: web.Request) -> web.Response:
+        return web.Response(status=200, content_type="application/json", body=b'{"ok":true}')
+
+    app = web.Application()
+    app.router.add_get("/stall", handle_stall)
+    app.router.add_get("/ok", handle_ok)
+    server = await aiohttp_server(app)
+
+    captured: list[ClientResponse] = []
+    async with ClientSession(connector=TCPConnector(limit=1)) as session:
+        orig_get = session.get
+
+        async def _tracked_get(url, **kwargs):
+            resp = await orig_get(url, **kwargs)
+            captured.append(resp)
+            return resp
+
+        monkeypatch.setattr(session, "get", _tracked_get)
+        monkeypatch.setattr(
+            "custom_components.elektronny_gorod.http.async_get_clientsession",
+            lambda _hass: session,
+        )
+        ua = MagicMock()
+        ua.__str__ = lambda self: "test-ua"
+        client = HTTP(hass, ua, access_token="T", refresh_token=None, operator="1")
+        client._base_url = str(server.make_url("")).rstrip("/")
+
+        task = asyncio.create_task(client.get("/stall", binary=binary))
+        await asyncio.wait_for(chunk_sent.wait(), timeout=2)
+        await asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert len(captured) == 1
+        assert captured[0].closed is True
+
+        # Единственный слот 1-slot коннектора должен освободиться немедленно.
+        async with asyncio.timeout(2):
+            ok_result = await client.get("/ok")
+        assert isinstance(ok_result, ClientResponse)
+        assert await ok_result.json() == {"ok": True}
+        release_server.set()
+
+
+@pytest.mark.parametrize("binary", [False, True], ids=["rest", "binary"])
+async def test_real_aiohttp_truncated_503_waf_html_raises_servicepipe_in_one_get(
+    hass, monkeypatch, socket_enabled, binary: bool
+) -> None:
+    """Усечённый 503 text/html ServicePipe (разрыв до Content-Length) даёт ServicePipeBlockError за 1 GET."""
+    html = (_FIXTURES / "servicepipe_shape1.html").read_bytes()
+    declared_len = len(html) + 100
+    request_count = 0
+
+    async def _handle_client(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        nonlocal request_count
+        request_count += 1
+        await reader.readuntil(b"\r\n\r\n")
+        head = (
+            b"HTTP/1.1 503 Service Unavailable\r\n"
+            b"Content-Type: text/html; charset=utf-8\r\n"
+            + f"Content-Length: {declared_len}\r\n".encode("ascii")
+            + b"Connection: close\r\n\r\n"
+        )
+        writer.write(head + html)
+        await writer.drain()
+        writer.close()
+        await writer.wait_closed()
+
+    tcp_server = await asyncio.start_server(_handle_client, "127.0.0.1", 0)
+    port = tcp_server.sockets[0].getsockname()[1]
+    sleep_mock = AsyncMock()
+    try:
+        async with ClientSession() as session:
+            monkeypatch.setattr(
+                "custom_components.elektronny_gorod.http.async_get_clientsession",
+                lambda _hass: session,
+            )
+            ua = MagicMock()
+            ua.__str__ = lambda self: "test-ua"
+            client = HTTP(hass, ua, access_token="T", refresh_token=None, operator="1")
+            client._base_url = f"http://127.0.0.1:{port}"
+
+            with patch("asyncio.sleep", new=sleep_mock):
+                with pytest.raises(ServicePipeBlockError) as exc_info:
+                    await client.get("/rest/v3/subscriber-places", binary=binary)
+
+        assert exc_info.value.status == 503
+        assert exc_info.value.request_id == "sp-r...90ab"
+        assert request_count == 1
+        sleep_mock.assert_not_awaited()
+    finally:
+        tcp_server.close()
+        await tcp_server.wait_closed()
