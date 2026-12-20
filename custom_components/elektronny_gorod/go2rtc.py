@@ -388,8 +388,7 @@ async def _check_go2rtc_streams_writable(
             if resp.status == 401:
                 return Go2RtcValidationResult(False, "go2rtc_auth_failed", rtsp_host)
             if resp.status not in (200, 201, 204):
-                body = await resp.text()
-                LOGGER.debug("go2rtc streams check failed: %s %s", resp.status, body)
+                LOGGER.debug("go2rtc streams check failed: HTTP %s", resp.status)
                 return Go2RtcValidationResult(False, "go2rtc_streams_api_failed", rtsp_host)
     except ClientError:
         return Go2RtcValidationResult(False, "go2rtc_streams_api_failed", rtsp_host)
@@ -471,10 +470,9 @@ async def cleanup_go2rtc_stream(
             # 404 ok (already gone), 200/204 ok
             if resp.status in (200, 204, 404):
                 return
-            body = await resp.text()
-            LOGGER.debug("go2rtc cleanup failed: %s %s", resp.status, body)
+            LOGGER.debug("go2rtc cleanup failed: HTTP %s", resp.status)
     except ClientError as err:
-        LOGGER.debug("go2rtc cleanup request failed: %s", err)
+        LOGGER.debug("go2rtc cleanup request failed: %s", type(err).__name__)
     except TimeoutError:
         LOGGER.debug("go2rtc cleanup timed out after %ss", _STREAM_API_TIMEOUT.total)
 
