@@ -108,8 +108,8 @@ CONF_FCM_CREDENTIALS: Final = "fcm_credentials"
 OPERATOR_ID_ELEKTRONNY_GOROD: Final = 1
 
 APP_VERSION: Final = {
-    "name": "9.12.0",
-    "code": "91200000"
+    "name": "9.13.0",
+    "code": "91300000"
 }
 
 ANDROID_OS_VER: Final = "16"
