@@ -22,7 +22,7 @@ Date: 2026-12-26. Scope: «Умный Дом.ру» (`com.ertelecom.smarthome`),
 | Base APK SHA-256 | `fef18710e71b581c105116ca581356c1d04654312c57d4e9155ba3ad56255937` | локальный `shasum -a 256` |
 | Подписант SHA-256 | `3cadb6065430b94ec436dfac6b13b0f2714019354f7015439cb5d814f430980d` | `apk-cert.py`; совпал с 9.12.0 (и с эталоном 9.3.0 / 9.9.0) |
 
-Оригинал сохранён локально в `research/apk/umnydom-9.13.0-original.xapk` (gitignored). Эталон — `umnydom-9.12.0-original.xapk` из той же директории (base APK SHA-256 `7bc557fed3ab224be3d260222862ea32724a8508e94c2871c29812bb56fb2248`). Декомпиляция выполнялась во временном каталоге вне репозитория; из пакета ничего не исполнялось.
+Источник файла: APKPure, `https://d-ru.apkpure.net/b/XAPK/com.ertelecom.smarthome?version=latest` (HTTP 200 без CAPTCHA; ссылка `latest` изменчива — идентичность файла задают хеши и подписанный манифест выше). Оригинал сохранён локально в `research/apk/umnydom-9.13.0-original.xapk` (gitignored). Эталон — `umnydom-9.12.0-original.xapk` из той же директории (base APK SHA-256 `7bc557fed3ab224be3d260222862ea32724a8508e94c2871c29812bb56fb2248`). Декомпиляция выполнялась во временном каталоге вне репозитория; из пакета ничего не исполнялось.
 
 После распаковки обоих контейнеров проверены base APK 9.12.0 и 9.13.0, затем base APK и оба сплита 9.13.0:
 

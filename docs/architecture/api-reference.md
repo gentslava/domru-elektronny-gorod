@@ -1,4 +1,4 @@
-Status: Active Owner: Reverse Engineer Agent + HA Expert Agent Last reviewed: 2026-12-07 (бренд записи NTK/ERTH, A-156; HAR 9.11.0 `sms-wrong-code` и `screens-neighbors`; static APK diff 9.11.0 → 9.12.0 — 2026-11-27; static «Умный Дом.ру» 9.9.0 → 9.12.0 — 2026-12-01)
+Status: Active Owner: Reverse Engineer Agent + HA Expert Agent Last reviewed: 2026-12-26 (static APK diff 9.12.0 → 9.13.0 для «Мой Дом» и «Умный Дом.ру» — 2026-12-26; бренд записи NTK/ERTH, A-156; HAR 9.11.0 `sms-wrong-code` и `screens-neighbors`)
 
 Source files:
 - `custom_components/elektronny_gorod/api.py` (текущая реализация)
