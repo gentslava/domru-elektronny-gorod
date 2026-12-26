@@ -136,6 +136,18 @@ jobs:
           pip install "$GO2RTC_REQ"
           python -c 'import go2rtc_client'
 
+      # `home-assistant-bluetooth` объявляет `habluetooth>=4.0` без верхней границы,
+      # а точный пин ядра лежит в manifest интеграции `bluetooth`. Мажорный релиз
+      # `habluetooth` 10.x удалил `habluetooth.util.recover_adapter`, который патчит
+      # autouse-фикстура PHC, роняя все тесты на setup. Ставим пин из `bluetooth`
+      # установленного ядра — как для PyAV и go2rtc-client; уходит вместе с обходом PHC.
+      - name: Install habluetooth pinned by HA bluetooth
+        run: |
+          BT_REQ=$(python -c 'import importlib.util, json, pathlib; m = pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent / "components/bluetooth/manifest.json"; print(next(r for r in json.loads(m.read_text())["requirements"] if r.startswith("habluetooth==")))')
+          echo "habluetooth из manifest bluetooth: $BT_REQ"
+          pip install "$BT_REQ"
+          python -c 'import habluetooth.util; assert hasattr(habluetooth.util, "recover_adapter")'
+
       # Обход PHC 0.13.375 на ядре 2026.12, только то, без чего suite не
       # стартует. Плагин PHC грузится раньше conftest, поэтому обход выполняется
       # до запуска pytest в том же процессе, а не в тестах. Оба обхода уходят,
