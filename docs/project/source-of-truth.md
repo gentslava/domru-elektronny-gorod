@@ -44,8 +44,8 @@ Quality gates:
 | UI flow steps | [`config_flow.py:65-365`](../../custom_components/elektronny_gorod/config_flow.py#L65-L365) | разработчик | HA UI |
 | Options flow | [`config_flow.py:374-421`](../../custom_components/elektronny_gorod/config_flow.py#L374-L421) | разработчик | HA UI |
 | API base URL | [`const.py:7`](../../custom_components/elektronny_gorod/const.py#L7) | разработчик | `http.py` |
-| App emulation версии | [`const.py:APP_VERSION`](../../custom_components/elektronny_gorod/const.py#L98) | разработчик | `user_agent.py` |
-| Android device pool | [`const.py:ANDROID_DEVICES`](../../custom_components/elektronny_gorod/const.py#L105) | разработчик | `user_agent.py` |
+| App emulation версии | [`const.py:APP_VERSION`](../../custom_components/elektronny_gorod/const.py#L110) | разработчик | `user_agent.py` |
+| Android device pool | [`const.py:ANDROID_DEVICES`](../../custom_components/elektronny_gorod/const.py#L117) | разработчик | `user_agent.py` |
 | Coordinator state | `ElektronnyGorodUpdateCoordinator.data` | `_async_update_data` | все `CoordinatorEntity` |
 | Cameras/Locks/Balances данные | runtime snapshot в `coordinator.data` | API → coordinator | entity setup/update |
 | go2rtc config (runtime) | `entry.options` и `entry.data` | OptionsFlow → entry | `go2rtc.py:read_go2rtc_entry_settings` для публикации потоков, `go2rtc.py:read_go2rtc_call_settings` для камеры вызова и SIP |
