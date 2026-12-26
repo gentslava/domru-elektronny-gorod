@@ -26,7 +26,12 @@
 - [Главная: домофон Дом.ру и Электронного города в Home Assistant](%SITE_URL%): возможности, демонстрация карточки вызова, готовые сценарии, мастер установки, совместимость, FAQ.
 - [Домофон Дом.ру в Home Assistant](%SITE_URL%domru/): подключение аккаунта «Умный Дом.ру», возможности, готовые сценарии, установка, FAQ.
 - [Домофон Электронного города в Home Assistant](%SITE_URL%elektronny-gorod/): подключение аккаунта «Мой Дом» (Новотелеком), возможности, готовые сценарии, установка, FAQ.
+- [Возможности интеграции в Home Assistant](%SITE_URL%features/): все 12 возможностей с описаниями, путями в Home Assistant и инструкциями.
 - [Готовые сценарии для домофона](%SITE_URL%scenarios/): все сценарии со ссылками на их страницы.
+
+## Возможности
+
+%FEATURES%
 
 ## Сценарии
 
@@ -34,8 +39,9 @@
 
 ## Документация
 
-- [README](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.md): установка, настройка, go2rtc, событие звонка, двусторонний звук, история, архив камер, примеры автоматизаций.
-- [README на английском](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.en_EN.md)
+- [README](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.md): краткий обзор, быстрая установка и навигация по возможностям.
+- [Полное руководство (RU)](https://github.com/gentslava/domru-elektronny-gorod/blob/master/docs/guides/ru.md): настройка, go2rtc, событие звонка, двусторонний звук, история, архив камер, приглашения, временный доступ и примеры автоматизаций.
+- [Full Guide (EN)](https://github.com/gentslava/domru-elektronny-gorod/blob/master/docs/guides/en.md) и [README на английском](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.en_EN.md)
 - [Releases](https://github.com/gentslava/domru-elektronny-gorod/releases): версии и release notes.
 - [Changelog](https://github.com/gentslava/domru-elektronny-gorod/blob/master/CHANGELOG.md)
 - [Issues](https://github.com/gentslava/domru-elektronny-gorod/issues): ошибки и вопросы.

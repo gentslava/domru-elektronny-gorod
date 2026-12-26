@@ -3,6 +3,7 @@
 // docs/seo.md, порядок действий при смене домена — в docs/sync.md.
 
 import { AUTOMATIONS } from "../src/data/automations";
+import { FEATURES } from "../src/data/features";
 
 /**
  * Абсолютный адрес публикации, всегда со слешем на конце. От него строятся
@@ -51,6 +52,9 @@ export const DESCRIPTION_MAX = 180;
 /** Раздел страниц сценариев: хаб и страница на каждый сценарий. */
 export const SCENARIOS_PATH = "scenarios/";
 
+/** Раздел страниц возможностей: хаб и страница на каждую возможность. */
+export const FEATURES_PATH = "features/";
+
 /**
  * Страницы сценариев — по одной на каждую запись src/data/automations.ts,
  * плюс хаб со списком. Новый сценарий в данных — новая страница в сборке и
@@ -62,6 +66,20 @@ const SCENARIO_PAGES: readonly SitePage[] = [
     id: `scenario-${recipe.id}`,
     path: `${SCENARIOS_PATH}${recipe.id}/`,
     file: `${SCENARIOS_PATH}${recipe.id}/index.html`,
+    generated: true,
+  })),
+];
+
+/**
+ * Страницы возможностей — по одной на каждую запись src/data/features.ts,
+ * плюс хаб со списком по категориям.
+ */
+const FEATURE_PAGES: readonly SitePage[] = [
+  { id: "features", path: FEATURES_PATH, file: `${FEATURES_PATH}index.html`, generated: true },
+  ...FEATURES.map((feature) => ({
+    id: `feature-${feature.id}`,
+    path: `${FEATURES_PATH}${feature.id}/`,
+    file: `${FEATURES_PATH}${feature.id}/index.html`,
     generated: true,
   })),
 ];
@@ -79,6 +97,7 @@ export const PAGES: readonly SitePage[] = [
     path: "elektronny-gorod/",
     file: "elektronny-gorod/index.html",
   },
+  ...FEATURE_PAGES,
   ...SCENARIO_PAGES,
 ];
 

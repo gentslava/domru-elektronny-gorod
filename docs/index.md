@@ -89,11 +89,11 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 
 ## Уведомления домофона
 
-[Настройка экрана вызова](features/intercom-two-way-audio/call-screen-setup.md) описывает установку шаблонов на несколько дверей и телефонов. В [README](../README.md) приведены отдельные примеры для уведомлений и Яндекс Станции.
+[Настройка экрана вызова](features/intercom-two-way-audio/call-screen-setup.md) описывает установку шаблонов на несколько дверей и телефонов. В [полном руководстве](guides/ru.md) приведены отдельные примеры для уведомлений и Яндекс Станции.
 
 ## Где не AIDD-документация
 
-- Пользовательская документация: [`../../README.md`](../README.md), [`../../README.en_EN.md`](../README.en_EN.md), заметки релиза [`releases/5.0.0.md`](releases/5.0.0.md) и [`CHANGELOG.md`](../CHANGELOG.md).
+- Пользовательская документация: [`../../README.md`](../README.md), [`../../README.en_EN.md`](../README.en_EN.md), полные руководства [`guides/ru.md`](guides/ru.md) / [`guides/en.md`](guides/en.md), заметки релиза [`releases/5.0.0.md`](releases/5.0.0.md) и [`CHANGELOG.md`](../CHANGELOG.md).
 - HACS: [`../../hacs.json`](../hacs.json), [`../../info.md`](../info.md).
 - CI: [`../../.github/workflows/`](../.github/workflows/).
 

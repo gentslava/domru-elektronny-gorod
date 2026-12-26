@@ -35,12 +35,12 @@ describe("библиотека автоматизаций", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  // Тот же рецепт — «Пример 3» README: правка в одном месте без другого
-  // оставила бы на сайте и в README разный код.
-  it("YAML Яндекс Станции совпадает с «Примером 3» README", () => {
-    const readme = readFileSync(fileURLToPath(new URL("../../README.md", import.meta.url)), "utf8");
+  // Тот же рецепт — «Пример 3» руководства (docs/guides/ru.md): правка в одном
+  // месте без другого оставила бы на сайте и в руководстве разный код.
+  it("YAML Яндекс Станции совпадает с «Примером 3» руководства (docs/guides/ru.md)", () => {
+    const guide = readFileSync(fileURLToPath(new URL("../../docs/guides/ru.md", import.meta.url)), "utf8");
     const station = AUTOMATIONS.find((r) => r.id === "yandex-station")!;
-    const blocks = [...readme.matchAll(/```yaml\n([\s\S]*?)\n```/g)].map((match) => match[1]);
+    const blocks = [...guide.matchAll(/```yaml\n([\s\S]*?)\n```/g)].map((match) => match[1]);
     expect(blocks).toContain(station.yaml);
   });
 
