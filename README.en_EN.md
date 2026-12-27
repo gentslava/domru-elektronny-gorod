@@ -80,10 +80,10 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 | `camera` | Intercom, gate, yard, neighbouring-entrance cameras + `camera.intercom_call` (when go2rtc is enabled) | Live video, notification snapshots, and guest video+audio during an active call (browser mic runs separately over HA WebSocket) |
 | `lock` | Entrance door, gate, and barrier locks | Unlock from dashboards, widgets, notifications, or voice; stops ringing on panel |
 | `event` | `event.<door>_doorbell_call` (`ring` / `ended`), call history, motion events | Instant doorbell automations and missed-call tracking |
-| `sensor` / `binary_sensor` | Balance, days to block, blocked status, call state, published RTSP streams | Payment reminders, active call state, and external RTSP diagnostics |
+| `sensor` / `binary_sensor` | Balance, days to block, blocked status, call state, intercom emergency code, published RTSP streams | Payment reminders, active call state, backup keypad PIN, and external RTSP diagnostics |
 | `switch` | Do Not Disturb master toggle, no intercom calls, no management calls | Nighttime silence schedules or bedside mute button |
 | **Lovelace cards** | `custom:eg-intercom-call-card` and `custom:eg-event-history-card` | Served by the integration — add `/elektronny_gorod_static/eg-intercom-call-card.js` once as a JavaScript Module in Lovelace resources (loads both cards) |
-| **Actions (services)** | `elektronny_gorod.answer`, `hangup`, `create_home_invite`, `*_temporary_access` | Scripted call answering/hangup, family invites, and guest door links |
+| **Actions (services)** | `elektronny_gorod.answer`, `hangup`, `create_home_invite`, `*_temporary_access`, `get_temporal_code` | Scripted call answering/hangup, family invites, guest door links, and emergency intercom keypad code |
 | **Media Source** | `Дом.ру и Электронный город` archive source | Browse and scrub motion clips by place, camera, and day in Media Browser |
 
 ---
@@ -169,7 +169,7 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
 | **[Doorbell (FCM) & Automations](docs/guides/en.md#doorbell-call-event-fcm-push-and-automations)** | Examples 1–3, balance reminders, event attributes, Companion duplicate troubleshooting |
 | **[Two-Way Audio & Call Card](docs/guides/en.md#call-screen-card)** | `custom:eg-intercom-call-card` layouts, HTTPS requirements, tablet & mobile blueprints |
 | **[Event History & Camera Archive](docs/guides/en.md#event-history)** | `custom:eg-event-history-card`, Media Browser archive, 14/7-day retention |
-| **[Home Invites & Temporary Access](docs/guides/en.md#home-invitation)** | `create_home_invite`, `*_temporary_access`, admin restrictions & debug-log privacy notes |
+| **[Home Invites, Temporary Access & Emergency Code](docs/guides/en.md#home-invitation)** | `create_home_invite`, `*_temporary_access`, [`get_temporal_code`](docs/guides/en.md#emergency-intercom-code), permissions & debug-log privacy notes |
 | **[Releases & Changelog](docs/releases/5.0.0.md)** | [5.0.0 release notes](docs/releases/5.0.0.md) (RU), [version highlights](docs/guides/en.md#release-highlights), and [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---

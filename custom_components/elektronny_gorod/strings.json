@@ -194,6 +194,20 @@
           "ended": "Ended",
           "error": "Error"
         }
+      },
+      "emergency_code": {
+        "name": "Emergency code",
+        "state_attributes": {
+          "panel_type": {
+            "name": "Panel type"
+          },
+          "code_updated_at": {
+            "name": "Operator update time"
+          },
+          "fetched_at": {
+            "name": "Last checked"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -340,6 +354,16 @@
           "description": "The id of the issued link, from List temporary access."
         }
       }
+    },
+    "get_temporal_code": {
+      "name": "Get emergency door code",
+      "description": "Fetch the intercom emergency keypad code from the operator on demand, update the intercom Emergency code sensor state (preserved by RestoreSensor and recorded by Recorder), and return it to the caller. Despite the operator calling it temporary, this code typically stays valid for months and opens the door without authentication. The integration does not write the code into its logs or diagnostics export, while capturing response_variable retains it in HA traces and websocket_api debug logging can record Developer Tools responses.",
+      "fields": {
+        "entity_id": {
+          "name": "Intercom lock",
+          "description": "The intercom lock entity to fetch the emergency code for."
+        }
+      }
     }
   },
   "exceptions": {
@@ -405,6 +429,15 @@
     },
     "fcm_listener_not_stopped": {
       "message": "The doorbell push receiver did not stop, so the entry was not unloaded. Restart Home Assistant."
+    },
+    "temporal_code_not_a_lock": {
+      "message": "Pick a Dom.ru / Elektronny Gorod intercom lock entity."
+    },
+    "temporal_code_unavailable": {
+      "message": "No emergency code is available for this intercom."
+    },
+    "temporal_code_request_failed": {
+      "message": "Failed to fetch the emergency code from the operator. Check the connection and try again."
     }
   }
 }

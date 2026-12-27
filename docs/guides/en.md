@@ -111,6 +111,7 @@ External publishing is opt-in and off by default: permanently running streams lo
 - **Camera recordings archive in the media browser** — browse motion events by day and play clips with seeking (see [the section below](#camera-archive-in-the-media-browser)).
 - **Home invitation** — the `create_home_invite` action returns a link that makes a family member or a guest a user of the address (see [below](#home-invitation)).
 - **Temporary access by link** — `create_temporary_access` / `list_temporary_access` / `revoke_temporary_access`: one-off access to selected doors with a lifetime (see [below](#temporary-access-by-link)).
+- **Emergency intercom code** — a cached `sensor.<intercom>_emergency_code` entity on each intercom device plus the on-demand `get_temporal_code` action (see [below](#emergency-intercom-code)).
 - Account health: balance, days until blocking and blocked status.
 - Do-not-disturb controls for intercom and management-company calls.
 
@@ -736,6 +737,26 @@ Then `{{ pass.message }}` can be forwarded to the guest and `{{ pass.expires_at 
 - All three actions are **administrator-only**: they open physical doors. Not callable from automations; a script run by an administrator works.
 - The integration neither stores nor logs the link, and it is not in entity state or the list either. It does land in the script trace if you capture the response in `response_variable`, and in `home-assistant.log` if debug logging is on.
 - **The operator provisions the "Temporary access" service on the address.** Until then, create returns a clear "service not connected" refusal. Reads and revoke are confirmed by a live request; create itself is taken from the app code and will be confirmed by the first user who has the service.
+
+## Emergency intercom code
+
+Each intercom device exposes an **Emergency code** sensor (`sensor.<intercom>_emergency_code`, backed by `RestoreSensor`) with attributes `panel_type` (panel type, e.g. `BEWARD`, or `null`; also shown as Hardware / `hw_version` on the intercom device card), `code_updated_at` (when the operator last rotated it, or `null`), and `fetched_at` (last check timestamp). In addition, the `elektronny_gorod.get_temporal_code` action (`SupportsResponse.ONLY`) queries the operator on demand:
+
+```yaml
+action: elektronny_gorod.get_temporal_code
+data:
+  entity_id: lock.YOUR_INTERCOM
+response_variable: door_code
+```
+
+The action response contains `code` (the keypad digits), `type` (`string | null`), and `update_date` (`string | null`), and immediately updates the matching intercom's `Emergency code` sensor cache without making a second request. Useful as a fallback in automations — for example, sending the code in a notification when remote `lock.unlock` fails.
+
+**What to know.**
+
+- **No 5-minute background polling.** The sensor restores its cached value across Home Assistant restarts via `RestoreSensor` and makes zero network requests on startup while the cache is fresh (under 7 days). On first setup or once 7 days elapse, a single staggered request runs per intercom; doors without a code (such as barriers) are negatively cached as `unknown` for 7 days. Transient network failures preserve any previously cached code and retry after 1 hour. You can force an immediate refresh at any time via `homeassistant.update_entity` or `elektronny_gorod.get_temporal_code`.
+- **Long-lived, not single-use.** Despite the operator endpoint name (`temporal-codes`), the code remains valid for months and physically unlocks the building entrance. Do not share it with strangers or display it on public dashboards.
+- **Permissions.** Because all household members see the emergency code in the operator app, `get_temporal_code` is not administrator-only: it is available to household users who have `POLICY_CONTROL` on the selected lock (granted by default to standard HA users) and to automations. Users without lock control permission (e.g. `read-only`) are rejected with `Unauthorized`.
+- **Privacy.** The integration never writes the code into its logs or diagnostics export (`diagnostics.py`). The sensor state itself is stored in Home Assistant (`RestoreSensor` / Recorder); capturing the action response in `response_variable` stores it in HA traces, and enabling `websocket_api: debug` logging records Developer Tools responses in `home-assistant.log`.
 
 ## Removal
 

@@ -1,7 +1,8 @@
-Status: Active Owner: Reverse Engineer Agent + HA Expert Agent Last reviewed: 2026-12-26 (static APK diff 9.12.0 → 9.13.0 для «Мой Дом» и «Умный Дом.ру» — 2026-12-26; бренд записи NTK/ERTH, A-156; HAR 9.11.0 `sms-wrong-code` и `screens-neighbors`)
+Status: Active Owner: Reverse Engineer Agent + HA Expert Agent Last reviewed: 2026-12-27 (`GET /rest/v1/temporal-codes` live-verified + APK 9.13.0 `c2c`/`k2c`/`DOMOFON_TEMPORAL_CODE`; 2026-12-26: static APK diff 9.12.0 → 9.13.0 для «Мой Дом» и «Умный Дом.ру»; бренд записи NTK/ERTH, A-156; HAR 9.11.0 `sms-wrong-code` и `screens-neighbors`)
 
 Source files:
 - `custom_components/elektronny_gorod/api.py` (текущая реализация)
+- `custom_components/elektronny_gorod/temporal_code.py` (`GET /rest/v1/temporal-codes`)
 - `custom_components/elektronny_gorod/http.py` (headers, user-agent)
 - `custom_components/elektronny_gorod/const.py` (BASE_API_URL, APP_VERSION)
 - `custom_components/elektronny_gorod/user_agent.py` (формат UA)
@@ -814,6 +815,26 @@ HAR 9.11.0, 2026-10-26: подтверждено для камеры, котор
 ### `POST /rest/v1/places/{place_id}/accesscontrols/{ac_id}[/entrances/{e_id}]/actions`
 
 Открыть домофон. Body: `{"name": "accessControlOpen"}`. У нас реализован — [`api.py:open_lock`](../../custom_components/elektronny_gorod/api.py#L392).
+
+### `GET /rest/v1/temporal-codes` (APK 9.13.0 + live-verified 2026-12-27)
+
+Аварийный код для клавиатуры домофона (в UI приложения: *«Домофон недоступен. Используйте разовый код доступа на домофоне, чтобы открыть дверь»*). Одинаково реализован в «Мой Дом» и «Умный Дом.ру» 9.13.0 (`defpackage.c2c` / `k2c`).
+
+- **Query:** `accessControlIds=<ac_id>` (приложение шлёт один `ac_id`; живой пробой подтверждено, что сервер также принимает список через запятую). Стандартные заголовки (`Authorization`, `User-Agent`, `Operator`), без `X-Payment-PlaceId`.
+- **Ответ (`200`, голый JSON-массив, без обёртки `data`):**
+  ```json
+  [
+    {
+      "accessControlId": 12345,
+      "code": "<5-digit code>",
+      "type": "BEWARD",
+      "updateDate": "YYYY-MM-DD HH:MM:SS.ffffff"
+    }
+  ]
+  ```
+- **Живая проба (2026-12-27, 3 домофона `BEWARD`):** эндпоинт отвечает `200` даже когда домофон онлайн; у каждой двери свой 5-значный цифровой код; `updateDate` давностью нескольких месяцев и не меняется при повторном запросе — то есть на практике это **долгоживущий аварийный код**, а не одноразовый. На неизвестный `accessControlId` — а также на **смешанный пакет** `valid_id,unknown_id` — сервер целиком возвращает `500` с `{"errorCode": 6000, "errorMessage": "..."}`, поэтому запрашивать нужно строго по одному `accessControlId` (как делает само приложение).
+- **Флаг доступности в приложении:** `temporaryCodeAvailable` отсутствует в `/accesscontrols` и приходит отдельно через STOMP `availableFeatures` → `DOMOFON_TEMPORAL_CODE` (`availableAccessControlIds`); обычный REST-запрос `GET /rest/v1/stomp/available-features` отдаёт `{"data": null}` (данные приходят только пушем по STOMP). Приложение не кеширует и не поллит `temporal-codes` на старте или в фоне — вызывает его только при отказе `openDoor` (кроме 402/17003 и 401/1000).
+- **У нас:** [`temporal_code.py:async_query_temporal_code`](../../custom_components/elektronny_gorod/temporal_code.py) + действие `elektronny_gorod.get_temporal_code` (`SupportsResponse.ONLY`, с проверкой `POLICY_CONTROL` на выбранный замок) и кэшируемый сенсор [`temporal_code_sensor.py:ElektronnyGorodEmergencyCodeSensor`](../../custom_components/elektronny_gorod/temporal_code_sensor.py) (`RestoreSensor`, TTL 7 дней без 5-минутного опроса координатора, негативный кэш на `500`/`6000`, сохранение кэша при сетевых сбоях и синхронизация по dispatcher от действия; в логи интеграции и `diagnostics.py` код не попадает).
 
 ### `POST /rest/v1/places/{place_id}/accesscontrols/{ac_id}/sipdevices`
 

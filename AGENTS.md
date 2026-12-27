@@ -75,7 +75,10 @@ custom_components/elektronny_gorod/
 │   ├── message.py / sdp.py / rtp.py / digest.py / stun.py / audio.py
 │   └── __init__.py
 ├── call_camera.py         # camera.intercom_call: видео+звук гостя, HA-native WebRTC
-├── services.yaml          # сервисы answer / hangup (A-81)
+├── services.py            # обработчики и регистрация действий (`answer`/`hangup`, invite, `mh-temp-pass`, `get_temporal_code`)
+├── temporal_code.py       # аварийный код домофона: `GET /rest/v1/temporal-codes` + действие `get_temporal_code`
+├── temporal_code_sensor.py # кэшируемый `RestoreSensor` аварийного кода на устройстве домофона (TTL 7 дней)
+├── services.yaml          # метаданные и селекторы действий интеграции
 ├── go2rtc.py              # validation/audio helpers + PATCH-only Go2RtcClient
 ├── diagnostics.py         # redact-нутая diagnostics-выгрузка (TO_REDACT)
 ├── entity_migration.py    # стабильные unique_id + registry migration
