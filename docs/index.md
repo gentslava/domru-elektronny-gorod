@@ -55,7 +55,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 | Изменить config flow | `architecture/overview.md` → `architecture/ha-compatibility.md` → `testing/strategy.md` |
 | Исправить security issue | `audit/security.md` → `audit/project-audit.md` → `decisions/0004-token-redaction.md` |
 | Добавить, заменить или удалить тест | [Критерии выбора](../.agents/rules/test-coverage.md) → [Примеры](testing/strategy.md#проверка-ценности-теста) → [Проверка](aidd/runbooks/testing.md#проверка-при-замене-теста) |
-| Запланировать релиз | `roadmap.md` → `aidd/quality-gates.md` → `aidd/runbooks/release.md` → latest file in `releases/` (`5.0.0.md`) |
+| Запланировать релиз | `roadmap.md` → `aidd/quality-gates.md` → `aidd/runbooks/release.md` → latest file in `releases/` (`5.1.0.md`) |
 | Найти, где источник правды | `project/source-of-truth.md` |
 | Понять, какой источник использовать для best practices | `aidd/source-base.md` |
 | Принять архитектурное решение | `decisions/README.md` → `aidd/templates/adr.template.md` |
@@ -85,7 +85,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 | QA / Testing | `testing/strategy.md`, `quality-gates.md` | — |
 | Architecture | `architecture/overview.md`, `source-of-truth.md`, `project-map.md` | `source-base.md` |
 | Documentation | весь каталог | — |
-| Release / DevOps | `roadmap.md`, `quality-gates.md`, `../workflow.md` | `releases/5.0.0.md` |
+| Release / DevOps | `roadmap.md`, `quality-gates.md`, `../workflow.md` | `releases/5.1.0.md`, `releases/5.0.0.md` |
 | Validator | `project-audit.md`, `source-of-truth.md`, все остальные | — |
 
 ## Уведомления домофона
@@ -94,7 +94,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 
 ## Где не AIDD-документация
 
-- Пользовательская документация: [`../../README.md`](../README.md), [`../../README.en_EN.md`](../README.en_EN.md), полные руководства [`guides/ru.md`](guides/ru.md) / [`guides/en.md`](guides/en.md), заметки релиза [`releases/5.0.0.md`](releases/5.0.0.md) и [`CHANGELOG.md`](../CHANGELOG.md).
+- Пользовательская документация: [`../../README.md`](../README.md), [`../../README.en_EN.md`](../README.en_EN.md), полные руководства [`guides/ru.md`](guides/ru.md) / [`guides/en.md`](guides/en.md), заметки релизов [`releases/5.1.0.md`](releases/5.1.0.md) / [`releases/5.0.0.md`](releases/5.0.0.md) и [`CHANGELOG.md`](../CHANGELOG.md).
 - Вклад в проект: [`CONTRIBUTING.md`](../CONTRIBUTING.md) (для AI-агентов — [`aidd/contributing.md`](aidd/contributing.md)).
 - HACS: [`../../hacs.json`](../hacs.json), [`../../info.md`](../info.md).
 - CI: [`../../.github/workflows/`](../.github/workflows/).

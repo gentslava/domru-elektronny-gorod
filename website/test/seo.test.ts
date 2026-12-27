@@ -401,15 +401,20 @@ describe("приглашение в дом", () => {
     expect(html).toContain("create_home_invite");
   });
 
-  it("страница Дом.ру и главная уточняют, что приглашение для Дом.ру появится в 5.1", () => {
+  it("нигде на сайте и в SEO-конфигах не осталось устаревшей оговорки про версию 5.1", () => {
     const visibleText = (html: string) => htmlToText(html.replace(/<script[\s\S]*?<\/script>/g, ""));
-    const domru = visibleText(rendered.find(({ page }) => page.path === "domru/")!.html);
-    const home = visibleText(rendered.find(({ page }) => page.path === "")!.html);
-    const eg = visibleText(rendered.find(({ page }) => page.path === "elektronny-gorod/")!.html);
-    expect(domru).toContain("для Дом.ру появится в версии 5.1");
-    expect(domru).toContain("Для Дом.ру эта возможность появится в версии 5.1.");
-    expect(home).toContain("приглашение в дом (для Дом.ру — с версии 5.1)");
-    expect(eg).not.toContain("5.1");
+    const targetPaths = ["", "domru/", "elektronny-gorod/", "features/home-invite/"];
+    const sources = [
+      ...rendered
+        .filter(({ page }) => targetPaths.includes(page.path))
+        .map(({ page, html }) => ({ name: page.file, text: visibleText(html) })),
+      { name: "seo/llms.txt", text: readSite("seo/llms.txt") },
+      { name: "seo/config.ts", text: readSite("seo/config.ts") },
+    ];
+    expect(sources.map((s) => s.name)).toHaveLength(targetPaths.length + 2);
+    for (const { name, text } of sources) {
+      expect(text, name).not.toMatch(/появится в версии 5\.1|с версии 5\.1/i);
+    }
   });
 
   it("нигде нет оговорки, что приглашение только для Электронного города", () => {

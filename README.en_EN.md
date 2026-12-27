@@ -69,7 +69,7 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 - **[Do Not Disturb controls](https://gentslava.github.io/domru-elektronny-gorod/features/dnd/)** — switches for intercom and management-company calls synced with the operator server (great for automatic night schedules).
 - **[Balance & blocking sensors](https://gentslava.github.io/domru-elektronny-gorod/features/balance/)** — balance, days until blocking, blocked binary sensor, plus `amount_sum`, `target_date`, and `payment_link` attributes.
 - **[Multiple addresses & contracts](https://gentslava.github.io/domru-elektronny-gorod/features/multi-address/)** — apartment, country house, parents' home: run any number of Dom.ru and Elektronny Gorod accounts side by side.
-- **[Home invitations & temporary access](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — issue a 30-minute invitation link that grants a family member permanent membership at the address (`create_home_invite`; for Dom.ru starting in 5.1) and time-limited 1–24 h links to selected doors (`create_temporary_access`), restricted to Home Assistant administrators.
+- **[Home invitations & temporary access](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — issue a 30-minute invitation link that grants a family member permanent membership at the address (`create_home_invite`) and time-limited 1–24 h links to selected doors (`create_temporary_access`), restricted to Home Assistant administrators.
 
 ---
 
@@ -170,7 +170,7 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
 | **[Two-Way Audio & Call Card](docs/guides/en.md#call-screen-card)** | `custom:eg-intercom-call-card` layouts, HTTPS requirements, tablet & mobile blueprints |
 | **[Event History & Camera Archive](docs/guides/en.md#event-history)** | `custom:eg-event-history-card`, Media Browser archive, 14/7-day retention |
 | **[Home Invites, Temporary Access & Emergency Code](docs/guides/en.md#home-invitation)** | `create_home_invite`, `*_temporary_access`, [`get_temporal_code`](docs/guides/en.md#emergency-intercom-code), permissions & debug-log privacy notes |
-| **[Releases & Changelog](docs/releases/5.0.0.md)** | [5.0.0 release notes](docs/releases/5.0.0.md) (RU), [version highlights](docs/guides/en.md#release-highlights), and [`CHANGELOG.md`](CHANGELOG.md) |
+| **[Releases & Changelog](docs/releases/5.1.0.md)** | [5.1.0 release notes](docs/releases/5.1.0.md) (RU), [version highlights](docs/guides/en.md#release-highlights), and [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---
 

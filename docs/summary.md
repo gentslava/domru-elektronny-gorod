@@ -37,14 +37,14 @@ Home Assistant **custom integration** «Дом.ру и Электронный г
 
 | Аспект | Статус |
 |---|---|
-| Работает у пользователей | ✅ да (релизится через HACS; актуальный релиз 5.0.0, ветка 5.1 в `master`) |
+| Работает у пользователей | ✅ да (релизится через HACS/Marketplace; актуальный релиз 5.0.0, кандидат 5.1.0 подготовлен в `master`) |
 | HA hassfest CI | ✅ зелёный |
 | HACS validation CI | ✅ зелёный |
 | pytest CI | ✅ есть; точная matrix задаётся [`python-tests.yaml`](../.github/workflows/python-tests.yaml) |
 | Реальные тесты | ✅ pytest CI и локальный gate настроены; актуальные команды, состав и инварианты — в [`testing/strategy.md`](testing/strategy.md), числа — в CI |
 | Integration Quality Scale | ✅ Silver заявлен: каждый модуль выше порога покрытия CI (95%), нативная переавторизация, внятный отказ действий, `parallel-updates`, документация параметров и удаления |
 | Безопасность (token redaction) | ✅ P0-утечки S-01..S-06, а также S-10, S-14, S-17/S-18, S-30..S-36, S-38, S-39 закрыты в `master` |
-| Документация для пользователя | ✅ RU/EN README, HACS info, сайт и [`releases/5.0.0.md`](releases/5.0.0.md); изменения к 5.1 — в `CHANGELOG.md` `[Unreleased]` |
+| Документация для пользователя | ✅ RU/EN README, справочники `docs/guides/{ru,en}.md`, сайт, [`releases/5.1.0.md`](releases/5.1.0.md) и [`releases/5.0.0.md`](releases/5.0.0.md); история изменений — в `CHANGELOG.md` |
 | AIDD документация для агентов | ✅ process/source-of-truth контракты синхронизированы; актуальные findings — в [`project-audit.md`](audit/project-audit.md) |
 
 Этот обзор фиксирует возможности и риски, но не владеет живым количеством тестов. Состав suite и инварианты описывает [`testing/strategy.md`](testing/strategy.md), текущие числа даёт CI; evidence закрытых findings хранится в [`project-audit.md`](audit/project-audit.md).
@@ -72,9 +72,9 @@ Home Assistant **custom integration** «Дом.ру и Электронный г
 
 ## Актуальная очередь
 
-По итогам сверки `master` (`645ecc7a`) и [аудита](audit/project-audit.md) открытых P0/P1 дефектов в коде нет; все накопленные ремедиации (A-19..A-21, A-141..A-144, A-146, A-156, A-93 Дом.ру, A-166, S-10, S-17/S-18, S-34, S-36, S-38, S-39) влиты в `master`. Исторические исправления и принятые ограничения описаны в [аудите безопасности](audit/security.md).
+По итогам сверки `master` (`0d746c12`) и [аудита](audit/project-audit.md) открытых P0/P1 дефектов в коде нет; все накопленные ремедиации (A-19..A-21, A-26, A-36, A-141..A-144, A-146, A-156, A-93 Дом.ру, A-166, S-10, S-17/S-18, S-34, S-36, S-38, S-39, Gold IQS `exception-translations`) влиты в `master`. Исторические исправления и принятые ограничения описаны в [аудите безопасности](audit/security.md).
 
-1. **A-154 (5.1, ждёт выхода two-way audio ядра из Labs).** Встроенная кнопка разговора ядра на `camera.intercom_call` по [плану](plans/2026-12-07-a154-native-talk.md).
+1. **A-154 (5.2, ждёт выхода two-way audio ядра из Labs).** Встроенная кнопка разговора ядра на `camera.intercom_call` по [плану](plans/2026-12-07-a154-native-talk.md).
 2. **A-159 (P2, needs DIAG).** Поймать под записью SIP/RTP редкий случай, когда `INVITE` не приходит на вызов вскоре после предыдущего.
 
 ## Проверки на установке и в GitHub

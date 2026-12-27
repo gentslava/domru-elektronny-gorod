@@ -33,6 +33,7 @@ Complete reference covering installation, setup parameters, go2rtc and external 
 - [Known limitations](#known-limitations)
 - [Removal](#removal)
 - [Release highlights](#release-highlights)
+  - [What's new in 5.1.0](#whats-new-in-510)
   - [What's new in 5.0.0](#whats-new-in-500)
   - [What was in 4.1.0](#what-was-in-410)
   - [Highlights of the 4.0 line](#highlights-of-the-40-line)
@@ -825,6 +826,17 @@ What happens on removal:
 To remove the integration itself rather than one account: open "Дом.ру и Электронный город" (Dom.ru and Elektronny Gorod) in the Marketplace and remove it, or delete the `custom_components/elektronny_gorod` directory for a manual install. Restart Home Assistant afterwards.
 
 ## Release highlights
+
+### What's new in 5.1.0
+
+> ℹ️ Minor release on top of 5.0.0 (requires Home Assistant **2026.12.0+**). No breaking changes for 5.0.0 users and no re-authentication required. Full release notes are in [`docs/releases/5.1.0.md`](../releases/5.1.0.md) (in Russian).
+
+- **Dom.ru as "Umnyy Dom.ru" & home invitations:** Dom.ru contracts now present themselves as the Umnyy Dom.ru app (with a one-time automatic FCM re-subscription), and [home invitations](#home-invitation) (`create_home_invite`) work for both operators as well as token-based entries.
+- **Emergency intercom code:** cached `sensor.<intercom>_emergency_code` sensor with a 7-day refresh cadence and panel model in Hardware info, plus the on-demand [`get_temporal_code`](#emergency-intercom-code) action.
+- **Native UI reconfigure:** the "Reconfigure" entry flow updates credentials (SMS, password, or token) in place without deleting the entry or losing `entity_id`s.
+- **Easier temporary access:** native lock dropdown selector and `1 h / 4 h / 12 h / 24 h` lifetime presets in `create_temporary_access`.
+- **Reliable two-way talk & call card:** guest audio streams independently of video over the HA connection, Android gains `guest_audio_route`, browser microphone survives reconnects and multi-account setups, the audio bridge picks a dynamic OS port, `answer`/`hangup` errors surface clearly, `eg-card diag` logging is built in, and the call camera name is localized.
+- **Clean Health check in HA 2026.12 & stability:** no false warnings for the call camera or "Days to block", app profile updated to **9.13.0**, automatic retries on transient GET failures (502/503/504), and translated archive/coordinator error messages.
 
 ### What's new in 5.0.0
 
