@@ -88,7 +88,10 @@ elektronny-gorod/
 │   ├── www/                       ← static Lovelace-ресурсы (зарегистрированы из uplink_ws.py)
 │   │   ├── eg-intercom-mic-card.js ← карта микрофона домофона: getUserMedia → HA-WS (ADR-0013)
 │   │   └── eg-intercom-call-card.js ← общий bundle экрана вызова и history card
-│   ├── services.yaml              ← сервисы answer / hangup (A-81)
+│   ├── services.py                ← обработчики и регистрация действий интеграции (`answer`/`hangup`, invite, `mh-temp-pass`, `get_temporal_code`)
+│   ├── temporal_code.py           ← аварийный код домофона: `GET /rest/v1/temporal-codes` + действие `get_temporal_code` и сигнал синхронизации
+│   ├── temporal_code_sensor.py    ← кэшируемый `RestoreSensor` аварийного кода на устройстве домофона (TTL 7 дней, без 5-мин опроса)
+│   ├── services.yaml              ← метаданные и селекторы действий (`answer`/`hangup`, `create_home_invite`, `*_temporary_access`, `get_temporal_code`)
 │   ├── go2rtc.py                  ← validation/audio + stream/preload client
 │   ├── device.py                  ← иерархия устройств: адрес как родитель (via_device_id)
 │   ├── entity_migration.py        ← стабильные unique_id + registry migration
@@ -225,7 +228,10 @@ elektronny-gorod/
 | [`downlink_ws.py`](../../custom_components/elektronny_gorod/downlink_ws.py) | WS-команда `elektronny_gorod/intercom_downlink`: подписчик — приёмник downlink `DoorbellCallController.add_downlink_sink`, пакеты по 2 кадра PCMU JSON-событием с base64, `ended` на конце разговора (`async_register_downlink_ws_command`, зовётся из `__init__.py`) (ADR-0018) |
 | [`www/eg-intercom-call-card.js`](../../custom_components/elektronny_gorod/www/eg-intercom-call-card.js) | Общий собранный бандл `custom:eg-intercom-call-card` и `custom:eg-event-history-card` из `frontend/` (Lit+TS). Не редактировать вручную |
 | [`frontend/`](../../frontend/) | Исходники карточек вызова и истории (Lit+TS, esbuild→`www/`, vitest). History UI объединяет несколько place feeds разных config entry, независимо листает их, фильтрует по составному device key, строго нормализует WS response и группирует строки по локальной дате |
-| [`services.yaml`](../../custom_components/elektronny_gorod/services.yaml) | сервисы `answer` / `hangup` |
+| [`services.py`](../../custom_components/elektronny_gorod/services.py) | обработчики и регистрация действий интеграции (`answer`/`hangup`, `create_home_invite`, `*_temporary_access`, `get_temporal_code`) |
+| [`temporal_code.py`](../../custom_components/elektronny_gorod/temporal_code.py) | `GET /rest/v1/temporal-codes` и response-only действие `get_temporal_code` (`POLICY_CONTROL`, структурная маршрутизация, сигнал синхронизации) |
+| [`temporal_code_sensor.py`](../../custom_components/elektronny_gorod/temporal_code_sensor.py) | `ElektronnyGorodEmergencyCodeSensor` (`RestoreSensor`): кэшируемый аварийный код на устройстве домофона (TTL 7 дней, негативный кэш, `homeassistant.update_entity`, синхронизация от действия) |
+| [`services.yaml`](../../custom_components/elektronny_gorod/services.yaml) | метаданные и селекторы действий (`answer` / `hangup`, `create_home_invite`, `*_temporary_access`, `get_temporal_code`) |
 
 ### Diagnostics / безопасность
 
@@ -279,6 +285,8 @@ elektronny-gorod/
 | [`tests/test_station_recipe.py`](../../tests/test_station_recipe.py) | Станция, управление воспроизведением, доступ к замку и таймер голосового открытия |
 | [`tests/website_recipes.py`](../../tests/website_recipes.py) | чтение YAML из каталога и общие фикстуры HA |
 | [`tests/test_sensor_call_state.py`](../../tests/test_sensor_call_state.py) | `sensor.*_call_state` (Slice 3a): создание, дефолт `idle`, отражение `EVENT_CALL_STATE` (ringing/active + `started_at`/`call_id`), сброс `started_at` на `ended`, игнор чужого AC |
+| [`tests/test_temporal_code.py`](../../tests/test_temporal_code.py) | `GET /rest/v1/temporal-codes`, wire-level sentinel-тесты, действие `get_temporal_code`, `POLICY_CONTROL`, структурная изоляция аккаунтов и переводы |
+| [`tests/test_temporal_code_sensor.py`](../../tests/test_temporal_code_sensor.py) | `sensor.*_emergency_code` (`RestoreSensor`): разнесённый старт, 7-дневный кэш, негативный кэш через reload, сохранение при сетевом сбое, `update_entity`, синхронизация от действия и no-leak в логи/diagnostics |
 | [`tests/test_api_push.py`](../../tests/test_api_push.py) | `register_push_device` / `unregister_push_device`: HAR 9.9 body split (`deviceType` только subscriberNotifications), DELETE без `pushToken`, graceful False |
 | [`tests/test_api_camera.py`](../../tests/test_api_camera.py) | HAR 9.9 live-stream contract: `LightStream=0&Format=H264` |
 | [`tests/test_fcm.py`](../../tests/test_fcm.py) | `DoorbellFcmListener`: push parsing, graceful pre-start failure, watchdog state machine, capped backoff, quiet OPEN, named Repairs lifecycle, multi-entry isolation, startup/unload races, failed-stop retention/due probe и no-secret recovery output |

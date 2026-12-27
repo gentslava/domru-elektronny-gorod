@@ -69,3 +69,17 @@ revoke_temporary_access:
         number:
           min: 1
           mode: box
+
+# Аварийный код домофона (GET /rest/v1/temporal-codes, live-verified).
+# Доступен домочадцам с правом `POLICY_CONTROL` на выбранный замок и автоматизациям;
+# response-only, не пишется в логи и `diagnostics.py`, синхронизирует кэшируемый
+# `RestoreSensor` на устройстве домофона.
+get_temporal_code:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            - integration: elektronny_gorod
+              domain: lock

@@ -54,12 +54,13 @@ from .stream_manager import (
     CameraStreamManager,
     ManagedCameraState,
 )
+from .temporal_code_sensor import build_emergency_code_sensors
 
-# Сущности не опрашивают оператора поодиночке: данные приходят из
-# координатора одним циклом на всю запись, поэтому ограничивать параллельные
-# обновления нечем и незачем. Константа объявлена явно — правило Silver
-# `parallel-updates` требует не полагаться на умолчание ядра, которое зависит
-# от того, синхронный ли `update` у сущности.
+# Большинство сенсоров получают данные из координатора одним циклом на запись,
+# а `ElektronnyGorodEmergencyCodeSensor` не опрашивается автоматически
+# (`_attr_should_poll = False`) и сериализует ручной `async_update` per-entity
+# собственным `asyncio.Lock`. Константа объявлена явно — правило Silver
+# `parallel-updates` требует не полагаться на умолчание ядра.
 PARALLEL_UPDATES = 0
 
 
@@ -99,6 +100,7 @@ async def async_setup_entry(
         )
         for lk in by_ac.values()
     )
+    entities.extend(build_emergency_code_sensors(hass, entry, by_ac))
 
     async_add_entities(entities)
 
