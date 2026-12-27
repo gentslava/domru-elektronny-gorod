@@ -1,84 +1,46 @@
+import asyncio
 import json
 import probatio as vol
 
 from collections.abc import Mapping
+from typing import Any
 
-from typing import Any, cast
-
-from homeassistant.data_entry_flow import SectionConfig, section
 from homeassistant.config_entries import (
-    SOURCE_REAUTH,
-    ConfigEntry,
-    ConfigFlow,
-    ConfigFlowResult,
+    SOURCE_REAUTH, SOURCE_RECONFIGURE, ConfigEntry, ConfigFlow, ConfigFlowResult,
     OptionsFlow,
 )
 from homeassistant.core import callback
 from homeassistant.const import CONF_NAME
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
-    DOMAIN,
-    LOGGER,
-    CONF_ACCESS_TOKEN,
-    CONF_ADVANCED,
-    CONF_REFRESH_TOKEN,
-    CONF_PHONE,
-    CONF_PASSWORD,
-    CONF_CONTRACT,
-    CONF_SMS,
-    CONF_OPERATOR_ID,
-    CONF_ACCOUNT_ID,
-    CONF_SUBSCRIBER_ID,
+    DOMAIN, LOGGER, RECONFIGURE_RELOAD_DATA,
+    CONF_ACCESS_TOKEN, CONF_ADVANCED, CONF_REFRESH_TOKEN, CONF_PHONE, CONF_PASSWORD,
+    CONF_CONTRACT, CONF_SMS, CONF_OPERATOR_ID, CONF_ACCOUNT_ID, CONF_SUBSCRIBER_ID,
     CONF_USER_AGENT,
     # --- go2rtc ---
-    CONF_USE_GO2RTC,
-    CONF_GO2RTC_BASE_URL,
-    CONF_GO2RTC_RTSP_HOST,
-    CONF_GO2RTC_USERNAME,
-    CONF_GO2RTC_PASSWORD,
-    CONF_GO2RTC_KEEP_WARM,
-    CONF_GO2RTC_KEEP_WARM_HIDDEN,
-    DEFAULT_GO2RTC_BASE_URL,
-    DEFAULT_GO2RTC_KEEP_WARM,
+    CONF_USE_GO2RTC, CONF_GO2RTC_BASE_URL, CONF_GO2RTC_USERNAME, CONF_GO2RTC_PASSWORD,
+    CONF_GO2RTC_KEEP_WARM, CONF_GO2RTC_KEEP_WARM_HIDDEN, DEFAULT_GO2RTC_KEEP_WARM,
     DEFAULT_GO2RTC_KEEP_WARM_HIDDEN,
 )
-from .api import ElektronnyGorodAPI, OperatorMessageError
+from .api import ElektronnyGorodAPI
+from .config_flow_helpers import (
+    apply_contract_account as _apply_contract_account,
+    as_id as _as_id,
+    build_go2rtc_data as _build_go2rtc_data,
+    credentials_schema as _credentials_schema,
+    form_error as _form_error,
+    go2rtc_setup_schema as _go2rtc_setup_schema,
+    options_schema_and_suggested as _options_schema_and_suggested,
+    valid_subscriber as _valid_subscriber,
+    verify_target_subscriber as _verify_target_subscriber,
+)
 from .helpers import hash_password, hash_password_timestamp, normalize_login
 from .brand import brand_for_operator
 from .user_agent import UserAgent
 from .time import Time
-from .go2rtc import entry_option_or_data, normalize_base_url, validate_go2rtc
-
-
-def _is_same_account(stored: Mapping[str, Any], fresh: Mapping[str, Any]) -> bool:
-    """Вошли ли в тот же счёт и того же абонента, что сохранены в записи.
-
-    Канон Home Assistant сверяет `unique_id`, но у записей интеграции его
-    нет, поэтому сверяются сами номера. Запись и вход хранят их одного типа —
-    счёт строкой, абонент числом (A-151), поэтому сравнение прямое.
-    Номер, которого в записи нет, не сверяется: самые первые версии их не
-    сохраняли, миграции не дописывают, и отказ оставил бы такую запись без
-    способа починки. Имя аккаунта не сверяется вовсе — оператор вправе его
-    сменить.
-    """
-    return all(
-        stored[key] == fresh[key]
-        for key in (CONF_ACCOUNT_ID, CONF_SUBSCRIBER_ID)
-        if stored.get(key) is not None
-    )
-
-
-def _form_error(err: ValueError, placeholders: dict[str, str]) -> str:
-    """Ключ ошибки формы; текст оператора, если он есть, — в подстановку."""
-    if isinstance(err, OperatorMessageError):
-        placeholders["message"] = err.message
-    return str(err)
-
-
-def _as_id(value: object) -> str | None:
-    """Номер абонента строкой для сверки; null — не известен."""
-    return None if value is None else str(value)
+from .go2rtc import normalize_base_url, validate_go2rtc
 
 
 class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -94,7 +56,6 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         # Поэтому API создаём лениво — при первом обращении (см. @property api ниже).
         self._api: ElektronnyGorodAPI | None = None
 
-        self.entry: ConfigEntry | None = None
         self.access_token: str | None = None
         self.refresh_token: str | None = None
         self.operator_id: str = "null"
@@ -105,6 +66,10 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
 
         # Prepared entry payload to be created after the final go2rtc decision
         self._entry_data: dict[str, Any] | None = None
+        self._identity_restored: bool = False
+        self._submit_lock = asyncio.Lock()
+        self._active_step: str | None = None
+        self._active_result: ConfigFlowResult | None = None
 
     @property
     def api(self) -> ElektronnyGorodAPI:
@@ -123,6 +88,67 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         """Collect phone or access token and start the authentication flow."""
         return await self._async_credentials_step("user", user_input, {})
 
+    def _record_step(self, result: ConfigFlowResult) -> ConfigFlowResult:
+        """Запомнить активный шаг/исход для отсечения устаревших отправок (S-40)."""
+        self._active_step = (
+            None if result.get("type") is FlowResultType.ABORT else result.get("step_id")
+        )
+        self._active_result = result
+        return result
+
+    def _stale_step_result(self, expected_step: str) -> ConfigFlowResult | None:
+        """Вернуть актуальный результат, если поток уже ушёл с `expected_step` или завершён."""
+        if self._active_result is not None and self._active_step != expected_step:
+            return self._active_result
+        return None
+
+    async def _async_submit_credentials(
+        self,
+        user_input: dict[str, Any],
+        placeholders: dict[str, str],
+        errors: dict[str, str],
+    ) -> ConfigFlowResult | None:
+        """Выполнить одну попытку входа по токену или телефону под `_submit_lock`."""
+        advanced = user_input.get(CONF_ADVANCED) or {}
+        token = str(advanced.get(CONF_ACCESS_TOKEN) or "").strip()
+        phone = normalize_login(str(user_input.get(CONF_PHONE) or ""))
+
+        # Токен вперёд: если человек его вставил, он знает, что делает, и
+        # проходить SMS ему незачем.
+        if token:
+            LOGGER.debug("Credentials captured (length=%d)", len(token))
+            try:
+                return await self._async_finish_account(
+                    token=token, refresh_token=None, operator_id=self.operator_id, contract=None
+                )
+            except ValueError as e:
+                errors[CONF_PHONE] = _form_error(e, placeholders)
+            return None
+        if not phone:
+            errors[CONF_PHONE] = "invalid_phone"
+            return None
+
+        self.phone = phone
+        LOGGER.debug("Phone captured (length=%d)", len(phone))
+        try:
+            res = await self.api.query_contracts(phone)
+            if res.get("password"):
+                return await self.async_step_password()
+            contracts = res.get("contracts")
+            if not contracts:
+                errors[CONF_PHONE] = "no_contracts"
+            elif res.get("single"):
+                # Ответ 307: договор один, выбирать нечего — как в приложении, сразу SMS.
+                await self._async_request_sms_code(contracts[0])
+                self.contract = contracts[0]
+                return await self.async_step_sms()
+            else:
+                self.contracts = contracts
+                return await self.async_step_contract()
+        except ValueError as e:
+            errors[CONF_PHONE] = _form_error(e, placeholders)
+        return None
+
     async def _async_credentials_step(
         self,
         step_id: str,
@@ -131,90 +157,42 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Validate phone or access token and re-render `step_id` on form errors."""
         errors: dict[str, str] = {}
-
         if user_input is not None:
-            advanced = user_input.get(CONF_ADVANCED) or {}
-            token = str(advanced.get(CONF_ACCESS_TOKEN) or "").strip()
-            phone = normalize_login(str(user_input.get(CONF_PHONE) or ""))
-
-            # Токен вперёд: если человек его вставил, он знает, что делает, и
-            # проходить SMS ему незачем.
-            if token:
-                self.access_token = token
-                LOGGER.debug("Credentials captured (length=%d)", len(self.access_token))
-                try:
-                    return await self.get_account()
-                except ValueError as e:
-                    errors[CONF_PHONE] = _form_error(e, placeholders)
-            elif not phone:
-                errors[CONF_PHONE] = "invalid_phone"
-            else:
-                self.phone = phone
-                LOGGER.debug("Phone captured (length=%d)", len(self.phone))
-
-                # Fetch contracts for the phone number
-                try:
-                    res = await self.api.query_contracts(self.phone)
-
-                    # If password is required, go to password step
-                    if res.get("password"):
-                        return await self.async_step_password()
-
-                    # Otherwise user must choose a contract and confirm via SMS
-                    contracts = res.get("contracts")
-                    if not contracts:
-                        errors[CONF_PHONE] = "no_contracts"
-                    elif res.get("single"):
-                        # Ответ 307: договор один, выбирать нечего — как в
-                        # приложении, сразу SMS по нему.
-                        await self._async_request_sms_code(contracts[0])
-                        self.contract = contracts[0]
-                        return await self.async_step_sms()
-                    else:
-                        self.contracts = contracts
-                        return await self.async_step_contract()
-                except ValueError as e:
-                    errors[CONF_PHONE] = _form_error(e, placeholders)
-
-        return self.async_show_form(
-            step_id=step_id,
-            data_schema=self._credentials_schema(),
-            errors=errors,
-            description_placeholders=placeholders,
+            async with self._submit_lock:
+                if (stale := self._stale_step_result(step_id)) is not None:
+                    return stale
+                if (result := await self._async_submit_credentials(user_input, placeholders, errors)) is not None:
+                    return result
+        return self._record_step(
+            self.async_show_form(
+                step_id=step_id,
+                data_schema=_credentials_schema(),
+                errors=errors,
+                description_placeholders=placeholders,
+            )
         )
 
-    @callback
-    def _credentials_schema(self) -> vol.Schema:
-        """Форма входа: телефон на виду, токен в свёрнутой секции.
+    def _restore_entry_identity(self, entry_data: Mapping[str, Any]) -> None:
+        """Восстановить «телефон», оператора и бренд записи (S-14, A-156).
 
-        Раньше набор полей выбирался по `show_advanced_options` —
-        переключателю «Расширенный режим» в профиле пользователя. Ядро
-        объявило свойство устаревшим, на время депрекации возвращает из него
-        `True` (то есть поле токена видели уже все) и удаляет его в HA 2027.6.
-        Секция возвращает исходный замысел и от настроек аккаунта не зависит.
+        От `uuid` зависит идентификатор устройства для push, и новый `uuid`
+        выглядел бы у оператора как вход с другого телефона. `from_json`
+        меняет объект на месте, поэтому API, если он уже создан, видит то же
+        устройство. Оператора и бренд согласуем так же, как
+        `UserAgent.from_entry_data`: для записей до A-156 без поля `brand`
+        бренд выводится из `operator_id`, а при неизвестном операторе остаётся
+        сохранённый.
         """
-        return vol.Schema({
-            vol.Optional(CONF_PHONE): str,
-            vol.Optional(CONF_ADVANCED): section(
-                vol.Schema({vol.Optional(CONF_ACCESS_TOKEN): str}),
-                SectionConfig(collapsed=True),
-            ),
-        })
+        self.user_agent.from_json(json.loads(entry_data[CONF_USER_AGENT]))
+        self.operator_id = str(entry_data[CONF_OPERATOR_ID])
+        self._use_operator_brand(self.operator_id)
+        self._identity_restored = True
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
-        """Оператор отверг токен — Home Assistant просит войти заново.
-
-        Вход идёт от имени того же «телефона», что и у записи (S-14): от
-        `uuid` зависит идентификатор устройства для push, и новый `uuid`
-        выглядел бы у оператора как вход с другого телефона. `from_json`
-        меняет объект на месте, поэтому API, если он уже создан, видит то же
-        устройство. Оператора тоже берём из записи: вход токеном его не
-        сообщает, а вход паролем или по SMS перепишет его из ответа.
-        """
-        self.user_agent.from_json(json.loads(entry_data[CONF_USER_AGENT]))
-        self.operator_id = str(entry_data[CONF_OPERATOR_ID])
+        """Оператор отверг токен — Home Assistant просит войти заново."""
+        self._restore_entry_identity(entry_data)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -226,21 +204,40 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         показывает кнопку в уведомлении о проблеме, а по завершении обновляет
         существующую запись вместо создания второй.
         """
-        return await self._async_credentials_step(
-            "reauth_confirm",
-            user_input,
-            {"account": self._get_reauth_entry().title},
-        )
+        placeholders = {"account": self._get_reauth_entry().title}
+        return await self._async_credentials_step("reauth_confirm", user_input, placeholders)
 
-    def _apply_auth_tokens(self, auth: dict[str, Any]) -> bool:
-        """Store tokens and operator id from an auth response; return whether a token was present."""
-        self.access_token = auth.get("accessToken")
-        self.refresh_token = auth.get("refreshToken")
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Перенастроить учётные данные существующей записи (A-26).
+
+        Позволяет обновить токен или сменить способ входа (SMS/пароль/токен)
+        для того же аккаунта без удаления записи и без потери настроек go2rtc,
+        ключей FCM и идентификатора устройства (S-14, S-31).
+        """
+        reconfigure_entry = self._get_reconfigure_entry()
+        if not self._identity_restored:
+            self._restore_entry_identity(reconfigure_entry.data)
+        placeholders = {"account": reconfigure_entry.title}
+        return await self._async_credentials_step("reconfigure", user_input, placeholders)
+
+    def _apply_auth_tokens(
+        self, auth: dict[str, Any]
+    ) -> tuple[str, str | None, str] | None:
+        """Store tokens/operator from auth response and return immutable credential tuple."""
+        token = auth.get("accessToken")
+        refresh_token = auth.get("refreshToken")
         operator_id = auth.get("operatorId")
-        self.operator_id = str(operator_id) if operator_id is not None else "null"
-        self.user_agent.operator_id = self.operator_id
-        self._use_operator_brand(self.operator_id)
-        return bool(self.access_token)
+        resolved_operator = str(operator_id) if operator_id is not None else "null"
+        self.access_token = token
+        self.refresh_token = refresh_token
+        self.operator_id = resolved_operator
+        self.user_agent.operator_id = resolved_operator
+        self._use_operator_brand(resolved_operator)
+        if not token:
+            return None
+        return token, refresh_token, resolved_operator
 
     def _use_operator_brand(self, operator_id: Any) -> None:
         """Представляться приложением абонента этого оператора (A-156).
@@ -276,40 +273,36 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         placeholders: dict[str, str] = {}
 
-        # Password authentication
         if user_input:
-            password = user_input.get(CONF_PASSWORD)
-            if not isinstance(password, str) or not password:
-                errors[CONF_PASSWORD] = "invalid_password"
-                return self.async_show_form(
-                    step_id="password",
-                    data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
-                    errors=errors,
-                )
+            async with self._submit_lock:
+                if (stale := self._stale_step_result("password")) is not None:
+                    return stale
+                password = user_input.get(CONF_PASSWORD)
+                if not isinstance(password, str) or not password:
+                    errors[CONF_PASSWORD] = "invalid_password"
+                elif not (phone := self.phone):
+                    return self._record_step(self.async_abort(reason="missing_phone"))
+                else:
+                    time = Time()
+                    hash1 = hash_password(password)
+                    hash2 = hash_password_timestamp(phone, password, time.get_simpletime())
+                    try:
+                        auth = await self.api.verify_password(time.get_timestamp(), hash1, hash2)
+                        if (creds := self._apply_auth_tokens(auth)) is not None:
+                            return await self._async_finish_account(
+                                token=creds[0], refresh_token=creds[1], operator_id=creds[2], contract=None
+                            )
+                        errors[CONF_PASSWORD] = "invalid_password"
+                    except ValueError as e:
+                        errors[CONF_PASSWORD] = _form_error(e, placeholders)
 
-            phone = self.phone
-            if not phone:
-                return self.async_abort(reason="missing_phone")
-
-            time = Time()
-            hash1 = hash_password(password)
-            hash2 = hash_password_timestamp(phone, password, time.get_simpletime())
-
-            try:
-                auth = await self.api.verify_password(time.get_timestamp(), hash1, hash2)
-                if self._apply_auth_tokens(auth):
-                    return await self.get_account()
-
-                # Authentication failed
-                errors[CONF_PASSWORD] = "invalid_password"
-            except ValueError as e:
-                errors[CONF_PASSWORD] = _form_error(e, placeholders)
-
-        return self.async_show_form(
-            step_id="password",
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
-            errors=errors,
-            description_placeholders=placeholders,
+        return self._record_step(
+            self.async_show_form(
+                step_id="password",
+                data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
+                errors=errors,
+                description_placeholders=placeholders,
+            )
         )
 
     async def async_step_contract(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -319,11 +312,8 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
 
         contracts = self.contracts
         if not contracts:
-            return self.async_abort(reason="no_contracts")
+            return self._record_step(self.async_abort(reason="no_contracts"))
 
-        # Build contract choices for the UI
-        # Ключ — номер абонента договора; он и `accountId` в модели
-        # приложения допускают null, тогда ключ — позиция в списке.
         by_key = {
             _as_id(contract.get("subscriberId")) or f"#{index}": contract
             for index, contract in enumerate(contracts)
@@ -336,31 +326,29 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         }
 
         if user_input is not None:
-            # Validate the selected contract id
-            selected_id = user_input.get(CONF_CONTRACT)
-            if not isinstance(selected_id, str) or not selected_id:
-                errors[CONF_CONTRACT] = "invalid_contract"
-            else:
-                contract = by_key.get(selected_id)
-
+            async with self._submit_lock:
+                if (stale := self._stale_step_result("contract")) is not None:
+                    return stale
+                selected_id = user_input.get(CONF_CONTRACT)
+                contract = by_key.get(selected_id) if isinstance(selected_id, str) and selected_id else None
                 if contract is None:
                     errors[CONF_CONTRACT] = "invalid_contract"
                 else:
-                    self.contract = contract
                     LOGGER.debug("Selected contract subscriberId=%s", selected_id)
-
-                    # Request an SMS code for the selected contract
                     try:
                         await self._async_request_sms_code(contract)
+                        self.contract = contract
                         return await self.async_step_sms()
                     except ValueError as e:
                         errors[CONF_CONTRACT] = _form_error(e, placeholders)
 
-        return self.async_show_form(
-            step_id="contract",
-            data_schema=vol.Schema({vol.Required(CONF_CONTRACT): vol.In(contract_choices)}),
-            errors=errors,
-            description_placeholders=placeholders,
+        return self._record_step(
+            self.async_show_form(
+                step_id="contract",
+                data_schema=vol.Schema({vol.Required(CONF_CONTRACT): vol.In(contract_choices)}),
+                errors=errors,
+                description_placeholders=placeholders,
+            )
         )
 
     async def async_step_sms(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -368,147 +356,127 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         placeholders: dict[str, str] = {}
 
-        contract = self.contract
-        if contract is None:
-            return self.async_abort(reason="missing_contract")
+        if (contract := self.contract) is None:
+            return self._record_step(self.async_abort(reason="missing_contract"))
 
-        # Verify the SMS code
         if user_input:
-            code = user_input.get(CONF_SMS)
-            if not isinstance(code, str) or not code:
-                errors[CONF_SMS] = "invalid_code"
-                return self.async_show_form(
-                    step_id="sms",
-                    data_schema=vol.Schema({vol.Required(CONF_SMS): str}),
-                    errors=errors,
-                )
+            async with self._submit_lock:
+                if (stale := self._stale_step_result("sms")) is not None:
+                    return stale
+                code = user_input.get(CONF_SMS)
+                if not isinstance(code, str) or not code:
+                    errors[CONF_SMS] = "invalid_code"
+                else:
+                    try:
+                        auth = await self.api.verify_sms_code(contract, code)
+                        if (creds := self._apply_auth_tokens(auth)) is not None:
+                            return await self._async_finish_account(
+                                token=creds[0], refresh_token=creds[1], operator_id=creds[2], contract=contract
+                            )
+                        errors[CONF_SMS] = "invalid_code"
+                    except ValueError as e:
+                        errors[CONF_SMS] = _form_error(e, placeholders)
 
-            try:
-                auth = await self.api.verify_sms_code(contract, code)
-                if self._apply_auth_tokens(auth):
-                    return await self.get_account()
-
-                # Authentication failed
-                errors[CONF_SMS] = "invalid_code"
-            except ValueError as e:
-                errors[CONF_SMS] = _form_error(e, placeholders)
-
-        return self.async_show_form(
-            step_id="sms",
-            data_schema=vol.Schema({vol.Required(CONF_SMS): str}),
-            errors=errors,
-            description_placeholders=placeholders,
+        return self._record_step(
+            self.async_show_form(
+                step_id="sms",
+                data_schema=vol.Schema({vol.Required(CONF_SMS): str}),
+                errors=errors,
+                description_placeholders=placeholders,
+            )
         )
 
-    def _known_subscriber(self) -> tuple[str | None, Any] | None:
-        """Что вход уже знает об абоненте: `(id, accountId)` или `None`.
-
-        Вход по SMS знает абонента и номер счёта выбранного договора (так и
-        приложение — из `/auth/v2/login`); у договора оба могут быть null
-        (модель приложения). Повторный вход знает то, что сохранила запись.
-        Вход паролем или токеном в новую запись не знает ничего.
-        """
-        if self.contract is not None:
-            return _as_id(self.contract.get("subscriberId")), self.contract.get("accountId")
+    def _target_entry(self) -> ConfigEntry | None:
+        """Запись, которую обновляет reauth или reconfigure; иначе `None`."""
         if self.source == SOURCE_REAUTH:
-            # Номера абонента и счёта запись хранит только вместе (с
-            # 1d2fdac); записи старше не хранят ни одного — для них абонент
-            # входа, как у новой записи, — абонент токена.
-            stored = self._get_reauth_entry().data
-            if stored.get(CONF_SUBSCRIBER_ID) is not None:
-                return _as_id(stored[CONF_SUBSCRIBER_ID]), stored.get(CONF_ACCOUNT_ID)
+            return self._get_reauth_entry()
+        if self.source == SOURCE_RECONFIGURE:
+            return self._get_reconfigure_entry()
         return None
 
-    async def _login_subscriber(self) -> dict[str, Any] | None:
-        """`{id, name, accountId}` абонента токена; `None` — токен не его.
-
-        Токен выдаётся на одного абонента (SMS — по выбранному договору,
-        пароль — по одному договору), и `subscriber-places` без фильтра
-        отдаёт его места. Если вход абонента уже знает (SMS, повторный вход),
-        он сверяется с абонентом токена.
-        """
+    async def _login_subscriber(
+        self, contract: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """Сырой профиль `{id, name, accountId}` абонента токена; `None` — не совпал с договором."""
         found = await self.api.query_login_subscriber()
-        known = self._known_subscriber()
-        if known is None:
-            return found
-        subscriber_id, known_account = known
-        if subscriber_id is not None and str(found.get("id")) != subscriber_id:
-            return None
-        # SMS — номер счёта договора, а если там null — из ответа; повторный
-        # вход — из ответа, а если там null (гость), то из записи.
-        if self.contract is not None:
-            account = known_account or found.get("accountId")
-        else:
-            account = found.get("accountId") or known_account
-        return {**found, "accountId": account}
+        if contract is not None:
+            contract_sub = _as_id(contract.get("subscriberId"))
+            if contract_sub is not None and str(found.get("id")) != contract_sub:
+                return None
+        return found
 
-    def _abort_wrong_account(self) -> ConfigFlowResult:
-        return self.async_abort(
-            reason="wrong_account",
-            description_placeholders={"account": self._get_reauth_entry().title},
+    def _abort_wrong_account(self, entry: ConfigEntry) -> ConfigFlowResult:
+        return self._record_step(
+            self.async_abort(
+                reason="wrong_account", description_placeholders={"account": entry.title}
+            )
         )
 
     async def get_account(self) -> ConfigFlowResult:
         """Fetch the subscriber and finalize entry data (entry is created after go2rtc choice)."""
-        token = self.access_token
-        if not token:
-            return self.async_abort(reason="missing_access_token")
+        async with self._submit_lock:
+            return await self._async_finish_account(
+                token=self.access_token,
+                refresh_token=self.refresh_token,
+                operator_id=self.operator_id,
+                contract=self.contract,
+            )
 
+    async def _async_finish_account(
+        self,
+        *,
+        token: str | None,
+        refresh_token: str | None,
+        operator_id: str,
+        contract: dict[str, Any] | None,
+    ) -> ConfigFlowResult:
+        """Проверить абонента и сохранить ровно тот набор учётных данных, который проверен (S-40)."""
+        if not token:
+            return self._record_step(self.async_abort(reason="missing_access_token"))
+
+        target_entry = self._target_entry()
         self.api.http.access_token = token
-        subscriber = await self._login_subscriber()
+        subscriber = await self._login_subscriber(contract)
         if subscriber is None:
-            if self.source == SOURCE_REAUTH:
-                return self._abort_wrong_account()
+            if target_entry is not None:
+                return self._abort_wrong_account(target_entry)
             raise ValueError("no_contracts")
-        name, account_id = subscriber.get("name"), subscriber.get("accountId")
-        subscriber_id = subscriber.get("id")
-        # Имя, номер счёта и абонент уходят в заголовок, данные записи и
-        # User-Agent: `None` там становится строкой "None" и ломает историю и
-        # проверку повторного входа, а без `id` запись не собрать вовсе.
-        # Лучше понятная ошибка, чем тихая запись или «Unknown error».
-        if (
-            not isinstance(name, str)
-            or not name
-            or account_id in (None, "")
-            or subscriber_id in (None, "")
-        ):
+        if target_entry is not None:
+            subscriber = _verify_target_subscriber(
+                target_entry.data, subscriber, require_identity=self.source == SOURCE_RECONFIGURE
+            )
+            if subscriber is None:
+                return self._abort_wrong_account(target_entry)
+        subscriber = _apply_contract_account(
+            subscriber, contract, only_when_missing=target_entry is not None
+        )
+        if (valid := _valid_subscriber(subscriber)) is None:
             raise ValueError("unknown_account")
+        name, account_id, subscriber_id = valid
         self.user_agent.account_id = account_id
+        ua_payload = {**self.user_agent.json(), "account_id": account_id, "operator_id": operator_id}
 
         data: dict[str, Any] = {
             CONF_NAME: f"{name} ({account_id})",
             CONF_ACCOUNT_ID: account_id,
             CONF_SUBSCRIBER_ID: subscriber_id,
-            CONF_ACCESS_TOKEN: self.access_token,
-            CONF_REFRESH_TOKEN: self.refresh_token,
-            CONF_OPERATOR_ID: self.operator_id,
-            CONF_USER_AGENT: json.dumps(self.user_agent.json()),
+            CONF_ACCESS_TOKEN: token,
+            CONF_REFRESH_TOKEN: refresh_token,
+            CONF_OPERATOR_ID: operator_id,
+            CONF_USER_AGENT: json.dumps(ua_payload),
         }
 
-        # Переавторизация: ядро знает, какую запись чинить, поэтому искать её
-        # сравнением полей не нужно. `data_updates` дописывает поверх
-        # существующих данных, так что настройки go2rtc сохраняются сами.
-        # Но вошли ли в тот же аккаунт, ядро не знает (S-31): без проверки
-        # запись под прежним именем молча переезжала на чужой счёт.
-        if self.source == SOURCE_REAUTH:
-            reauth_entry = self._get_reauth_entry()
-            if not _is_same_account(reauth_entry.data, data):
-                return self._abort_wrong_account()
-            return self._async_update_and_reload(reauth_entry, data)
+        if target_entry is not None:
+            return self._record_step(self._async_update_and_reload(target_entry, data))
 
         # Тот же аккаунт уже настроен: тот же токен либо тот же счёт и
         # абонент (имя не сверяется — оператор вправе его сменить). Запись
-        # не трогаем: чинят её только нативным reauth, который входит от
-        # имени устройства записи. Прежний путь «добавили ещё раз» дописывал
-        # новый User-Agent — для оператора вход с нового телефона (S-14).
+        # не трогаем: чинят и перенастраивают её только нативными reauth /
+        # reconfigure, которые входят от имени устройства записи (S-14).
         self._async_abort_entries_match({CONF_ACCESS_TOKEN: data[CONF_ACCESS_TOKEN]})
         self._async_abort_entries_match(
-            {
-                CONF_ACCOUNT_ID: data[CONF_ACCOUNT_ID],
-                CONF_SUBSCRIBER_ID: data[CONF_SUBSCRIBER_ID],
-            }
+            {CONF_ACCOUNT_ID: data[CONF_ACCOUNT_ID], CONF_SUBSCRIBER_ID: data[CONF_SUBSCRIBER_ID]}
         )
-
         self._entry_data = data
         return await self.async_step_go2rtc_menu()
 
@@ -524,20 +492,18 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         перезагрузку и писал в журнал `has an update listener and should use it
         for scheduling a reload`. Сам flow перезагружает запись, только когда
         слушатель не сработает: запись не загружена (setup упал до его
-        регистрации) или данные не изменились (ядро его не зовёт), а
-        координатор после отказа в токене уже не опрашивает оператора.
-        Решение о перезагрузке делят этот метод и `async_update_options` в
-        `__init__.py` (там — координатор, остановленный отказом в токене):
-        правка одного требует сверки с другим, иначе запись перезагрузится
-        дважды или ни разу.
+        регистрации) или данные не изменились (ядро его не зовёт). Для
+        `SOURCE_RECONFIGURE` отмечаем `RECONFIGURE_RELOAD_DATA`, чтобы слушатель
+        гарантированно выполнил одну перезагрузку даже при смене одного имени
+        с активным go2rtc, не ломая live hot-apply для `OptionsFlow`.
 
         Данные дописываются поверх прежних, поэтому настройки go2rtc, ключи
-        FCM и отметка миграции видимости переживают повторный вход.
+        FCM и отметка миграции видимости переживают повторный вход и перенастройку.
         """
-        reload_here = (
-            not entry.update_listeners
-            or {**entry.data, **data_updates} == entry.data
-        )
+        data_changed = {**entry.data, **data_updates} != entry.data
+        reload_here = not entry.update_listeners or not data_changed
+        if not reload_here and self.source == SOURCE_RECONFIGURE:
+            self.hass.data.setdefault(RECONFIGURE_RELOAD_DATA, set()).add(entry.entry_id)
         result = self.async_update_and_abort(entry, data_updates=data_updates)
         if reload_here:
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
@@ -545,9 +511,11 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_go2rtc_menu(self, user_input=None) -> ConfigFlowResult:
         """Small decision step: configure go2rtc or skip it."""
-        return self.async_show_menu(
-            step_id="go2rtc_menu",
-            menu_options=["go2rtc", "skip_go2rtc"],
+        return self._record_step(
+            self.async_show_menu(
+                step_id="go2rtc_menu",
+                menu_options=["go2rtc", "skip_go2rtc"],
+            )
         )
 
     async def async_step_skip_go2rtc(self, user_input=None) -> ConfigFlowResult:
@@ -569,63 +537,34 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="missing_entry_data")
 
         errors: dict[str, str] = {}
-
-        username = None
-        password = None
-
         if user_input is not None:
             base_url = normalize_base_url(user_input.get(CONF_GO2RTC_BASE_URL))
             username = user_input.get(CONF_GO2RTC_USERNAME)
             password = user_input.get(CONF_GO2RTC_PASSWORD)
-
             if not base_url:
                 errors["base"] = "go2rtc_required_fields"
             else:
-                session = async_get_clientsession(self.hass)
-                result = await validate_go2rtc(base_url, session, username, password)
+                result = await validate_go2rtc(
+                    base_url, async_get_clientsession(self.hass), username, password
+                )
                 if not result.ok:
                     errors["base"] = result.error
-
-                # Внутри `else`: `result` существует только когда base_url задан.
-                if not errors:
+                else:
                     data = {
                         **self._entry_data,
-                        CONF_USE_GO2RTC: True,
-                        CONF_GO2RTC_BASE_URL: base_url,
-                        CONF_GO2RTC_RTSP_HOST: result.rtsp_host,
-                        CONF_GO2RTC_USERNAME: username,
-                        CONF_GO2RTC_PASSWORD: password,
-                        CONF_GO2RTC_KEEP_WARM: bool(
-                            user_input.get(
-                                CONF_GO2RTC_KEEP_WARM, DEFAULT_GO2RTC_KEEP_WARM
-                            )
-                        ),
-                        CONF_GO2RTC_KEEP_WARM_HIDDEN: bool(
-                            user_input.get(
-                                CONF_GO2RTC_KEEP_WARM_HIDDEN,
-                                DEFAULT_GO2RTC_KEEP_WARM_HIDDEN,
-                            )
+                        **_build_go2rtc_data(
+                            user_input,
+                            use_go2rtc=True,
+                            base_url=base_url,
+                            rtsp_host=result.rtsp_host,
+                            username=username,
+                            password=password,
                         ),
                     }
                     return self.async_create_entry(title=data[CONF_NAME], data=data)
 
-        schema = vol.Schema({
-            vol.Required(CONF_GO2RTC_BASE_URL, default=DEFAULT_GO2RTC_BASE_URL): str,
-            vol.Optional(CONF_GO2RTC_USERNAME, default=""): str,
-            vol.Optional(CONF_GO2RTC_PASSWORD, default=""): str,
-            vol.Optional(
-                CONF_GO2RTC_KEEP_WARM, default=DEFAULT_GO2RTC_KEEP_WARM
-            ): bool,
-            vol.Optional(
-                CONF_GO2RTC_KEEP_WARM_HIDDEN,
-                default=DEFAULT_GO2RTC_KEEP_WARM_HIDDEN,
-            ): bool,
-        })
-
         return self.async_show_form(
-            step_id="go2rtc",
-            data_schema=schema,
-            errors=errors,
+            step_id="go2rtc", data_schema=_go2rtc_setup_schema(), errors=errors
         )
 
     @staticmethod
@@ -650,83 +589,31 @@ class ElektronnyGorodOptionsFlowHandler(OptionsFlow):
         if user_input is not None:
             use_go2rtc = bool(user_input.get(CONF_USE_GO2RTC, False))
             base_url = normalize_base_url(user_input.get(CONF_GO2RTC_BASE_URL))
-            # Optional fields without schema default — empty submit stays empty
-            # (not back-filled to previous value, see HA add_suggested_values_to_schema).
             username = user_input.get(CONF_GO2RTC_USERNAME) or ""
             password = user_input.get(CONF_GO2RTC_PASSWORD) or ""
 
-            # If go2rtc is enabled, validate the URL
             if use_go2rtc:
                 if not base_url:
                     errors["base"] = "go2rtc_required_fields"
                 else:
-                    session = async_get_clientsession(self.hass)
-                    result = await validate_go2rtc(base_url, session, username, password)
+                    result = await validate_go2rtc(
+                        base_url, async_get_clientsession(self.hass), username, password
+                    )
                     if not result.ok:
                         errors["base"] = result.error
 
             if not errors:
-                data = {
-                    CONF_USE_GO2RTC: use_go2rtc,
-                    CONF_GO2RTC_BASE_URL: base_url,
-                    CONF_GO2RTC_RTSP_HOST: result.rtsp_host if (use_go2rtc and result) else None,
-                    CONF_GO2RTC_USERNAME: username,
-                    CONF_GO2RTC_PASSWORD: password,
-                    CONF_GO2RTC_KEEP_WARM: bool(
-                        user_input.get(
-                            CONF_GO2RTC_KEEP_WARM, DEFAULT_GO2RTC_KEEP_WARM
-                        )
-                    ),
-                    CONF_GO2RTC_KEEP_WARM_HIDDEN: bool(
-                        user_input.get(
-                            CONF_GO2RTC_KEEP_WARM_HIDDEN,
-                            DEFAULT_GO2RTC_KEEP_WARM_HIDDEN,
-                        )
-                    ),
-                }
+                data = _build_go2rtc_data(
+                    user_input,
+                    use_go2rtc=use_go2rtc,
+                    base_url=base_url,
+                    rtsp_host=result.rtsp_host if (use_go2rtc and result) else None,
+                    username=username,
+                    password=password,
+                )
                 return self.async_create_entry(title="", data=data)
 
-        use_go2rtc_default = entry_option_or_data(self.entry, CONF_USE_GO2RTC, False)
-        go2rtc_host_default = entry_option_or_data(
-            self.entry, CONF_GO2RTC_BASE_URL, "127.0.0.1"
-        )
-        go2rtc_username_default = entry_option_or_data(
-            self.entry, CONF_GO2RTC_USERNAME, ""
-        )
-        go2rtc_password_default = entry_option_or_data(
-            self.entry, CONF_GO2RTC_PASSWORD, ""
-        )
-        keep_warm_default = entry_option_or_data(
-            self.entry, CONF_GO2RTC_KEEP_WARM, DEFAULT_GO2RTC_KEEP_WARM
-        )
-        keep_warm_hidden_default = entry_option_or_data(
-            self.entry, CONF_GO2RTC_KEEP_WARM_HIDDEN, DEFAULT_GO2RTC_KEEP_WARM_HIDDEN
-        )
-
-        # NB: username/password — vol.Optional WITHOUT default. Schema
-        # default would be back-filled into empty submit (HA frontend омит
-        # пустые Optional поля) → юзер не мог бы очистить creds. Текущие
-        # значения подаются через add_suggested_values_to_schema — это
-        # «подсказка» в UI, но пустой submit остаётся пустым.
-        schema = vol.Schema({
-            vol.Optional(CONF_USE_GO2RTC, default=bool(use_go2rtc_default)): bool,
-            vol.Optional(CONF_GO2RTC_BASE_URL, default=str(go2rtc_host_default)): str,
-            vol.Optional(CONF_GO2RTC_USERNAME): str,
-            vol.Optional(CONF_GO2RTC_PASSWORD): str,
-            vol.Optional(
-                CONF_GO2RTC_KEEP_WARM, default=bool(keep_warm_default)
-            ): bool,
-            vol.Optional(
-                CONF_GO2RTC_KEEP_WARM_HIDDEN,
-                default=bool(keep_warm_hidden_default),
-            ): bool,
-        })
-
-        suggested_values = {
-            CONF_GO2RTC_USERNAME: str(go2rtc_username_default or ""),
-            CONF_GO2RTC_PASSWORD: str(go2rtc_password_default or ""),
-        }
-
+        schema, suggested_values = _options_schema_and_suggested(self.entry)
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(schema, suggested_values),

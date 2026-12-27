@@ -34,6 +34,7 @@ from .const import (
     DEFAULT_GO2RTC_BASE_URL,
     DEFAULT_GO2RTC_RTSP_HOST,
     STREAM_MANAGER_DATA,
+    RECONFIGURE_RELOAD_DATA,
     SIGNAL_DOOR_OPENED,
     SIGNAL_DOORBELL,
     SIP_DATA as _SIP_DATA,
@@ -639,12 +640,16 @@ async def async_update_options(
     выполняет её следом. Данные уже в записи: их прочтёт следующий setup, а
     после простой выгрузки перезагрузка и вовсе не нужна.
     """
+    pending_reloads: set[str] = hass.data.setdefault(RECONFIGURE_RELOAD_DATA, set())
+    force_reload = entry.entry_id in pending_reloads
+    pending_reloads.discard(entry.entry_id)
     if entry.state is ConfigEntryState.UNLOAD_IN_PROGRESS:
         return
     stream_manager = hass.data.get(STREAM_MANAGER_DATA, {}).get(entry.entry_id)
     coordinator = entry.runtime_data
     if (
-        stream_manager is not None
+        not force_reload
+        and stream_manager is not None
         and not coordinator.auth_failed
         and coordinator.credentials == operator_credentials(entry.data)
         and await stream_manager.async_apply_entry_options()
@@ -720,6 +725,7 @@ async def async_unload_entry(
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
     hass.data.get(_FCM_DATA, {}).pop(entry.entry_id, None)
     hass.data.get(STREAM_MANAGER_DATA, {}).pop(entry.entry_id, None)
+    hass.data.get(RECONFIGURE_RELOAD_DATA, set()).discard(entry.entry_id)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

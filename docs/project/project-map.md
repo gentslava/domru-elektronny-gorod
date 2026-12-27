@@ -54,7 +54,8 @@ elektronny-gorod/
 ├── custom_components/elektronny_gorod/
 │   ├── manifest.json              ← HA integration manifest
 │   ├── __init__.py                ← entry points + миграции
-│   ├── config_flow.py             ← ConfigFlow + OptionsFlow
+│   ├── config_flow.py             ← ConfigFlow (user/reauth/reconfigure) + OptionsFlow
+│   ├── config_flow_helpers.py     ← чистые хелперы config/options flow: сверка аккаунта (S-31), обогащение SMS-договора, схемы и go2rtc payload
 │   ├── coordinator.py             ← DataUpdateCoordinator
 │   ├── api.py                     ← REST API клиент
 │   ├── http.py                    ← низкоуровневый HTTP
@@ -170,7 +171,8 @@ elektronny-gorod/
 
 | Файл | Назначение | Evidence |
 |---|---|---|
-| [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) | ConfigFlow v3: user → (password \| contract → sms) → go2rtc_menu → CREATE_ENTRY. Optional credentials + default-off external RTSP flags. | — |
+| [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) | ConfigFlow v3: user → (password \| contract → sms) → go2rtc_menu → CREATE_ENTRY; native `reauth` (A-25) и `reconfigure` (A-26, в ревью) с сериализацией и проверкой активного шага (S-40). Optional credentials + default-off external RTSP flags. | — |
+| [`config_flow_helpers.py`](../../custom_components/elektronny_gorod/config_flow_helpers.py) | Чистые хелперы config/options flow: `verify_target_subscriber` (S-31, `dd6e3fb0`), `apply_contract_account`, `legacy_ua_account_id`, `valid_subscriber`, схемы и `build_go2rtc_data` (потребители: `config_flow.py`, `tests/test_reconfigure_flow.py`) | — |
 | [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) | OptionsFlow: go2rtc, credentials, `go2rtc_keep_warm` + dependent `go2rtc_keep_warm_hidden` | `OptionsFlowHandler.async_step_init` |
 
 ### Бизнес-логика
@@ -312,6 +314,7 @@ elektronny-gorod/
 | [`tests/test_call_camera_lifecycle.py`](../../tests/test_call_camera_lifecycle.py) | камера вызова на настоящих `Camera`/`Stream` ядра: `idle` вне звонка, `STREAM` и WebRTC-провайдер при готовом media, остановка HA Stream после звонка с preload и без (A-155) |
 | [`tests/test_go2rtc_audio.py`](../../tests/test_go2rtc_audio.py) | `put_call_stream` (только PUT со всеми `src`, без PATCH — A-157) / `remove_audio_stream` — контракт с go2rtc REST (A-81/A-88) |
 | [`tests/test_config_flow_keep_warm.py`](../../tests/test_config_flow_keep_warm.py) | default-off main/hidden flags, dependency и initial/options persistence |
+| [`tests/test_reconfigure_flow.py`](../../tests/test_reconfigure_flow.py) | native `SOURCE_RECONFIGURE` (A-26): все ветки входа, S-14/S-31/S-40, A-142, A-148 |
 | [`tests/test_go2rtc_client.py`](../../tests/test_go2rtc_client.py) | PATCH-only stream verb, preload list/PUT/DELETE, active-producer parsing, auth URL и no-secret errors |
 | [`tests/test_stream_manager.py`](../../tests/test_stream_manager.py) | mint→PATCH→preload ordering, active-preload PATCH, failure retry, cross-reason dedup и sanitized subscribers |
 | [`tests/test_stream_manager_reconcile.py`](../../tests/test_stream_manager_reconcile.py) | registry eligibility, pre/post-visibility hidden zero-write gate + user-shown override, stream/preload/restart restore, inactive-producer re-arm и preload-first consumer-aware cleanup |
@@ -359,7 +362,7 @@ Backend, integration frontend и website checks настроены; состав
 |---|---|
 | `manifest.json` | `project-map.md`, `ha-compatibility.md`, `source-of-truth.md` |
 | `hacs.json` / `info.md` | `project-map.md`, `source-of-truth.md` |
-| `config_flow.py` | `architecture/overview.md`, `testing/strategy.md`, `ha-compatibility.md` |
+| `config_flow.py`, `config_flow_helpers.py` | `architecture/overview.md`, `testing/strategy.md`, `ha-compatibility.md` |
 | `coordinator.py` | `architecture/overview.md`, `testing/strategy.md`, `project-audit.md` |
 | `camera.py` / `lock.py` / `sensor.py` | `architecture/overview.md`, `testing/strategy.md`, `quality-scale.md` |
 | `api.py` / `http.py` | `architecture/overview.md`, `security.md`, `project-audit.md` |

@@ -47,7 +47,8 @@ PYTHONPATH=. .venv/bin/pytest tests/ --cov=custom_components/elektronny_gorod --
 custom_components/elektronny_gorod/
 ├── __init__.py            # async_setup_entry, async_migrate_entry 1→2→3, visibility sync
 ├── manifest.json          # version, domain, config_flow, quality_scale, integration_type
-├── config_flow.py         # ConfigFlow + OptionsFlow (token/password/SMS + go2rtc)
+├── config_flow.py         # ConfigFlow (user/reauth/reconfigure) + OptionsFlow (token/password/SMS + go2rtc)
+├── config_flow_helpers.py # чистые хелперы config/options flow: сверка аккаунта S-31, схемы, go2rtc payload
 ├── coordinator.py         # DataUpdateCoordinator (update_interval 5 мин)
 ├── api.py                 # REST-обёртка над myhome.proptech.ru
 ├── http.py                # низкоуровневый HTTP (shared async_get_clientsession)
