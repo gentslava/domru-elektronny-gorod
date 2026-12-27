@@ -132,11 +132,11 @@
 
 | Сценарий | Что делает | Готовый YAML |
 |---|---|---|
-| 🔔 **Пуш с кадром и кнопкой «Открыть»** | При звонке шлёт уведомление в Home Assistant Companion с фото гостя и кнопкой открытия двери | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [В гайде](docs/guides/ru.md#пример-2-пуш-с-кадром-камеры-и-кнопкой-открыть-дверь) |
-| 🗣️ **Яндекс Станция + «Алиса, открой»** | Приглушает музыку, объявляет дверь, играет мелодию и открывает дверь или сбрасывает звонок голосом | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [В гайде](docs/guides/ru.md#пример-3-яндекс-станция-объявление-мелодия-вызова-и-алиса-открой) |
-| 📱 **Автопоказ звонка на настенном планшете** | Открывает экран с `custom:eg-intercom-call-card` при входящем звонке на планшете | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
-| 🌙 **Ночная тишина «Не беспокоить»** | Выключает звонки домофона на ночь и возвращает утром по расписанию | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
-| 💰 **Напоминание о балансе** | Предупреждает, когда до блокировки меньше 3 дней (или баланс опустился ниже 100 ₽ — в гайде) | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [В гайде](docs/guides/ru.md#пример-автоматизации-баланс) |
+| 🔔 **Пуш с кадром и кнопкой «Открыть»** | При звонке шлёт уведомление в Home Assistant Companion с фото гостя и кнопкой открытия двери | [На&nbsp;сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [В&nbsp;гайде](docs/guides/ru.md#пример-2-пуш-с-кадром-камеры-и-кнопкой-открыть-дверь) |
+| 🗣️ **Яндекс Станция + «Алиса, открой»** | Приглушает музыку, объявляет дверь, играет мелодию и открывает дверь или сбрасывает звонок голосом | [На&nbsp;сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [В&nbsp;гайде](docs/guides/ru.md#пример-3-яндекс-станция-объявление-мелодия-вызова-и-алиса-открой) |
+| 📱 **Автопоказ звонка на настенном планшете** | Открывает экран с `custom:eg-intercom-call-card` при входящем звонке на планшете | [На&nbsp;сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
+| 🌙 **Ночная тишина «Не беспокоить»** | Выключает звонки домофона на ночь и возвращает утром по расписанию | [На&nbsp;сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
+| 💰 **Напоминание о балансе** | Предупреждает, когда до блокировки меньше 3 дней (или баланс опустился ниже 100 ₽ — в гайде) | [На&nbsp;сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [В&nbsp;гайде](docs/guides/ru.md#пример-автоматизации-баланс) |
 
 <details>
 <summary><b>Мини-пример: как выглядит триггер входящего звонка в YAML</b></summary>

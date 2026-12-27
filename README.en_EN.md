@@ -128,11 +128,11 @@ Complete copy-paste YAML recipes live on the interactive website (with entity au
 
 | Scenario | What it does | Ready YAML |
 |---|---|---|
-| 🔔 **Snapshot push with "Open door" button** | Sends a Home Assistant Companion notification with a camera snapshot and unlock action button | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [Guide](docs/guides/en.md#example-2-push-with-a-camera-snapshot-and-an-open-door-button) |
-| 🗣️ **Yandex Station + voice unlock** | Pauses music, announces the door, plays a ringtone, and unlocks or hangs up by voice | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [Guide](docs/guides/en.md#example-3-yandex-station-announcement-ringtone-and-alice-open) |
-| 📱 **Auto-open call screen on a wall tablet** | Opens the `custom:eg-intercom-call-card` view on a tablet when someone rings | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
-| 🌙 **Scheduled nighttime Do Not Disturb** | Silences intercom rings overnight and re-enables them automatically in the morning | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
-| 💰 **Low-balance reminder** | Alerts when fewer than 3 days remain before blocking (or when balance drops below 100 ₽ in the guide) | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [Guide](docs/guides/en.md#automation-example-balance) |
+| 🔔 **Snapshot push with "Open door" button** | Sends a Home Assistant Companion notification with a camera snapshot and unlock action button | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [Guide](docs/guides/en.md#example-2-push-with-a-camera-snapshot-and-an-open-door-button) |
+| 🗣️ **Yandex Station + voice unlock** | Pauses music, announces the door, plays a ringtone, and unlocks or hangs up by voice | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [Guide](docs/guides/en.md#example-3-yandex-station-announcement-ringtone-and-alice-open) |
+| 📱 **Auto-open call screen on a wall tablet** | Opens the `custom:eg-intercom-call-card` view on a tablet when someone rings | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
+| 🌙 **Scheduled nighttime Do Not Disturb** | Silences intercom rings overnight and re-enables them automatically in the morning | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
+| 💰 **Low-balance reminder** | Alerts when fewer than 3 days remain before blocking (or when balance drops below 100 ₽ in the guide) | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [Guide](docs/guides/en.md#automation-example-balance) |
 
 <details>
 <summary><b>Minimal example: triggering on an incoming doorbell call</b></summary>
