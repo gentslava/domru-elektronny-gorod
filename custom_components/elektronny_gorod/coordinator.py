@@ -389,29 +389,29 @@ class ElektronnyGorodUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as ex:  # noqa: BLE001
             if isinstance(ex, ServicePipeBlockError):
                 self._record_waf_block(ex)
-                raise UpdateFailed("places: ServicePipeBlockError") from ex
+                raise UpdateFailed(translation_domain=DOMAIN, translation_key="servicepipe_blocked") from ex
             # 401 повтором не лечится: токен отозван, и ждать нечего. Home
             # Assistant по этому исключению сам предложит войти заново, а
             # раньше запись просто уходила в «недоступна» без объяснения.
             if is_unauthorized(ex):
                 LOGGER.warning("Оператор отверг токен — нужна повторная авторизация")
-                raise ConfigEntryAuthFailed("token rejected by operator") from ex
+                raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_token_rejected") from ex
             # Своего лога здесь быть не должно: ядро само пишет об отказе
             # один раз на переходе и о возвращении данных
             # (`Error fetching … data` / `Fetching … data recovered` в
             # `update_coordinator.py`). Прежний `LOGGER.exception` дублировал
             # его трейсбеком на КАЖДОМ цикле — под три сотни за сутки молчания
             # оператора, ровно против правила Silver `log-when-unavailable`.
-            # Тип, а не текст: в тексте оператора может быть адрес или id.
+            # Переведённый ключ, без текста оператора: в тексте оператора может
+            # быть адрес или id.
             #
             # Таймаут и обрыв сети — недоступность оператора, а не сбой
             # данных: ядро пишет такой переход на `info` («is unavailable»),
             # как велит `log-when-unavailable`. Ответ с ошибкой по статусу
             # значит, что оператор достижим, — это остаётся `UpdateFailed`.
-            message = f"places: {type(ex).__name__}"
             if isinstance(ex, (TimeoutError, ClientConnectionError)):
-                raise UpdateFailedUnreachable(message) from ex
-            raise UpdateFailed(message) from ex
+                raise UpdateFailedUnreachable(translation_domain=DOMAIN, translation_key="update_unreachable") from ex
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="update_failed") from ex
 
     async def _run_place_step(
         self,

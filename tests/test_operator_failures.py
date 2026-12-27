@@ -98,6 +98,8 @@ async def test_revoked_token_starts_reauth(hass: HomeAssistant) -> None:
         await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_domain == DOMAIN
+    assert entry.error_reason_translation_key == "auth_token_rejected"
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert len(flows) == 1, "Home Assistant не предложил войти заново"
     assert flows[0]["context"]["source"] == "reauth"
@@ -126,6 +128,8 @@ async def test_operator_outage_does_not_ask_for_credentials(
         await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.error_reason_translation_domain == DOMAIN
+    assert entry.error_reason_translation_key == "update_failed"
     assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
 
 
@@ -726,7 +730,10 @@ async def test_total_outage_is_not_logged_by_us_at_all(
                 with pytest.raises(UpdateFailed) as err:
                     await coordinator._async_update_data()
 
-        assert "ClientError" in str(err.value)
+        assert err.value.translation_domain == DOMAIN
+        assert err.value.translation_key == "update_failed"
+        assert err.value.translation_placeholders is None
+        assert isinstance(err.value.__cause__, ClientError)
         assert "Ленина" not in str(err.value), "текст оператора наружу не выпускаем"
         ours = [
             r for r in caplog.records
@@ -816,6 +823,8 @@ async def test_servicepipe_403_setup_retries_without_reauth(
         await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.error_reason_translation_domain == DOMAIN
+    assert entry.error_reason_translation_key == "servicepipe_blocked"
     assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
 
 
@@ -844,8 +853,12 @@ async def test_servicepipe_on_places_raises_update_failed_and_records_block(
 
         coordinator = ElektronnyGorodUpdateCoordinator(hass, entry=entry)
 
-        with pytest.raises(UpdateFailed, match="places: ServicePipeBlockError"):
+        with pytest.raises(UpdateFailed) as err:
             await coordinator._async_update_data()
+
+    assert err.value.translation_domain == DOMAIN
+    assert err.value.translation_key == "servicepipe_blocked"
+    assert err.value.__cause__ is waf_err
 
     assert coordinator.last_waf_block is not None
     assert coordinator.last_waf_block["request_id"] == "1234...01:2"
@@ -939,6 +952,8 @@ async def test_unreachable_operator_is_unavailable_not_an_error(
 
     assert coordinator.last_update_success is False
     assert isinstance(coordinator.last_exception, UpdateFailedUnreachable)
+    assert coordinator.last_exception.translation_domain == DOMAIN
+    assert coordinator.last_exception.translation_key == "update_unreachable"
     ours = [r for r in caplog.records if r.name == coordinator.logger.name]
     assert not [r for r in ours if r.levelno >= logging.WARNING], [
         r.getMessage() for r in ours
@@ -984,8 +999,67 @@ async def test_operator_http_failure_stays_an_update_error(
 
     assert isinstance(coordinator.last_exception, UpdateFailed)
     assert not isinstance(coordinator.last_exception, UpdateFailedUnreachable)
+    assert coordinator.last_exception.translation_domain == DOMAIN
+    assert coordinator.last_exception.translation_key == "update_failed"
     assert any(
         r.levelno == logging.ERROR and "Error fetching" in r.getMessage()
         for r in caplog.records
         if r.name == coordinator.logger.name
     )
+
+
+async def test_revoked_token_exception_carries_translation_key(
+    hass: HomeAssistant,
+) -> None:
+    """401 на query_places поднимает переведённый ConfigEntryAuthFailed."""
+    from homeassistant.exceptions import ConfigEntryAuthFailed
+
+    from custom_components.elektronny_gorod.coordinator import (
+        ElektronnyGorodUpdateCoordinator,
+    )
+
+    entry = _make_config_entry()
+    entry.add_to_hass(hass)
+    auth_err = _http_error(401)
+
+    with patch(
+        "custom_components.elektronny_gorod.coordinator.ElektronnyGorodAPI"
+    ) as cls:
+        api = cls.return_value
+        api.http = AsyncMock()
+        api.http.user_agent = AsyncMock()
+        api.query_places = AsyncMock(side_effect=auth_err)
+
+        coordinator = ElektronnyGorodUpdateCoordinator(hass, entry=entry)
+
+        with pytest.raises(ConfigEntryAuthFailed) as err:
+            await coordinator._async_update_data()
+
+    assert err.value.translation_domain == DOMAIN
+    assert err.value.translation_key == "auth_token_rejected"
+    assert err.value.translation_placeholders is None
+    assert err.value.__cause__ is auth_err
+
+
+async def test_unreachable_setup_propagates_translation_key_to_config_entry(
+    hass: HomeAssistant,
+) -> None:
+    """Timeout на первом обновлении пробрасывает translation_key в ConfigEntryNotReady."""
+    entry = _make_config_entry()
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.elektronny_gorod.coordinator.ElektronnyGorodAPI"
+    ) as cls:
+        api = cls.return_value
+        api.http = AsyncMock()
+        api.http.user_agent = AsyncMock()
+        api.query_places = AsyncMock(side_effect=TimeoutError())
+
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.error_reason_translation_domain == DOMAIN
+    assert entry.error_reason_translation_key == "update_unreachable"
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)

@@ -105,6 +105,11 @@ def _item(hass, identifier: str) -> MediaSourceItem:
     )
 
 
+def _assert_translated(err: BrowseError | Unresolvable, key: str) -> None:
+    assert err.translation_domain == DOMAIN
+    assert err.translation_key == key
+
+
 async def test_root_lists_entries_with_places(hass) -> None:
     entry = _entry(hass, _coordinator())
     _entry(hass, _coordinator(places=[]), title="Empty Account")
@@ -126,8 +131,19 @@ async def test_root_without_entries_is_empty(hass) -> None:
 
 
 async def test_browse_unknown_shape_raises(hass) -> None:
-    with pytest.raises(BrowseError):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(_item(hass, "one-part"))
+    _assert_translated(err.value, "media_unknown_item")
+
+
+async def test_browse_five_part_identifier_raises_unknown_media_item(hass) -> None:
+    """A 5-part identifier is not browsable and hits the async_browse_media fallback."""
+    entry = _entry(hass, _coordinator())
+    five_part = f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{_day_str()}/3001"
+
+    with pytest.raises(BrowseError) as err:
+        await _source(hass).async_browse_media(_item(hass, five_part))
+    _assert_translated(err.value, "media_unknown_item")
 
 
 def _hide_camera(hass, entry, camera_id: str) -> None:
@@ -195,19 +211,21 @@ async def test_place_without_cameras_hidden_from_root(hass) -> None:
     root = await _source(hass).async_browse_media(_item(hass, ""))
 
     assert root.children == []
-    with pytest.raises(BrowseError):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(
             _item(hass, f"{entry.entry_id}/{_PLACE_ID}")
         )
+    _assert_translated(err.value, "media_unknown_item")
 
 
 async def test_unknown_place_raises_browse_error(hass) -> None:
     entry = _entry(hass, _coordinator())
 
-    with pytest.raises(BrowseError):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(
             _item(hass, f"{entry.entry_id}/9999")
         )
+    _assert_translated(err.value, "media_unknown_item")
 
 
 async def test_camera_lists_retention_day_folders(hass) -> None:
@@ -235,10 +253,11 @@ async def test_camera_lists_retention_day_folders(hass) -> None:
 async def test_unknown_camera_raises_browse_error(hass) -> None:
     entry = _entry(hass, _coordinator())
 
-    with pytest.raises(BrowseError):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(
             _item(hass, f"{entry.entry_id}/{_PLACE_ID}/999")
         )
+    _assert_translated(err.value, "media_unknown_item")
 
 
 def _event(
@@ -432,19 +451,21 @@ async def test_day_api_failure_is_temporarily_unavailable(hass) -> None:
     entry = _entry(hass, coordinator)
     day_str = dt_util.now().strftime("%Y%m%d")
 
-    with pytest.raises(BrowseError, match="temporarily unavailable"):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(
             _item(hass, f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{day_str}")
         )
+    _assert_translated(err.value, "media_archive_unavailable")
 
 
 async def test_day_invalid_or_unknown_path_raises(hass) -> None:
     entry = _entry(hass, _coordinator())
 
-    with pytest.raises(BrowseError, match="Unknown media item"):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(
             _item(hass, f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/20261399")
         )
+    _assert_translated(err.value, "media_unknown_item")
 
 
 async def test_resolve_returns_play_media_for_valid_event(hass) -> None:
@@ -468,13 +489,14 @@ async def test_resolve_cross_camera_event_id_is_not_available(hass) -> None:
     coordinator = _coordinator(events=(_event(event_id="3002"),))
     entry = _entry(hass, coordinator)
 
-    with pytest.raises(Unresolvable, match="not available"):
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(
             _item(
                 hass,
                 f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{_day_str()}/3001",
             )
         )
+    _assert_translated(err.value, "media_recording_unavailable")
 
     coordinator.api.query_camera_events.assert_awaited_once()
     coordinator.api.query_event_download.assert_not_awaited()
@@ -484,13 +506,14 @@ async def test_resolve_event_without_goto_is_not_available(hass) -> None:
     coordinator = _coordinator(events=(_event(event_id="3001", goto=False),))
     entry = _entry(hass, coordinator)
 
-    with pytest.raises(Unresolvable, match="not available"):
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(
             _item(
                 hass,
                 f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{_day_str()}/3001",
             )
         )
+    _assert_translated(err.value, "media_recording_unavailable")
 
     coordinator.api.query_event_download.assert_not_awaited()
 
@@ -505,8 +528,9 @@ async def test_resolve_rejects_malformed_event_id_and_day(hass) -> None:
         f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{day}/../x",
         f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/20261399/3001",
     ):
-        with pytest.raises(Unresolvable, match="Unknown media item"):
+        with pytest.raises(Unresolvable) as err:
             await _source(hass).async_resolve_media(_item(hass, bad_identifier))
+        _assert_translated(err.value, "media_unknown_item")
 
     coordinator.api.query_camera_events.assert_not_awaited()
     coordinator.api.query_event_download.assert_not_awaited()
@@ -519,13 +543,14 @@ async def test_resolve_events_lookup_failure_is_temporarily_unavailable(
     coordinator.api.query_camera_events.side_effect = RuntimeError("operator down")
     entry = _entry(hass, coordinator)
 
-    with pytest.raises(Unresolvable, match="temporarily unavailable"):
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(
             _item(
                 hass,
                 f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{_day_str()}/3001",
             )
         )
+    _assert_translated(err.value, "media_archive_unavailable")
 
     coordinator.api.query_event_download.assert_not_awaited()
 
@@ -536,16 +561,19 @@ async def test_resolve_rejects_unknown_and_hidden_paths(hass) -> None:
     _hide_camera(hass, entry, _PUBLIC_ID)
     day_str = _day_str()
 
-    with pytest.raises(Unresolvable, match="Unknown media item"):
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(
             _item(hass, f"{entry.entry_id}/{_PLACE_ID}/999/{day_str}/3001")
         )
-    with pytest.raises(Unresolvable, match="Unknown media item"):
+    _assert_translated(err.value, "media_unknown_item")
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(
             _item(hass, f"{entry.entry_id}/{_PLACE_ID}/{_PUBLIC_ID}/{day_str}/3001")
         )
-    with pytest.raises(Unresolvable, match="Unknown media item"):
+    _assert_translated(err.value, "media_unknown_item")
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(_item(hass, "too/few/parts"))
+    _assert_translated(err.value, "media_unknown_item")
 
 
 async def test_resolve_never_logs_signed_url(hass, caplog) -> None:
@@ -573,10 +601,11 @@ async def test_day_browse_failure_logs_opaque_context_only(hass, caplog) -> None
     entry = _entry(hass, coordinator)
     caplog.set_level(logging.DEBUG)
 
-    with pytest.raises(BrowseError, match="temporarily unavailable"):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(
             _item(hass, f"{entry.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{_day_str()}")
         )
+    _assert_translated(err.value, "media_archive_unavailable")
 
     assert (
         "Media source day browse failed for camera_id=111 (RuntimeError)"
@@ -594,13 +623,14 @@ async def test_resolve_failures_log_opaque_context_only(hass, caplog) -> None:
 
     caplog.set_level(logging.DEBUG)
 
-    with pytest.raises(Unresolvable, match="temporarily unavailable"):
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(
             _item(
                 hass,
                 f"{entry_a.entry_id}/{_PLACE_ID}/{_INTERCOM_ID}/{_day_str()}/3001",
             )
         )
+    _assert_translated(err.value, "media_archive_unavailable")
 
     assert (
         caplog.text.count(
@@ -777,10 +807,12 @@ async def test_entry_without_cameras_or_unknown_entry_raises(hass) -> None:
     empty = _entry(hass, _coordinator(cameras=[]))
     _entry(hass, _coordinator())
 
-    with pytest.raises(BrowseError):
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(_item(hass, empty.entry_id))
-    with pytest.raises(BrowseError):
+    _assert_translated(err.value, "media_unknown_item")
+    with pytest.raises(BrowseError) as err:
         await _source(hass).async_browse_media(_item(hass, "no-such-entry"))
+    _assert_translated(err.value, "media_unknown_item")
 
 
 def _resolve_item(
@@ -1066,9 +1098,10 @@ async def test_resolve_in_progress_without_camera_entity_is_unresolvable(
 
     with (
         _patch_camera_resolve() as camera_resolve,
-        pytest.raises(Unresolvable, match="Live view is not available"),
+        pytest.raises(Unresolvable) as err,
     ):
         await _source(hass).async_resolve_media(_resolve_item(hass, entry))
+    _assert_translated(err.value, "media_live_unavailable")
 
     camera_resolve.assert_not_awaited()
     coordinator.api.query_event_download.assert_not_awaited()
@@ -1086,9 +1119,10 @@ async def test_resolve_in_progress_with_disabled_camera_is_unresolvable(
 
     with (
         _patch_camera_resolve() as camera_resolve,
-        pytest.raises(Unresolvable, match="Live view is not available"),
+        pytest.raises(Unresolvable) as err,
     ):
         await _source(hass).async_resolve_media(_resolve_item(hass, entry))
+    _assert_translated(err.value, "media_live_unavailable")
 
     camera_resolve.assert_not_awaited()
 
@@ -1108,9 +1142,10 @@ async def test_resolve_in_progress_live_failure_does_not_fall_back_to_clip(
         _patch_camera_resolve(
             side_effect=Unresolvable("Stream integration not loaded")
         ),
-        pytest.raises(Unresolvable, match="Live view is not available"),
+        pytest.raises(Unresolvable) as err,
     ):
         await _source(hass).async_resolve_media(_resolve_item(hass, entry))
+    _assert_translated(err.value, "media_live_unavailable")
 
     coordinator.api.query_event_download.assert_not_awaited()
     assert "/api/elektronny_gorod/clips/" not in caplog.text
@@ -1126,8 +1161,9 @@ async def test_resolve_live_view_uses_real_ha_resolver(hass, freezer) -> None:
     freezer.move_to(dt_util.utc_from_timestamp(_LIVE_EVENT_END - 5))
     assert "media_source" not in hass.config.top_level_components
 
-    with pytest.raises(Unresolvable, match="Live view is not available"):
+    with pytest.raises(Unresolvable) as err:
         await _source(hass).async_resolve_media(_resolve_item(hass, entry))
+    _assert_translated(err.value, "media_live_unavailable")
 
     coordinator.api.query_event_download.assert_not_awaited()
 
@@ -2384,8 +2420,9 @@ async def test_unload_during_archive_lock_wait_raises_unresolvable_without_live(
                 # Mark entry unloaded while the resolve is still queued on the lock.
                 entry.mock_state(hass, ConfigEntryState.UNLOAD_IN_PROGRESS)
                 t0 = time.monotonic()
-                with pytest.raises(Unresolvable, match="Unknown media item"):
+                with pytest.raises(Unresolvable) as err:
                     await resolve
+                _assert_translated(err.value, "media_unknown_item")
                 elapsed.append(time.monotonic() - t0)
                 if elapsed[-1] < 0.25:
                     break
@@ -2438,8 +2475,9 @@ async def test_lock_boundary_cancel_and_coordinator_swap_release_lock_cleanly(
     entry.runtime_data = new_coord
     lock.release()
     with _patch_camera_resolve() as camera_resolve:
-        with pytest.raises(Unresolvable, match="Unknown media item"):
+        with pytest.raises(Unresolvable) as err:
             await resolve_stale
+    _assert_translated(err.value, "media_unknown_item")
     camera_resolve.assert_not_awaited()
     coordinator.api.query_camera_archive_stream.assert_not_awaited()
     assert lock.locked() is False
@@ -2513,8 +2551,9 @@ async def test_hass_stop_during_stalled_session_raises_unresolvable_without_live
             # Keep config entry LOADED: simulate real HA core stop directly.
             assert entry.state is ConfigEntryState.LOADED
             await hass.async_stop()
-            with pytest.raises(Unresolvable, match="Unknown media item"):
+            with pytest.raises(Unresolvable) as err:
                 await resolve
+            _assert_translated(err.value, "media_unknown_item")
 
         camera_resolve.assert_not_awaited()
         assert not (hass.data.get(ARCHIVE_STREAMS_KEY) or {})
@@ -2593,7 +2632,8 @@ async def test_media_source_budget_helpers_stopping_and_by_id_cleanup(
             type(hass), "is_stopping", new_callable=lambda: property(lambda _s: True)
         ),
         _patch_camera_resolve() as camera_resolve,
-        pytest.raises(Unresolvable, match="Unknown media item"),
+        pytest.raises(Unresolvable) as err,
     ):
         await source.async_resolve_media(_resolve_item(hass, entry))
+    _assert_translated(err.value, "media_unknown_item")
     camera_resolve.assert_not_awaited()

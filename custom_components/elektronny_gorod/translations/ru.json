@@ -445,6 +445,30 @@
     },
     "temporal_code_request_failed": {
       "message": "Не удалось получить аварийный код от оператора. Проверьте связь и повторите."
+    },
+    "media_unknown_item": {
+      "message": "Неизвестный элемент медиа."
+    },
+    "media_archive_unavailable": {
+      "message": "Архив временно недоступен."
+    },
+    "media_recording_unavailable": {
+      "message": "Запись недоступна."
+    },
+    "media_live_unavailable": {
+      "message": "Просмотр в реальном времени недоступен."
+    },
+    "auth_token_rejected": {
+      "message": "Оператор отклонил токен доступа. Выполните повторный вход в интеграцию."
+    },
+    "servicepipe_blocked": {
+      "message": "Защита оператора временно заблокировала запрос."
+    },
+    "update_unreachable": {
+      "message": "Не удалось связаться с сервером оператора."
+    },
+    "update_failed": {
+      "message": "Не удалось обновить данные у оператора."
     }
   }
 }
