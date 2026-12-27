@@ -73,7 +73,7 @@
 - **[Режим «Не беспокоить»](https://gentslava.github.io/domru-elektronny-gorod/features/dnd/)** — переключатели тишины для домофона и звонков управляющей компании, синхронизированные с сервером оператора (удобно включать по расписанию на ночь).
 - **[Баланс и контроль блокировки](https://gentslava.github.io/domru-elektronny-gorod/features/balance/)** — датчики баланса договора, дней до отключения, признака блокировки и атрибуты `amount_sum`, `target_date`, `payment_link`.
 - **[Несколько адресов и договоров](https://gentslava.github.io/domru-elektronny-gorod/features/multi-address/)** — квартира, дача, дом родителей: любое число записей Дом.ру и Электронного города работают одновременно в одном Home Assistant.
-- **[Приглашение в дом и временный доступ](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — создание ссылки-приглашения на 30 минут для постоянного доступа члена семьи к адресу (`create_home_invite`; для Дом.ру — начиная с 5.1) и разовых ссылок к выбранным дверям на 1–24 часа (`create_temporary_access`), доступно только администраторам HA.
+- **[Приглашение в дом и временный доступ](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — создание ссылки-приглашения на 30 минут для постоянного доступа члена семьи к адресу (`create_home_invite`) и разовых ссылок к выбранным дверям на 1–24 часа (`create_temporary_access`), доступно только администраторам HA.
 
 ---
 
@@ -174,7 +174,7 @@ actions:
 | **[Двусторонний звук и экран вызова](docs/guides/ru.md#двусторонний-звук-ответить-и-говорить)** | Настройка `custom:eg-intercom-call-card`, HTTPS, blueprints для планшета и телефона |
 | **[История событий и архив камер](docs/guides/ru.md#история-событий)** | Карточка `custom:eg-event-history-card`, медиабраузер, сроки хранения 14/7 дней |
 | **[Приглашения, временный доступ и аварийный код](docs/guides/ru.md#приглашение-в-дом)** | `create_home_invite`, `*_temporary_access`, [`get_temporal_code`](docs/guides/ru.md#аварийный-код-домофона), права доступа и приватность логов |
-| **[Релизы и изменения](docs/releases/5.0.0.md)** | Заметки [5.0.0](docs/releases/5.0.0.md), [история версий](docs/guides/ru.md#история-релизов) и [`CHANGELOG.md`](CHANGELOG.md) |
+| **[Релизы и изменения](docs/releases/5.1.0.md)** | Заметки [5.1.0](docs/releases/5.1.0.md), [история версий](docs/guides/ru.md#история-релизов) и [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---
 
