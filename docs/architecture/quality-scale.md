@@ -1,4 +1,4 @@
-Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-12-20 (A-142: ошибки повторного входа остаются на `reauth_confirm` с `{account}` / `{message}`; 2026-11-30: reauth сверяет аккаунт, `answer` отказывает при несостоявшейся связи, `entity-disabled-by-default` выполнено)
+Status: Active Owner: Home Assistant Expert Agent Last reviewed: 2026-12-27 (Gold IQS user docs: `docs-data-update`, `docs-known-limitations` incl. A-145, `docs-supported-devices` в `docs/guides/{ru,en}.md` и `README*.md`; 2026-12-20: A-142 ошибки повторного входа остаются на `reauth_confirm` с `{account}` / `{message}`; 2026-11-30: reauth сверяет аккаунт, `answer` отказывает при несостоявшейся связи, `entity-disabled-by-default` выполнено)
 
 Source files:
 - `custom_components/elektronny_gorod/**`
@@ -92,10 +92,10 @@ External reference:
 | `entity-translations` | ✅ `strings.json` + ru/en |
 | `discovery` (если применимо) | n/a (нет zeroconf/SSDP) |
 | `discovery-update-info` | n/a |
-| `docs-data-update` | ⚠️ нет описания update flow |
+| `docs-data-update` | ✅ описан цикл обновления данных (5-мин coordinator polling, FCM realtime push, lazy streams / 28:30 go2rtc refresh, register-on-ring SIP, durable history и on-demand архив) в `docs/guides/{ru,en}.md` (ссылка из README) |
 | `docs-examples` | ✅ примеры автоматизаций в `docs/guides/{ru,en}.md` (ссылка из README) |
-| `docs-known-limitations` | ⚠️ есть в feature/release docs; сверить canonical README. Кандидат в README — худший бюджет памяти архива и прокси клипов (около 0,5 GiB, [`ha-compatibility.md`](ha-compatibility.md#ограничения-ресурсов-архива), A-145) |
-| `docs-supported-devices` | ⚠️ нечётко |
+| `docs-known-limitations` | ✅ выделен раздел ограничений в `docs/guides/{ru,en}.md` и кратко в `README*.md`, включая неофициальный API, оценку памяти архива и прокси клипов около ~0,5 GiB при параллельном просмотре (не строгий предел, т.к. медленные ответы клипов могут дополнительно удерживать память после вытеснения из кэша; [`ha-compatibility.md`](ha-compatibility.md#ограничения-ресурсов-архива), A-145), ограничения архива, HTTPS для микрофона и `TEMP_PASS` |
+| `docs-supported-devices` | ✅ перечислены поддерживаемые операторы/приложения (Дом.ру / «Умный Дом.ру», Электронный город / «Мой Дом»), классы устройств (домофоны, камеры, замки, баланс/DND) и ограничения личных камер (живые сущности без архива/настроек) и камер соседних подъездов в `docs/guides/{ru,en}.md` (ссылка из README) |
 | `dynamic-devices` | 🟡 частично в master (A-125): новые camera IDs добавляются на обновлениях координатора; остальные платформы создают сущности при setup. Полное Gold-правило не закрыто |
 | `entity-disabled-by-default` | ✅ сущности истории движения камер (`event.py:ElektronnyGorodCameraHistoryEvent`) выключены по умолчанию: каждая включённая добавляет опрос API камеры, а нужна не всем. Камера, появившаяся после setup, получает такую же выключенную сущность (A-139) |
 | `exception-translations` | 🟡 частично: через `translation_key` переведены отказы замка (`cannot_lock`/`cannot_unlock`), вызова (`answer`/`hangup`), приглашения в дом (`invite_*`), временного доступа (`temp_access_*`) и DND (`dnd_*`); без перевода — около 17 `BrowseError`/`Unresolvable` в `media_source.py` (их текст человек видит в медиабраузере, например «Archive is temporarily unavailable»), `ConfigEntryAuthFailed` и `UpdateFailed` в `coordinator.py`, голый `Unauthorized` в `history_ws.py` и исключения самого HA |

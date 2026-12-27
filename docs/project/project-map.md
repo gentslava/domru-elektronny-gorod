@@ -41,6 +41,7 @@ Quality gates:
 elektronny-gorod/
 ├── AGENTS.md                      ← cross-tool agent contract
 ├── CLAUDE.md                      ← Claude Code adapter
+├── CONTRIBUTING.md                ← руководство контрибьютора (issue, PR, тесты, безопасность)
 ├── conventions.md                 ← code conventions
 ├── workflow.md                    ← процесс
 ├── LICENSE                        ← MIT
@@ -153,7 +154,8 @@ elektronny-gorod/
 | [`hacs.json`](../../hacs.json) | HACS publishing: min HA version, zip release, country=RU | строки 1-7 |
 | [`info.md`](../../info.md) | краткий английский обзор возможностей и настройки со ссылками на README и release notes; текущий HACS его не показывает, карточка репозитория в HACS рендерит `README.md` | — |
 | [`README.md`](../../README.md) / [`README.en_EN.md`](../../README.en_EN.md) | краткий пользовательский обзор, быстрая установка и навигация RU/EN | — |
-| [`docs/guides/ru.md`](../guides/ru.md) / [`docs/guides/en.md`](../guides/en.md) | полная пользовательская документация RU/EN (go2rtc, FCM/YAML-автоматизации, SIP-карточки, история, архив, приглашения, удаление) | — |
+| [`docs/guides/ru.md`](../guides/ru.md) / [`docs/guides/en.md`](../guides/en.md) | полная пользовательская документация RU/EN (поддерживаемые устройства, обновление данных, go2rtc, FCM/YAML-автоматизации, SIP-карточки, история, архив, приглашения, ограничения, удаление) | — |
+| [`CONTRIBUTING.md`](../../CONTRIBUTING.md) | руководство для контрибьюторов (issue, dev setup, тесты, security hooks, ссылки на `AGENTS.md` и `docs/aidd/contributing.md`) | — |
 | [`website/`](../../website/) | статический продуктовый сайт; версия/release links синхронизируются по `website/docs/sync.md` | `index.html`, `src/data/project.ts` |
 | [`LICENSE`](../../LICENSE) | MIT | — |
 

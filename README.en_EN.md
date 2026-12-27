@@ -177,13 +177,13 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
 ## FAQ, Limitations & Removal
 
 - **Does it work with both Umnyy Dom.ru (ER-Telecom) and My Home (Novotelecom)?**
-  Yes — both operators work out of the box in one integration, supporting SMS or password login and unlimited contracts in a single Home Assistant instance.
+  Yes — both operators work out of the box in one integration, supporting SMS or password login and unlimited contracts in a single Home Assistant instance ([supported devices](docs/guides/en.md#supported-operators-and-devices)).
 - **Do Dom.ru doorbell calls arrive in real time?**
-  Yes — incoming calls arrive immediately via FCM push without cloud polling. Account data and balances refresh every 5 minutes.
+  Yes — incoming calls arrive immediately via FCM push without cloud polling. Account data and balances refresh every 5 minutes ([data updates](docs/guides/en.md#data-updates)).
 - **How do I invite a family member from Home Assistant?**
-  Open **Developer Tools → Actions**, pick **"Дом.ру и Электронный город: Пригласить в дом"** (`elektronny_gorod.create_home_invite`), select the place device, and run the action (Home Assistant administrators only).
+  Open **Developer Tools → Actions**, pick **"Дом.ру и Электронный город: Invite to the home"** (`elektronny_gorod.create_home_invite`), select the place device, and run the action (Home Assistant administrators only).
 - **What are the known limitations?**
-  The integration relies on the unofficial `myhome.proptech.ru` mobile app API and is not affiliated with Dom.ru or Novotelecom. The archive provides motion-event clips only (no personal cameras or continuous timeline); browser microphone uplink requires HTTPS.
+  The integration relies on the unofficial `myhome.proptech.ru` mobile app API and is not affiliated with Dom.ru or Novotelecom. The archive provides motion-event clips only (no personal cameras or continuous timeline); browser microphone uplink requires HTTPS. Under concurrent archive and clip playback, in-memory buffers are estimated at around ~0.5 GiB RAM (not a strict upper bound, as slow clip responses can retain extra memory after cache eviction; see [Known limitations](docs/guides/en.md#known-limitations)).
 - **How do I remove an entry or the integration?**
   Go to **Settings → Devices & Services → "Дом.ру и Электронный город" → ⋮ → Delete** — entities, devices, and state history are deleted and the integration attempts to unbind the push token at the operator (best-effort when reachable). Custom `eg_<camera_id>` streams in `go2rtc.yaml` are not removed automatically. Then remove the integration in Marketplace (or delete `custom_components/elektronny_gorod`) and restart Home Assistant. Full details are in the [Removal guide](docs/guides/en.md#removal).
 
@@ -202,6 +202,6 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
 
 ## Issues, Contributions & Credits
 
-- Found a bug or have an idea? [Open an issue](https://github.com/gentslava/domru-elektronny-gorod/issues) with your HA version and a diagnostics export (tokens are automatically redacted), or submit a pull request.
+- Found a bug or have an idea? [Open an issue](https://github.com/gentslava/domru-elektronny-gorod/issues) with your HA version and a diagnostics export (tokens are automatically redacted), or submit a pull request (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 - Credits: [go2rtc](https://github.com/AlexxIT/go2rtc) for video and audio streaming; Apple device types list — [adamawolf/3048717](https://gist.github.com/adamawolf/3048717).
 - License: [MIT](LICENSE).

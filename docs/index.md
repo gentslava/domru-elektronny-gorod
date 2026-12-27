@@ -6,6 +6,7 @@ Source files:
 Related docs:
 - `../AGENTS.md`
 - `../CLAUDE.md`
+- `../CONTRIBUTING.md`
 - `../conventions.md`
 - `../workflow.md`
 
@@ -94,6 +95,7 @@ Home Assistant custom integration «Дом.ру и Электронный гор
 ## Где не AIDD-документация
 
 - Пользовательская документация: [`../../README.md`](../README.md), [`../../README.en_EN.md`](../README.en_EN.md), полные руководства [`guides/ru.md`](guides/ru.md) / [`guides/en.md`](guides/en.md), заметки релиза [`releases/5.0.0.md`](releases/5.0.0.md) и [`CHANGELOG.md`](../CHANGELOG.md).
+- Вклад в проект: [`CONTRIBUTING.md`](../CONTRIBUTING.md) (для AI-агентов — [`aidd/contributing.md`](aidd/contributing.md)).
 - HACS: [`../../hacs.json`](../hacs.json), [`../../info.md`](../info.md).
 - CI: [`../../.github/workflows/`](../.github/workflows/).
 
