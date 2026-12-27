@@ -839,12 +839,13 @@ async def test_create_accepts_lock_entities_dedupes_entrances_and_string_ttl(
 
     # Пустой / `None` список замков → все доступные объекты адреса.
     for empty in (None, []):
+        api.create_temp_pass.reset_mock()
         await _call(
             hass,
             "create_temporary_access",
             {"device_id": _place(hass, entry), "ttl": "86400", "entity_id": empty},
         )
-        api.create_temp_pass.assert_awaited_with(_PLACE, 86400, [11, 22])
+        api.create_temp_pass.assert_awaited_once_with(_PLACE, 86400, [11, 22])
 
 
 async def test_create_rejects_conflicting_entity_id_and_access_control_ids(
