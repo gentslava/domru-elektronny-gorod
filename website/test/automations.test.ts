@@ -18,6 +18,7 @@ const ALLOWED_SERVICE_DOMAINS = new Set([
   "logbook",
   "camera",
   "timer",
+  "input_boolean",
   "input_text",
   "elektronny_gorod",
 ]);

@@ -10,13 +10,16 @@ from unittest.mock import patch
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.mqtt.models import ReceiveMessage
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, State
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util import yaml as ha_yaml
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
+    mock_restore_cache,
 )
 from website_recipes import (
     RECIPES,
@@ -110,12 +113,16 @@ async def test_ring_recipes_ignore_restore_from_unavailable_and_unknown(
                 "media_player.YOUR_STATION": ["media_player.station"],
             },
         )
-        for comp in ("input_text", "timer", "script"):
+        for comp in ("input_boolean", "input_text", "timer", "script"):
             if comp in cfg:
                 assert await async_setup_component(hass, comp, {comp: cfg[comp]})
         automations.extend(cfg["automation"])
 
     assert await async_setup_component(hass, "automation", {"automation": automations})
+    # Arm wait-courier so only its restore guards prevent unlocking on reconnect.
+    await hass.services.async_call(
+        "input_boolean", "turn_on", {"entity_id": "input_boolean.wait_courier"}, blocking=True
+    )
     await hass.async_block_till_done()
 
     # 1. Initial state creation (from_state is None) -> ring
@@ -150,6 +157,7 @@ async def test_ring_recipes_ignore_restore_from_unavailable_and_unknown(
         )
         await hass.async_block_till_done()
     assert calls == []
+    assert hass.states.get("input_boolean.wait_courier").state == "on"
 
 
 async def test_bedside_button_unlocks_only_on_off_to_on(hass: HomeAssistant) -> None:
@@ -637,3 +645,213 @@ async def test_face_known_notifies_only_when_match_present(
     await hass.async_block_till_done()
     assert len(sent) == 1
     assert "Иван" in sent[0]["message"]
+
+
+async def test_wait_courier_unlocks_once_notifies_and_resets_toggle(
+    hass: HomeAssistant,
+) -> None:
+    """Wait-courier unlocks only the ringing door, handles missing camera/lock, and resets."""
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    door_with_cam = _register_integration_door(hass, entry, "entrance", with_camera=True)
+    door_no_cam = _register_integration_door(hass, entry, "gate", with_camera=False)
+
+    # Device with an event entity but no lock entity (e.g. place-level history or disabled lock).
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    lockless_dev = dev_reg.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, "lockless_device")},
+        name="Lockless",
+    )
+    lockless_event = ent_reg.async_get_or_create(
+        "event",
+        DOMAIN,
+        "lockless_doorbell_call",
+        config_entry=entry,
+        device_id=lockless_dev.id,
+        suggested_object_id="lockless_doorbell_call",
+    ).entity_id
+
+    unlocks: list[dict[str, Any]] = []
+    pushes: list[dict[str, Any]] = []
+
+    async def on_unlock(call: ServiceCall) -> None:
+        unlocks.append(dict(call.data))
+
+    async def on_notify(call: ServiceCall) -> None:
+        pushes.append(dict(call.data))
+
+    hass.services.async_register("lock", "unlock", on_unlock)
+    hass.services.async_register("notify", "mobile_app_phone", on_notify)
+
+    cfg = _substitute(
+        RECIPES["wait-courier"].yaml_text,
+        {
+            "event.YOUR_INTERCOM_doorbell_call": [
+                door_with_cam["event"],
+                door_no_cam["event"],
+                lockless_event,
+            ],
+            "notify.mobile_app_YOUR_PHONE": "notify.mobile_app_phone",
+        },
+    )
+    await _setup_recipe_components(hass, cfg)
+
+    for eid in (door_with_cam["event"], door_no_cam["event"], lockless_event):
+        hass.states.async_set(eid, "2026-12-27T07:00:00Z", {"event_type": "ended"})
+    await hass.async_block_till_done()
+
+    # Toggle OFF: ring must not unlock or notify.
+    hass.states.async_set(
+        door_with_cam["event"],
+        "2026-12-27T07:01:00Z",
+        {"event_type": "ring", "gate_name": "Подъезд 2"},
+    )
+    await hass.async_block_till_done()
+    assert unlocks == []
+    assert pushes == []
+
+    # Turn toggle ON; ended event must still be ignored.
+    await hass.services.async_call(
+        "input_boolean", "turn_on", {"entity_id": "input_boolean.wait_courier"}, blocking=True
+    )
+    hass.states.async_set(
+        door_with_cam["event"],
+        "2026-12-27T07:02:00Z",
+        {"event_type": "ended", "gate_name": "Подъезд 2"},
+    )
+    await hass.async_block_till_done()
+    assert unlocks == []
+    assert pushes == []
+    assert hass.states.get("input_boolean.wait_courier").state == "on"
+
+    # Ring on a device without a lock: guard stops before unlock/reset/notify.
+    hass.states.async_set(
+        lockless_event,
+        "2026-12-27T07:02:30Z",
+        {"event_type": "ring", "gate_name": "Без замка"},
+    )
+    await hass.async_block_till_done()
+    assert unlocks == []
+    assert pushes == []
+    assert hass.states.get("input_boolean.wait_courier").state == "on"
+
+    # Ring on door without camera: unlocks ONLY that door, sends push with empty image, resets toggle.
+    hass.states.async_set(
+        door_no_cam["event"],
+        "2026-12-27T07:03:00Z",
+        {"event_type": "ring", "gate_name": "Калитка"},
+    )
+    await hass.async_block_till_done()
+    assert unlocks == [{"entity_id": [door_no_cam["lock"]]}]
+    assert hass.states.get("input_boolean.wait_courier").state == "off"
+    assert len(pushes) == 1
+    assert "Калитка" in pushes[0]["message"]
+    assert pushes[0]["data"]["image"] == ""
+    assert pushes[0]["data"]["tag"] == "doorbell_courier"
+
+    # Subsequent ring on the other door after reset must not auto-unlock.
+    hass.states.async_set(
+        door_with_cam["event"],
+        "2026-12-27T07:04:00Z",
+        {"event_type": "ring", "gate_name": "Подъезд 2"},
+    )
+    await hass.async_block_till_done()
+    assert len(unlocks) == 1
+    assert len(pushes) == 1
+
+    # Re-arm and ring the door with camera: unlocks ONLY its lock and attaches camera proxy image.
+    await hass.services.async_call(
+        "input_boolean", "turn_on", {"entity_id": "input_boolean.wait_courier"}, blocking=True
+    )
+    hass.states.async_set(
+        door_with_cam["event"],
+        "2026-12-27T07:05:00Z",
+        {"event_type": "ring", "gate_name": "Подъезд 2"},
+    )
+    await hass.async_block_till_done()
+    assert unlocks[-1] == {"entity_id": [door_with_cam["lock"]]}
+    assert hass.states.get("input_boolean.wait_courier").state == "off"
+    assert len(pushes) == 2
+    assert pushes[-1]["data"]["image"] == f"/api/camera_proxy/{door_with_cam['camera']}"
+
+
+async def test_wait_courier_resets_to_off_on_ha_restart(
+    hass: HomeAssistant,
+) -> None:
+    """`initial: false` prevents auto-unlock from staying armed after HA restart without timeout."""
+    mock_restore_cache(hass, [State("input_boolean.wait_courier", "on")])
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    door = _register_integration_door(hass, entry, "entrance", with_camera=False)
+
+    unlocks: list[dict[str, Any]] = []
+
+    async def on_unlock(call: ServiceCall) -> None:
+        unlocks.append(dict(call.data))
+
+    hass.services.async_register("lock", "unlock", on_unlock)
+    hass.services.async_register("notify", "mobile_app_phone", lambda _call: None)
+
+    cfg = _substitute(
+        RECIPES["wait-courier"].yaml_text,
+        {
+            "event.YOUR_INTERCOM_doorbell_call": [door["event"]],
+            "notify.mobile_app_YOUR_PHONE": "notify.mobile_app_phone",
+        },
+    )
+    await _setup_recipe_components(hass, cfg)
+
+    assert hass.states.get("input_boolean.wait_courier").state == "off"
+
+    hass.states.async_set(door["event"], "2026-12-27T07:00:00Z", {"event_type": "ended"})
+    await hass.async_block_till_done()
+    hass.states.async_set(
+        door["event"],
+        "2026-12-27T07:01:00Z",
+        {"event_type": "ring", "gate_name": "Подъезд 2"},
+    )
+    await hass.async_block_till_done()
+    assert unlocks == []
+
+
+async def test_wait_courier_auto_disables_after_one_hour(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Toggle resets itself after 1 hour without a ring so it cannot stay armed overnight."""
+    freezer.move_to(datetime(2026, 12, 27, 7, 0, tzinfo=dt_util.UTC))
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    door = _register_integration_door(hass, entry, "entrance", with_camera=False)
+
+    unlocks: list[dict[str, Any]] = []
+
+    async def on_unlock(call: ServiceCall) -> None:
+        unlocks.append(dict(call.data))
+
+    hass.services.async_register("lock", "unlock", on_unlock)
+    hass.services.async_register("notify", "mobile_app_phone", lambda _call: None)
+
+    cfg = _substitute(
+        RECIPES["wait-courier"].yaml_text,
+        {
+            "event.YOUR_INTERCOM_doorbell_call": [door["event"]],
+            "notify.mobile_app_YOUR_PHONE": "notify.mobile_app_phone",
+        },
+    )
+    await _setup_recipe_components(hass, cfg)
+
+    await hass.services.async_call(
+        "input_boolean", "turn_on", {"entity_id": "input_boolean.wait_courier"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("input_boolean.wait_courier").state == "on"
+
+    await _advance(hass, freezer, 59 * 60)
+    assert hass.states.get("input_boolean.wait_courier").state == "on"
+
+    await _advance(hass, freezer, 61)
+    assert hass.states.get("input_boolean.wait_courier").state == "off"
+    assert unlocks == []

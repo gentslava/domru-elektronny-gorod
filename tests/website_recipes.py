@@ -2,7 +2,7 @@
 
 Loads YAML directly from `website/src/data/automations.ts` (pure Python, no Node
 or npm needed) and runs real HA components (`automation`, `script`, `timer`,
-`input_text`, `device_registry`, `entity_registry`) with local transport doubles.
+`input_boolean`, `input_text`, `device_registry`, `entity_registry`) with local transport doubles.
 """
 
 from __future__ import annotations
@@ -139,7 +139,7 @@ def _register_integration_door(
 async def _setup_recipe_components(hass: HomeAssistant, config: dict[str, Any]) -> None:
     """Load real HA components declared by a recipe config."""
     assert config.get("automation"), "Expected a non-empty automation list"
-    for component in ("input_text", "timer", "script", "automation"):
+    for component in ("input_boolean", "input_text", "timer", "script", "automation"):
         if component in config:
             assert await async_setup_component(
                 hass, component, {component: config[component]}

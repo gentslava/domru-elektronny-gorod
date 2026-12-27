@@ -6,6 +6,7 @@ export const RECIPE_ICONS: Record<string, [IconName, string]> = {
   "push-with-camera": ["image", "var(--warn)"],
   "push-on-ring": ["bell", "var(--warn)"],
   "missed-call": ["missed", "var(--danger)"],
+  "wait-courier": ["door", "var(--success)"],
   "hallway-light": ["bulb", "var(--warn)"],
   "yandex-station": ["speaker", "var(--accent)"],
   "mute-media": ["music", "var(--accent)"],

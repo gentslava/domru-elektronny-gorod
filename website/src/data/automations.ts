@@ -153,6 +153,82 @@ export const AUTOMATIONS: AutomationRecipe[] = [
           message: "{{ trigger.to_state.attributes.gate_name }} — никто не ответил"`,
   },
   {
+    id: "wait-courier",
+    category: "ring",
+    tab: "Жду курьера",
+    title: "Режим «Жду курьера»: автооткрытие",
+    seo: "Автооткрытие домофона в режиме «Жду курьера»",
+    story:
+      "Включите тумблер «Жду курьера» — при следующем звонке дверь откроется сама, а режим выключится. На телефон придёт уведомление со снимком. Если за час никто не позвонил, переключатель сбросится сам.",
+    chain: ["тумблер «Жду курьера»", "event: ring любой двери", "lock.unlock её замка", "push + сброс режима"],
+    difficulty: "medium",
+    entities: ["event.YOUR_INTERCOM_doorbell_call", "notify.mobile_app_YOUR_PHONE"],
+    requires: ["Приложение Home Assistant Companion"],
+    yaml: `input_boolean:
+  wait_courier:
+    name: "Жду курьера"
+    icon: mdi:package-variant-closed
+    # при перезапуске HA режим сбрасывается, иначе часовой таймаут потерялся бы
+    initial: false
+
+automation:
+  - alias: "Домофон: жду курьера (автооткрытие)"
+    mode: queued
+    max: 5
+    triggers:
+      - id: ring
+        trigger: state
+        # события звонка всех ваших дверей, по одному на дверь
+        entity_id:
+          - event.YOUR_INTERCOM_doorbell_call
+        not_from: [unavailable, unknown]
+      - id: timeout
+        trigger: state
+        entity_id: input_boolean.wait_courier
+        to: "on"
+        for: "01:00:00"
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: ring
+              - condition: state
+                entity_id: input_boolean.wait_courier
+                state: "on"
+              - "{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}"
+            sequence:
+              # замок и камера звонившей двери лежат на том же устройстве
+              - variables:
+                  door_lock: >-
+                    {{ device_entities(device_id(trigger.entity_id))
+                       | select('match', 'lock\\\\.') | first | default('') }}
+                  door_camera: >-
+                    {{ device_entities(device_id(trigger.entity_id))
+                       | select('match', 'camera\\\\.') | first | default('') }}
+              - condition: template
+                value_template: "{{ door_lock | length > 0 }}"
+              - action: lock.unlock
+                target:
+                  entity_id: "{{ door_lock }}"
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.wait_courier
+              - action: notify.mobile_app_YOUR_PHONE
+                data:
+                  title: "📦 Курьер зашёл в подъезд"
+                  message: "Дверь открыта автоматически: {{ trigger.to_state.attributes.gate_name | default('домофон') }}"
+                  data:
+                    image: "{{ '/api/camera_proxy/' ~ door_camera if door_camera else '' }}"
+                    tag: "doorbell_courier"
+          - conditions:
+              - condition: trigger
+                id: timeout
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.wait_courier`,
+  },
+  {
     id: "hallway-light",
     category: "ring",
     tab: "Свет в прихожей",
