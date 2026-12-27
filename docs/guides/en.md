@@ -834,7 +834,7 @@ To remove the integration itself rather than one account: open "Дом.ру и �
 - **Dom.ru as "Umnyy Dom.ru" & home invitations:** Dom.ru contracts now present themselves as the Umnyy Dom.ru app (with a one-time automatic FCM re-subscription), and [home invitations](#home-invitation) (`create_home_invite`) work for both operators as well as token-based entries.
 - **Emergency intercom code:** cached `sensor.<intercom>_emergency_code` sensor with a 7-day refresh cadence and panel model in Hardware info, plus the on-demand [`get_temporal_code`](#emergency-intercom-code) action.
 - **Native UI reconfigure:** the "Reconfigure" entry flow updates credentials (SMS, password, or token) in place without deleting the entry or losing `entity_id`s.
-- **Easier temporary access:** native lock dropdown selector and `1 h / 4 h / 12 h / 24 h` lifetime presets in `create_temporary_access`.
+- **Easier temporary access:** native integration lock dropdown selector (address ownership is validated on submit) and `1 h / 4 h / 12 h / 24 h` lifetime presets in `create_temporary_access`.
 - **Reliable two-way talk & call card:** guest audio streams independently of video over the HA connection, Android gains `guest_audio_route`, browser microphone survives reconnects and multi-account setups, the audio bridge picks a dynamic OS port, `answer`/`hangup` errors surface clearly, `eg-card diag` logging is built in, and the call camera name is localized.
 - **Clean Health check in HA 2026.12 & stability:** no false warnings for the call camera or "Days to block", app profile updated to **9.13.0**, automatic retries on transient GET failures (502/503/504), and translated archive/coordinator error messages.
 
