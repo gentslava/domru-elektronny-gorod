@@ -72,7 +72,7 @@
     "programmingLanguage": "YAML",
     "runtimePlatform": "Home Assistant",
     "codeSampleType": "code snippet",
-    "text": "input_boolean:\n  wait_courier:\n    name: \"Жду курьера\"\n    icon: mdi:package-variant-closed\n    # при перезапуске HA режим сбрасывается, иначе часовой таймаут потерялся бы\n    initial: false\n\nautomation:\n  - alias: \"Домофон: жду курьера (автооткрытие)\"\n    mode: queued\n    max: 5\n    triggers:\n      - id: ring\n        trigger: state\n        # события звонка всех ваших дверей, по одному на дверь\n        entity_id:\n          - event.YOUR_INTERCOM_doorbell_call\n        not_from: [unavailable, unknown]\n      - id: timeout\n        trigger: state\n        entity_id: input_boolean.wait_courier\n        to: \"on\"\n        for: \"01:00:00\"\n    actions:\n      - choose:\n          - conditions:\n              - condition: trigger\n                id: ring\n              - condition: state\n                entity_id: input_boolean.wait_courier\n                state: \"on\"\n              - \"{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}\"\n            sequence:\n              # замок и камера звонившей двери лежат на том же устройстве\n              - variables:\n                  door_lock: >-\n                    {{ device_entities(device_id(trigger.entity_id))\n                       | select('match', 'lock\\\\.') | first | default('') }}\n                  door_camera: >-\n                    {{ device_entities(device_id(trigger.entity_id))\n                       | select('match', 'camera\\\\.') | first | default('') }}\n              - condition: template\n                value_template: \"{{ door_lock | length > 0 }}\"\n              - action: lock.unlock\n                target:\n                  entity_id: \"{{ door_lock }}\"\n              - action: input_boolean.turn_off\n                target:\n                  entity_id: input_boolean.wait_courier\n              - action: notify.mobile_app_YOUR_PHONE\n                data:\n                  title: \"📦 Курьер зашёл в подъезд\"\n                  message: \"Дверь открыта автоматически: {{ trigger.to_state.attributes.gate_name | default('домофон') }}\"\n                  data:\n                    image: \"{{ '/api/camera_proxy/' ~ door_camera if door_camera else '' }}\"\n                    tag: \"doorbell_courier\"\n          - conditions:\n              - condition: trigger\n                id: timeout\n            sequence:\n              - action: input_boolean.turn_off\n                target:\n                  entity_id: input_boolean.wait_courier"
+    "text": "input_boolean:\n  wait_courier:\n    name: \"Жду курьера\"\n    icon: mdi:package-variant-closed\n    # при перезапуске HA режим сбрасывается, иначе часовой таймаут потерялся бы\n    initial: false\n\nautomation:\n  - alias: \"Домофон: жду курьера (автооткрытие)\"\n    mode: queued\n    max: 5\n    triggers:\n      - id: ring\n        trigger: state\n        # события звонка всех ваших дверей, по одному на дверь\n        entity_id:\n          - event.YOUR_INTERCOM_doorbell_call\n        not_from: [unavailable, unknown]\n      - id: timeout\n        trigger: state\n        entity_id: input_boolean.wait_courier\n        to: \"on\"\n        for: \"01:00:00\"\n    conditions:\n      - condition: state\n        entity_id: input_boolean.wait_courier\n        state: \"on\"\n    actions:\n      - choose:\n          - conditions:\n              - condition: trigger\n                id: ring\n              - condition: state\n                entity_id: input_boolean.wait_courier\n                state: \"on\"\n              - \"{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}\"\n            sequence:\n              # если автоматизации перезагружали и таймер потерялся, просроченный режим сбрасываем без открытия\n              - if:\n                  - \"{{ (now() - states.input_boolean.wait_courier.last_changed).total_seconds() >= 3600 }}\"\n                then:\n                  - action: input_boolean.turn_off\n                    target:\n                      entity_id: input_boolean.wait_courier\n                  - stop: \"Режим «Жду курьера» истёк\"\n              # замок и камера звонившей двери лежат на том же устройстве\n              - variables:\n                  door_lock: >-\n                    {{ device_entities(device_id(trigger.entity_id))\n                       | select('match', 'lock\\\\.') | first | default('') }}\n                  door_camera: >-\n                    {{ device_entities(device_id(trigger.entity_id))\n                       | select('match', 'camera\\\\.') | first | default('') }}\n              - condition: template\n                value_template: \"{{ door_lock | length > 0 }}\"\n              - action: lock.unlock\n                continue_on_error: true\n                target:\n                  entity_id: \"{{ door_lock }}\"\n              - if:\n                  - \"{{ is_state(door_lock, 'unlocked') }}\"\n                then:\n                  - action: input_boolean.turn_off\n                    target:\n                      entity_id: input_boolean.wait_courier\n                  - action: notify.mobile_app_YOUR_PHONE\n                    data:\n                      title: \"📦 Курьер зашёл в подъезд\"\n                      message: \"Дверь открыта автоматически: {{ trigger.to_state.attributes.gate_name | default('домофон') }}\"\n                      data:\n                        image: \"{{ '/api/camera_proxy/' ~ door_camera if door_camera else '' }}\"\n                        tag: \"doorbell_courier\"\n                else:\n                  - action: notify.mobile_app_YOUR_PHONE\n                    data:\n                      title: \"⚠️ Не удалось открыть домофон\"\n                      message: \"Проверьте и откройте вручную: {{ trigger.to_state.attributes.gate_name | default('домофон') }}\"\n                      data:\n                        image: \"{{ '/api/camera_proxy/' ~ door_camera if door_camera else '' }}\"\n                        tag: \"doorbell_courier\"\n          - conditions:\n              - condition: trigger\n                id: timeout\n            sequence:\n              - action: input_boolean.turn_off\n                target:\n                  entity_id: input_boolean.wait_courier"
   }
 }
 </script>
@@ -235,6 +235,10 @@ automation:
         entity_id: input_boolean.wait_courier
         to: &quot;on&quot;
         for: &quot;01:00:00&quot;
+    conditions:
+      - condition: state
+        entity_id: input_boolean.wait_courier
+        state: &quot;on&quot;
     actions:
       - choose:
           - conditions:
@@ -245,6 +249,14 @@ automation:
                 state: &quot;on&quot;
               - &quot;{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}&quot;
             sequence:
+              # если автоматизации перезагружали и таймер потерялся, просроченный режим сбрасываем без открытия
+              - if:
+                  - &quot;{{ (now() - states.input_boolean.wait_courier.last_changed).total_seconds() &gt;= 3600 }}&quot;
+                then:
+                  - action: input_boolean.turn_off
+                    target:
+                      entity_id: input_boolean.wait_courier
+                  - stop: &quot;Режим «Жду курьера» истёк&quot;
               # замок и камера звонившей двери лежат на том же устройстве
               - variables:
                   door_lock: &gt;-
@@ -256,18 +268,30 @@ automation:
               - condition: template
                 value_template: &quot;{{ door_lock | length &gt; 0 }}&quot;
               - action: lock.unlock
+                continue_on_error: true
                 target:
                   entity_id: &quot;{{ door_lock }}&quot;
-              - action: input_boolean.turn_off
-                target:
-                  entity_id: input_boolean.wait_courier
-              - action: notify.mobile_app_YOUR_PHONE
-                data:
-                  title: &quot;📦 Курьер зашёл в подъезд&quot;
-                  message: &quot;Дверь открыта автоматически: {{ trigger.to_state.attributes.gate_name | default('домофон') }}&quot;
-                  data:
-                    image: &quot;{{ '/api/camera_proxy/' ~ door_camera if door_camera else '' }}&quot;
-                    tag: &quot;doorbell_courier&quot;
+              - if:
+                  - &quot;{{ is_state(door_lock, 'unlocked') }}&quot;
+                then:
+                  - action: input_boolean.turn_off
+                    target:
+                      entity_id: input_boolean.wait_courier
+                  - action: notify.mobile_app_YOUR_PHONE
+                    data:
+                      title: &quot;📦 Курьер зашёл в подъезд&quot;
+                      message: &quot;Дверь открыта автоматически: {{ trigger.to_state.attributes.gate_name | default('домофон') }}&quot;
+                      data:
+                        image: &quot;{{ '/api/camera_proxy/' ~ door_camera if door_camera else '' }}&quot;
+                        tag: &quot;doorbell_courier&quot;
+                else:
+                  - action: notify.mobile_app_YOUR_PHONE
+                    data:
+                      title: &quot;⚠️ Не удалось открыть домофон&quot;
+                      message: &quot;Проверьте и откройте вручную: {{ trigger.to_state.attributes.gate_name | default('домофон') }}&quot;
+                      data:
+                        image: &quot;{{ '/api/camera_proxy/' ~ door_camera if door_camera else '' }}&quot;
+                        tag: &quot;doorbell_courier&quot;
           - conditions:
               - condition: trigger
                 id: timeout
