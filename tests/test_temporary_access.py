@@ -688,3 +688,309 @@ def test_link_key_stays_under_redaction() -> None:
 
     assert "sharedlinkmessage" in SENSITIVE_KEYS
     assert _SECRET not in str(redact({"sharedLinkMessage": _SECRET}))
+
+
+# ─── Выбор дверей через `entity_id` и выпадающий список TTL ───────────────────
+
+
+async def _setup_with_locks(
+    hass,
+    *,
+    subscriber: str = "S1",
+    places: list[tuple[str, list[dict[str, Any]]]] | None = None,
+    temp_controls: list[dict[str, Any]] | None = None,
+) -> tuple[MagicMock, Any]:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    ua = UserAgent()
+    ua.operator_id = "1"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        unique_id=f"temp_access_locks_{subscriber}",
+        data={
+            CONF_ACCESS_TOKEN: "AT",
+            CONF_REFRESH_TOKEN: "RT",
+            CONF_OPERATOR_ID: "1",
+            CONF_USER_AGENT: json.dumps(ua.json()),
+            "account_id": f"A{subscriber}",
+            "subscriber_id": subscriber,
+            "use_go2rtc": False,
+            "go2rtc_base_url": "http://127.0.0.1:1984",
+            "go2rtc_rtsp_host": "127.0.0.1",
+        },
+    )
+    entry.add_to_hass(hass)
+    place_spec = places or [
+        (
+            _PLACE,
+            [
+                {
+                    "id": 11,
+                    "name": "Калитка",
+                    "allowOpen": True,
+                    "allowVideo": False,
+                    "entrances": [
+                        {"id": 101, "name": "Калитка А", "allowOpen": True},
+                        {"id": 102, "name": "Калитка Б", "allowOpen": True},
+                    ],
+                },
+                {
+                    "id": 22,
+                    "name": "Подъезд",
+                    "allowOpen": True,
+                    "allowVideo": False,
+                    "entrances": [],
+                },
+                {
+                    "id": 33,
+                    "name": "Шлагбаум",
+                    "allowOpen": True,
+                    "allowVideo": False,
+                    "entrances": [],
+                },
+            ],
+        )
+    ]
+    controls_by_place = {pid: ctrls for pid, ctrls in place_spec}
+
+    with patch(
+        "custom_components.elektronny_gorod.coordinator.ElektronnyGorodAPI"
+    ) as cls:
+        api = cls.return_value
+        api.http = MagicMock()
+        api.http.get = AsyncMock(return_value=MagicMock())
+        api.query_places = AsyncMock(
+            return_value=[
+                {
+                    "subscriber": {
+                        "id": subscriber,
+                        "accountId": f"A{subscriber}",
+                        "name": "T",
+                    },
+                    "place": {"id": pid, "address": f"addr {pid}"},
+                }
+                for pid, _ in place_spec
+            ]
+        )
+        api.query_balance = AsyncMock(return_value={})
+        api.query_access_controls = AsyncMock(
+            side_effect=lambda pid: list(controls_by_place[str(pid)])
+        )
+        api.query_cameras = AsyncMock(return_value=[])
+        api.query_sections = AsyncMock(return_value=[])
+        api.query_public_cameras = AsyncMock(return_value=[])
+        api.query_screens_settings = AsyncMock(return_value={})
+        api.query_dnd_settings = AsyncMock(return_value=[])
+        api.query_temp_access_ttls = AsyncMock(return_value=list(_TTLS))
+        api.query_temp_access_controls = AsyncMock(
+            return_value=list(_CONTROLS if temp_controls is None else temp_controls)
+        )
+        api.query_temp_passes = AsyncMock(return_value=[])
+        api.create_temp_pass = AsyncMock(return_value=_pass())
+        api.delete_temp_pass = AsyncMock(return_value=None)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    return api, entry
+
+
+def _lock_entities_for_entry(hass, entry) -> dict[str, str]:
+    """Вернуть словарь `unique_id → entity_id` для замков записи."""
+    from homeassistant.helpers import entity_registry as er
+
+    return {
+        e.unique_id: e.entity_id
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.domain == "lock"
+    }
+
+
+async def test_create_accepts_lock_entities_dedupes_entrances_and_string_ttl(
+    hass,
+) -> None:
+    """Выбор замков в UI (`entity_id`) и строковый `ttl` из выпадающего списка."""
+    from custom_components.elektronny_gorod.entity_migration import lock_unique_id
+
+    api, entry = await _setup_with_locks(hass)
+    locks = _lock_entities_for_entry(hass, entry)
+    gate_a = locks[lock_unique_id(_PLACE, "11", "101")]
+    gate_b = locks[lock_unique_id(_PLACE, "11", "102")]
+    porch = locks[lock_unique_id(_PLACE, "22", None)]
+
+    # Одиночный замок строкой и строковый TTL из select-селектора.
+    await _call(
+        hass,
+        "create_temporary_access",
+        {"device_id": _place(hass, entry), "ttl": "14400", "entity_id": porch},
+    )
+    api.create_temp_pass.assert_awaited_with(_PLACE, 14400, [22])
+
+    # Несколько замков, включая два входа одного домофона (дедупликация `11`).
+    await _call(
+        hass,
+        "create_temporary_access",
+        {
+            "device_id": _place(hass, entry),
+            "ttl": "3600",
+            "entity_id": [gate_a, gate_b, porch],
+        },
+    )
+    api.create_temp_pass.assert_awaited_with(_PLACE, 3600, [11, 22])
+
+    # Пустой / `None` список замков → все доступные объекты адреса.
+    for empty in (None, []):
+        api.create_temp_pass.reset_mock()
+        await _call(
+            hass,
+            "create_temporary_access",
+            {"device_id": _place(hass, entry), "ttl": "86400", "entity_id": empty},
+        )
+        api.create_temp_pass.assert_awaited_once_with(_PLACE, 86400, [11, 22])
+
+
+async def test_create_rejects_conflicting_entity_id_and_access_control_ids(
+    hass,
+) -> None:
+    """Одновременная передача `entity_id` и `access_control_ids` отклоняется до API."""
+    from custom_components.elektronny_gorod.entity_migration import lock_unique_id
+
+    api, entry = await _setup_with_locks(hass)
+    porch = _lock_entities_for_entry(hass, entry)[lock_unique_id(_PLACE, "22", None)]
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(
+            hass,
+            "create_temporary_access",
+            {
+                "device_id": _place(hass, entry),
+                "ttl": "3600",
+                "entity_id": [porch],
+                "access_control_ids": [11],
+            },
+        )
+    assert err.value.translation_key == "temp_access_conflicting_targets"
+    api.query_temp_access_ttls.assert_not_awaited()
+    api.create_temp_pass.assert_not_awaited()
+
+
+async def test_create_rejects_foreign_non_lock_other_place_and_other_account_locks(
+    hass,
+) -> None:
+    """Чужая сущность, замок другого адреса и замок другого аккаунта отклоняются."""
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.elektronny_gorod.entity_migration import lock_unique_id
+
+    other_place = "2000000"
+    api1, entry1 = await _setup_with_locks(
+        hass,
+        subscriber="S1",
+        places=[
+            (
+                _PLACE,
+                [
+                    {"id": 11, "name": "Калитка", "allowOpen": True, "entrances": []},
+                    {"id": 33, "name": "Шлагбаум", "allowOpen": True, "entrances": []},
+                ],
+            ),
+            (
+                other_place,
+                [{"id": 44, "name": "Дача", "allowOpen": True, "entrances": []}],
+            ),
+        ],
+    )
+    _api2, entry2 = await _setup_with_locks(
+        hass,
+        subscriber="S2",
+        places=[
+            (
+                "3000000",
+                [{"id": 11, "name": "Чужая калитка", "allowOpen": True, "entrances": []}],
+            )
+        ],
+    )
+    # Добавим битые строки в coordinator.data для покрытия защитных веток индекса.
+    entry1.runtime_data.data["locks"].extend(
+        [
+            {"place_id": None, "access_control_id": None},
+            {"place_id": _PLACE, "access_control_id": "not-an-int"},
+        ]
+    )
+
+    ent_reg = er.async_get(hass)
+    foreign_lock = ent_reg.async_get_or_create(
+        "lock", "other_integration", "foreign_temp_lock"
+    ).entity_id
+    our_sensor = next(
+        e.entity_id
+        for e in er.async_entries_for_config_entry(ent_reg, entry1.entry_id)
+        if e.domain == "sensor"
+    )
+    other_place_lock = _lock_entities_for_entry(hass, entry1)[
+        lock_unique_id(other_place, "44", None)
+    ]
+    other_account_lock = _lock_entities_for_entry(hass, entry2)[
+        lock_unique_id("3000000", "11", None)
+    ]
+    place1_device = place_device_id(hass, entry1.entry_id, _PLACE)
+    assert place1_device
+
+    for bad_entity in (
+        "lock.does_not_exist",
+        foreign_lock,
+        our_sensor,
+        other_place_lock,
+        other_account_lock,
+    ):
+        with pytest.raises(ServiceValidationError) as err:
+            await _call(
+                hass,
+                "create_temporary_access",
+                {"device_id": place1_device, "ttl": "3600", "entity_id": [bad_entity]},
+            )
+        assert err.value.translation_key == "temp_access_bad_control"
+
+    api1.query_temp_access_ttls.assert_not_awaited()
+    api1.create_temp_pass.assert_not_awaited()
+
+    # Замок нашего адреса (id=33), которому оператор не разрешил TEMP_PASS → тоже отказ.
+    ineligible_lock = _lock_entities_for_entry(hass, entry1)[
+        lock_unique_id(_PLACE, "33", None)
+    ]
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(
+            hass,
+            "create_temporary_access",
+            {"device_id": place1_device, "ttl": "3600", "entity_id": [ineligible_lock]},
+        )
+    assert err.value.translation_key == "temp_access_bad_control"
+    api1.create_temp_pass.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "rel", ["strings.json", "translations/en.json", "translations/ru.json"]
+)
+def test_temporary_access_selector_and_translations_complete(rel: str) -> None:
+    """Селектор `temp_access_ttl`, поля `create_temporary_access` и ошибки переведены."""
+    from pathlib import Path
+    import yaml
+    from homeassistant.helpers import selector, service
+
+    root = Path(__file__).resolve().parents[1] / "custom_components" / DOMAIN
+    services_yaml = yaml.safe_load((root / "services.yaml").read_text(encoding="utf-8"))
+    service._SERVICES_SCHEMA(services_yaml)
+    fields = services_yaml["create_temporary_access"]["fields"]
+    for field_cfg in fields.values():
+        selector.validate_selector(field_cfg["selector"])
+
+    data = json.loads((root / rel).read_text(encoding="utf-8"))
+    svc_fields = data["services"]["create_temporary_access"]["fields"]
+    assert set(svc_fields) == set(fields)
+    for key in fields:
+        assert svc_fields[key]["name"]
+        assert svc_fields[key]["description"]
+
+    ttl_options = data["selector"]["temp_access_ttl"]["options"]
+    assert set(ttl_options) == {"3600", "14400", "43200", "86400"}
+    assert all(ttl_options.values())
+    assert data["exceptions"]["temp_access_conflicting_targets"]["message"]

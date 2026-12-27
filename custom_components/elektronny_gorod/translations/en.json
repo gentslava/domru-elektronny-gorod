@@ -288,6 +288,16 @@
       }
     }
   },
+  "selector": {
+    "temp_access_ttl": {
+      "options": {
+        "3600": "1 hour",
+        "14400": "4 hours",
+        "43200": "12 hours",
+        "86400": "24 hours"
+      }
+    }
+  },
   "services": {
     "answer": {
       "name": "Answer doorbell call",
@@ -316,12 +326,12 @@
           "description": "The place device whose doors to grant."
         },
         "ttl": {
-          "name": "Lifetime (seconds)",
-          "description": "Link lifetime; must be one of the values the operator allows for this address (e.g. 3600, 14400, 43200, 86400)."
+          "name": "Lifetime",
+          "description": "Link lifetime; pick a preset or enter a value in seconds allowed by the operator for this address."
         },
-        "access_control_ids": {
-          "name": "Access control IDs",
-          "description": "Which objects to grant, by id — take them from List temporary access. Leave empty to grant every object available for this address."
+        "entity_id": {
+          "name": "Doors (locks)",
+          "description": "Intercom locks of this address to grant access to. Leave empty to grant every object available for this address."
         }
       }
     },
@@ -405,6 +415,9 @@
     },
     "temp_access_bad_control": {
       "message": "One of the selected objects does not belong to this address or cannot be granted temporary access."
+    },
+    "temp_access_conflicting_targets": {
+      "message": "Specify either Doors (entity_id) or Access control IDs (access_control_ids), not both at the same time."
     },
     "temp_access_no_controls": {
       "message": "This address has no objects that temporary access can be granted to."
