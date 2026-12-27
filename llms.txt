@@ -26,7 +26,23 @@
 - [Главная: домофон Дом.ру и Электронного города в Home Assistant](https://gentslava.github.io/domru-elektronny-gorod/): возможности, демонстрация карточки вызова, готовые сценарии, мастер установки, совместимость, FAQ.
 - [Домофон Дом.ру в Home Assistant](https://gentslava.github.io/domru-elektronny-gorod/domru/): подключение аккаунта «Умный Дом.ру», возможности, готовые сценарии, установка, FAQ.
 - [Домофон Электронного города в Home Assistant](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/): подключение аккаунта «Мой Дом» (Новотелеком), возможности, готовые сценарии, установка, FAQ.
+- [Возможности интеграции в Home Assistant](https://gentslava.github.io/domru-elektronny-gorod/features/): все 12 возможностей с описаниями, путями в Home Assistant и инструкциями.
 - [Готовые сценарии для домофона](https://gentslava.github.io/domru-elektronny-gorod/scenarios/): все сценарии со ссылками на их страницы.
+
+## Возможности
+
+- [Камеры домофона и двора](https://gentslava.github.io/domru-elektronny-gorod/features/video/): Все камеры домофона, двора, лифта и соседних подъездов появляются в Home Assistant сразу после входа. Снимки и прямое видео работают из коробки, а с подключённым go2rtc появляется звук и снижается задержка.
+- [Открытие двери домофона](https://gentslava.github.io/domru-elektronny-gorod/features/unlock/): Каждый домофон и калитка появляются в Home Assistant как обычный замок — дверь открывается за одно касание. Можно открыть подъезд с панели, из пуша, кнопкой умного дома или прямо во время звонка, не принимая разговор.
+- [Уведомление о звонке в домофон](https://gentslava.github.io/domru-elektronny-gorod/features/ring-notifications/): Home Assistant получает звонок с домофона за доли секунды по тому же push-каналу, что и приложение оператора. Событие легко превратить в пуш с кадром и кнопкой «Открыть», свет в прихожей или приглушение телевизора.
+- [Звонок домофона на Яндекс Станции](https://gentslava.github.io/domru-elektronny-gorod/features/alice/): Яндекс Станция поставит музыку на паузу, объявит звонящую дверь и включит мелодию звонка. «Алиса, открой» откроет именно эту дверь во время вызова и ещё две минуты после него, а «Алиса, сброс» остановит звонок.
+- [Разговор с гостем по домофону](https://gentslava.github.io/domru-elektronny-gorod/features/talk/): Принимайте звонки домофона прямо в Home Assistant: видео, голос гостя и микрофон собраны в одной карточке. Работает дома и по мобильному интернету — на телефоне, планшете или настенной панели, без публикации go2rtc наружу.
+- [История звонков домофона](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/): Принятые и пропущенные звонки домофона собраны по дням в готовой карточке — даже если вы не были дома. Можно фильтровать по дверям, подгружать старые события постранично и объединять несколько адресов или аккаунтов в одну ленту.
+- [Записи и архив камер домофона](https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/): События движения с домофона и дворовых камер открываются прямо в разделе «Мультимедиа» Home Assistant. Выбирайте адрес, камеру и день — клипы играют в браузере с перемоткой, а идущее сейчас событие запускается с самого начала.
+- [Камеры домофона во Frigate и NVR через go2rtc](https://gentslava.github.io/domru-elektronny-gorod/features/frigate/): Интеграция публикует камеры домофона и двора в go2rtc по постоянным RTSP-адресам для Frigate и NVR. Одноразовые ссылки оператора обновляются в фоне каждые 28,5 минут, не разрывая подключённых зрителей.
+- [Баланс договора и напоминания об оплате](https://gentslava.github.io/domru-elektronny-gorod/features/balance/): Следите за балансом договора и сроком до отключения прямо в Home Assistant. На каждый адрес создаются отдельные датчики, по которым легко настроить напоминания об оплате.
+- [Режим «Не беспокоить» для домофона](https://gentslava.github.io/domru-elektronny-gorod/features/dnd/): Выключайте звонки с домофона на ночь, на время сна ребёнка или одной кнопкой у кровати. Переключатели синхронизированы с сервером оператора, поэтому тишина наступает сразу везде.
+- [Несколько адресов и договоров домофона](https://gentslava.github.io/domru-elektronny-gorod/features/multi-address/): Подключите квартиру, дачу и дом родителей в один Home Assistant — даже если договоры у разных операторов. Устройства аккуратно раскладываются по адресам, а история и сценарии работают сразу для всех дверей.
+- [Приглашение в дом по ссылке для семьи](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/): Выпустите ссылку-приглашение для члена семьи прямо из Home Assistant — без открытия приложения оператора. В карточке устройства кнопки нет намеренно: приглашение создаётся в «Инструментах разработчика → Действия» и доступно только администратору.
 
 ## Сценарии
 
@@ -51,8 +67,9 @@
 
 ## Документация
 
-- [README](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.md): установка, настройка, go2rtc, событие звонка, двусторонний звук, история, архив камер, примеры автоматизаций.
-- [README на английском](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.en_EN.md)
+- [README](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.md): краткий обзор, быстрая установка и навигация по возможностям.
+- [Полное руководство (RU)](https://github.com/gentslava/domru-elektronny-gorod/blob/master/docs/guides/ru.md): настройка, go2rtc, событие звонка, двусторонний звук, история, архив камер, приглашения, временный доступ и примеры автоматизаций.
+- [Full Guide (EN)](https://github.com/gentslava/domru-elektronny-gorod/blob/master/docs/guides/en.md) и [README на английском](https://github.com/gentslava/domru-elektronny-gorod/blob/master/README.en_EN.md)
 - [Releases](https://github.com/gentslava/domru-elektronny-gorod/releases): версии и release notes.
 - [Changelog](https://github.com/gentslava/domru-elektronny-gorod/blob/master/CHANGELOG.md)
 - [Issues](https://github.com/gentslava/domru-elektronny-gorod/issues): ошибки и вопросы.
