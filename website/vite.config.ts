@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { PAGES } from "./seo/config";
+import { featurePages } from "./seo/features";
 import { seo } from "./seo/plugin";
 import { scenarioPages } from "./seo/scenarios";
 
@@ -59,6 +60,7 @@ export default defineConfig({
   // SITE_PREVIEW=1 — сборка предпросмотра PR (.github/workflows/website-preview.yml):
   // страницы закрыты от индексации, всё остальное как в production.
   plugins: [
+    featurePages(),
     scenarioPages(),
     seo({ preview: process.env.SITE_PREVIEW === "1" }),
     versionPlaceholders(),

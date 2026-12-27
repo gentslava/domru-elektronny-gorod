@@ -1,874 +1,209 @@
-[English](/README.en_EN.md) | [Русский](/README.md)
+[English](README.en_EN.md) | [Русский](README.md) · [Сайт и демо](https://gentslava.github.io/domru-elektronny-gorod/) · [Установка](#быстрая-установка) · [Полный справочник](docs/guides/ru.md) · [Поддержать проект](#поддержать-проект)
 
 # Домофон Дом.ру и Электронный город для Home Assistant
 
-Бесплатная интеграция с открытым кодом подключает **домофоны, камеры и замки** Дом.ру (ЭР-Телеком, приложение «Умный Дом.ру») и Электронного города (Новотелеком, приложение «Мой Дом») к Home Assistant. Гость позвонил в дверь — вы мгновенно видите видео, слышите звук, отвечаете голосом и открываете дверь одним касанием, даже если вы не дома. Установка в пару кликов через Marketplace Home Assistant, оператора выбирать не нужно.
+Бесплатная интеграция с открытым кодом подключает **домофоны, камеры, калитки и замки** **Дом.ру** (ЭР-Телеком, приложение **«Умный Дом.ру»**) и **Электронного города** (Новотелеком, приложение **«Мой Дом»**) к **Home Assistant**. Гость позвонил в дверь — вы мгновенно получаете push-событие без опроса, видите живое видео, слышите и разговариваете с гостем прямо из браузера, открываете дверь одним касанием или голосом через **Яндекс Станцию («Алиса, открой»)**. Установка занимает две минуты через **Home Assistant Marketplace**.
 
-> ⚠️ Требуется **Home Assistant 2026.12.0+**; при обновлении с 4.x есть breaking changes — см. [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md). Перейти к **[установке](#установка)**.
+> ⚠️ Требуется **Home Assistant 2026.12.0+**. При обновлении с ветки 4.x есть breaking changes — см. [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md). Перейти сразу к **[установке](#быстрая-установка)**.
 
 <p>
-  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5" alt="Home Assistant Marketplace"/></a>
-  <img src="https://img.shields.io/github/v/release/gentslava/domru-elektronny-gorod?label=release&color=blue" alt="Release"/>
-  <img src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-blue?logo=home-assistant" alt="Home Assistant"/>
-  <img src="https://img.shields.io/github/license/gentslava/domru-elektronny-gorod?color=green" alt="License"/>
-  <img src="https://img.shields.io/badge/Custom%20Integration-orange" alt="Custom Integration"/>
-  <img src="https://img.shields.io/badge/Elektronny%20Gorod-API-green" alt="Elektronny Gorod API"/>
-  <img src="https://img.shields.io/badge/Dom.ru-API-red" alt="Dom.ru API"/>
-  <img src="https://img.shields.io/badge/Intercoms,%20Cameras,%20Locks,%20Doorbell-lightgrey" alt="Devices"/>
-  <img src="https://img.shields.io/badge/Русский%20язык-yes-blue" alt="Russian language"/>
-  <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Поддержать-FF6F31" alt="Поддержать на Boosty"/></a>
-  <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Поддержать-8B3FFD" alt="Поддержать через YooMoney"/></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5?style=flat-square&logo=home-assistant&logoColor=white" alt="Home Assistant Marketplace"/></a>
+  <a href="https://github.com/gentslava/domru-elektronny-gorod/releases/latest"><img src="https://img.shields.io/github/v/release/gentslava/domru-elektronny-gorod?style=flat-square&label=release&color=0f8bd0" alt="Последний релиз"/></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-0f8bd0?style=flat-square" alt="Home Assistant 2026.12+"/>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/gentslava/domru-elektronny-gorod?style=flat-square&color=2f9e63" alt="Лицензия MIT"/></a>
+  <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Поддержать-FF6F31?style=flat-square" alt="Поддержать на Boosty"/></a>
+  <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Поддержать-8B3FFD?style=flat-square" alt="Поддержать через YooMoney"/></a>
 </p>
 
 <table>
   <tr>
-    <td align="center">
-      <a href="https://2090000.ru/domofony/"><img src="https://raw.githubusercontent.com/gentslava/domru-elektronny-gorod/master/docs/assets/logos/elektronny-gorod.png" alt="Электронный город (Новотелеком) лого" height="120"/></a>
+    <td align="center" width="50%">
+      <a href="https://gentslava.github.io/domru-elektronny-gorod/domru/"><img src="docs/assets/logos/domru.png" alt="Дом.ру (ЭР-Телеком, приложение «Умный Дом.ру»)" height="56" /></a><br/>
+      <sub><b>Дом.ру</b> · ЭР-Телеком · «Умный Дом.ру»</sub>
     </td>
-    <td align="center">
-      <a href="https://play.google.com/store/apps/details?id=ru.inetra.intercom"><img src="https://play-lh.googleusercontent.com/eCp35NcuGq1V0igXhGrPE6tprf7wGg00dY6TuVvRrqRSiEMTS6yQePuWxEIx3G0EMJ0l=w240-h480-rw" alt="Приложение Мой дом лого" height="120"/></a>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://dom.ru/domofon"><img src="https://raw.githubusercontent.com/gentslava/domru-elektronny-gorod/master/docs/assets/logos/domru.png" alt="Дом.ру лого" height="120"/></a>
-    </td>
-    <td align="center">
-      <a href="https://play.google.com/store/apps/details?id=com.ertelecom.smarthome"><img src="https://play-lh.googleusercontent.com/dN4M3FlqpX9a_HacE8jx4QQpnYH8u869U6_SaTaCSY-oZFeI17Zw4ZNlpWxRbe4DxSM=w240-h480-rw" alt="Приложение Умный Дом.ру лого" height="120"/></a>
+    <td align="center" width="50%">
+      <a href="https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/"><img src="docs/assets/logos/elektronny-gorod.png" alt="Электронный город (Новотелеком, приложение «Мой Дом»)" height="56" /></a><br/>
+      <sub><b>Электронный город</b> · Новотелеком · «Мой Дом»</sub>
     </td>
   </tr>
 </table>
 
-Интеграция воспроизводит API официальных приложений «Мой Дом» и «Умный Дом.ру»: смотрите камеры со звуком, принимайте и завершайте вызовы, просматривайте историю принятых и пропущенных звонков и стройте на этом любые автоматизации Home Assistant. Живая демонстрация и пошаговый мастер установки — на [сайте проекта](https://gentslava.github.io/domru-elektronny-gorod/), отдельно для [Дом.ру](https://gentslava.github.io/domru-elektronny-gorod/domru/) и [Электронного города](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/).
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="website/public/assets/wall-panel.jpg" />
+        <source media="(prefers-color-scheme: light)" srcset="website/public/assets/wall-panel-light.jpg" />
+        <img src="website/public/assets/wall-panel.jpg" alt="Карточка экрана вызова домофона eg-intercom-call-card в Home Assistant" width="100%" />
+      </picture>
+      <sub><b>Экран вызова</b> — видео, звук, микрофон и сдвиг для открытия двери</sub>
+    </td>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="website/public/assets/history.png" />
+        <source media="(prefers-color-scheme: light)" srcset="website/public/assets/history-light.png" />
+        <img src="website/public/assets/history.png" alt="Карточка истории звонков eg-event-history-card в Home Assistant" width="100%" />
+      </picture>
+      <sub><b>История вызовов</b> — принятые и пропущенные звонки по всем адресам</sub>
+    </td>
+  </tr>
+</table>
 
-## Содержание
+> 🌐 **[Интерактивное демо и мастер установки на сайте](https://gentslava.github.io/domru-elektronny-gorod/)** — отдельные страницы для **[Дом.ру](https://gentslava.github.io/domru-elektronny-gorod/domru/)** и **[Электронного города](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, подробный разбор **[всех 12 возможностей](https://gentslava.github.io/domru-elektronny-gorod/features/)** и **[17 готовых сценариев](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)** с подстановкой ваших сущностей.
 
-- [Установка](#установка)
-- [Конфигурация](#конфигурация)
-- [Удаление](#удаление)
-- [Возможности](#возможности)
-- [Подключение камер через go2rtc](#подключение-камер-через-go2rtc)
-- [🔔 Событие звонка в домофон (FCM push)](#-событие-звонка-в-домофон-fcm-push)
-- [📞 Двусторонний звук](#-двусторонний-звук-ответить-и-говорить)
-- [🕘 История событий](#-история-событий)
-- [🎞 Архив камер в медиабраузере](#-архив-камер-в-медиабраузере)
-- [👤 Приглашение в дом](#-приглашение-в-дом)
-- [🚪 Временный доступ по ссылке](#-временный-доступ-по-ссылке)
-- [Пример автоматизации: баланс](#пример-автоматизации-баланс)
-- [Что нового в 5.0.0](#что-нового-в-500)
-- [Что было в 4.1.0](#что-было-в-410)
-- [Главное в ветке 4.0](#главное-в-ветке-40)
-- [Проблемы и вклад](#проблемы-и-вклад)
-- [Лицензия](#лицензия)
+---
 
-## Установка
+## Что умеет интеграция
 
-### Через Marketplace
+Интеграция повторяет работу официальных мобильных приложений **«Умный Дом.ру»** и **«Мой Дом»** через API `myhome.proptech.ru`: подтягивает все доступные договору адреса, камеры, двери и баланс, а входящие звонки принимает в реальном времени по **FCM push** (без облачного опроса).
 
-<a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" target="_blank"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Откройте ваш экземпляр Home Assistant и откройте репозиторий в Marketplace." /></a>
+### 🔔 Звонки и разговор
+- **[Мгновенное событие звонка (FCM)](https://gentslava.github.io/domru-elektronny-gorod/features/ring-notifications/)** — входящий звонок (`ring`) приходит за доли секунды без опроса, а завершение (`ended`) фиксируется при ответе, сбросе или таймауте: удобно строить пуши с кадром камеры и кнопкой «Открыть», включать свет в прихожей или ставить медиа на паузу.
+- **[Двусторонний разговор с гостем (SIP)](https://gentslava.github.io/domru-elektronny-gorod/features/talk/)** — приём вызова, видео и голос гостя, микрофон прямо из браузера (дома и по 4G) и готовая карточка `custom:eg-intercom-call-card` с защитным сдвигом открытия двери.
+- **[Яндекс Станция и Алиса](https://gentslava.github.io/domru-elektronny-gorod/features/alice/)** — колонка ставит музыку на паузу, называет звонящую дверь, играет мелодию и ждёт голосовые команды **«Алиса, открой»** (открывает именно эту дверь во время звонка и ещё 2 минуты после) или **«Алиса, сброс»**.
+- **[История звонков](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — карточка `custom:eg-event-history-card` группирует принятые и пропущенные вызовы по дням и устройствам и объединяет несколько адресов в одну ленту.
 
-С Home Assistant 2026.11 бывший HACS встроен в Home Assistant как **Marketplace**:
+### 📹 Камеры и архив
+- **[Видео с домофона, двора и соседних подъездов](https://gentslava.github.io/domru-elektronny-gorod/features/video/)** — превью последнего кадра без ожидания и live-потоки всех камер адреса; при подключении **go2rtc** добавляется звук и снижается задержка.
+- **[Архив записей в медиабраузере HA](https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/)** — просмотр клипов движения с перемоткой прямо в разделе «Мультимедиа» (14 дней для домофонов, 7 для остальных камер), включая идущее прямо сейчас событие с самого начала.
+- **[Стабильный RTSP для Frigate и NVR](https://gentslava.github.io/domru-elektronny-gorod/features/frigate/)** — опциональная публикация камер через внешний go2rtc с фоновым обновлением истекающих ссылок оператора каждые 28,5 мин без разрыва потока.
 
-1. Откройте **Настройки → Marketplace** по кнопке выше или вручную и найдите «Дом.ру и Электронный город».
-2. Установите интеграцию. При первой установке сразу откроется настройка, перезапуск не нужен; обновления применяются после перезапуска.
-3. Введите номер телефона или договора. Если запросят пароль, введите его. Иначе выберите договор, если появится список, и введите код из SMS.
+### 🔓 Двери, тишина, адреса и гости
+- **[Открытие дверей и калиток](https://gentslava.github.io/domru-elektronny-gorod/features/unlock/)** — стандартные сущности `lock`; открытие во время входящего вызова снимает звонок и на панели домофона.
+- **[Режим «Не беспокоить»](https://gentslava.github.io/domru-elektronny-gorod/features/dnd/)** — переключатели тишины для домофона и звонков управляющей компании, синхронизированные с сервером оператора (удобно включать по расписанию на ночь).
+- **[Баланс и контроль блокировки](https://gentslava.github.io/domru-elektronny-gorod/features/balance/)** — датчики баланса договора, дней до отключения, признака блокировки и атрибуты `amount_sum`, `target_date`, `payment_link`.
+- **[Несколько адресов и договоров](https://gentslava.github.io/domru-elektronny-gorod/features/multi-address/)** — квартира, дача, дом родителей: любое число записей Дом.ру и Электронного города работают одновременно в одном Home Assistant.
+- **[Приглашение в дом и временный доступ](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)** — создание ссылки-приглашения на 30 минут для постоянного доступа члена семьи к адресу (`create_home_invite`; для Дом.ру — начиная с 5.1) и разовых ссылок к выбранным дверям на 1–24 часа (`create_temporary_access`), доступно только администраторам HA.
 
-### Вручную
+---
 
-1. Скопируйте директорию `custom_components/elektronny_gorod` в директорию `config/custom_components` вашего Home Assistant:
+## Что появится в Home Assistant
 
-   ```bash
-   git clone https://github.com/gentslava/domru-elektronny-gorod.git
-   cp -r domru-elektronny-gorod/custom_components/elektronny_gorod YOUR_HASS_CONFIG_DIR/custom_components/
-   ```
-
-2. Перезапустите Home Assistant.
-3. Перейдите в **Настройки → Устройства и службы → Добавить интеграцию**, найдите «Дом.ру и Электронный город» и завершите настройку.
-
-### Что нужно до начала
-
-Номер телефона или договора, привязанный к вашей учётной записи у оператора, и доступ к SMS на этот номер. Если у оператора для вашей учётной записи задан пароль, SMS не потребуется — пароль спросят вместо кода.
-
-go2rtc не обязателен. Без него камеры работают, но без звука; подробнее — в разделе [Подключение камер через go2rtc](#подключение-камер-через-go2rtc).
-
-## Конфигурация
-<a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=elektronny_gorod" target="_blank"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Откройте ваш экземпляр Home Assistant и начните настройку новой интеграции." /></a>
-
-или вручную:
-
-1. Перейдите в интерфейс Home Assistant.
-2. Откройте **Настройки → Устройства и службы → Добавить интеграцию**.
-3. Найдите «Дом.ру и Электронный город» и выберите её.
-4. Следуйте инструкциям на экране для завершения настройки интеграции.
-
-### Что спрашивают при настройке
-
-| Шаг | Поле | Что вводить |
+| Тип | Что создаётся | Зачем нужно |
 |---|---|---|
-| Вход | Номер телефона или договора | Номер, привязанный к учётной записи у оператора |
-| Вход → Для опытных | Токен доступа | Необязательно. Если токен уже есть, вход по SMS не потребуется — поле спрятано в свёрнутой секции |
-| Договор | Договор | Выбор из найденных по номеру; показываются адрес и номер счёта |
-| Код из SMS | Код | Четыре цифры из сообщения оператора |
-| Пароль | Пароль | Спрашивают вместо SMS, если пароль задан у оператора |
-| go2rtc | — | Меню: настроить go2rtc сразу или пропустить и добавить позже |
-
-Одну и ту же учётную запись можно добавить несколько раз — по одной записи на договор.
-
-### Параметры go2rtc
-
-Задаются при настройке и потом меняются в «Настроить» у записи интеграции.
-
-| Параметр | По умолчанию | Назначение |
-|---|---|---|
-| Использовать go2rtc | выключено | Включает звук в потоке камер. Без него видео работает, звука нет |
-| Адрес API go2rtc | `http://127.0.0.1:1984` | Куда интеграция ходит за потоками. Проверяется при сохранении |
-| Логин go2rtc | пусто | Только если на go2rtc включена авторизация |
-| Пароль go2rtc | пусто | Только если на go2rtc включена авторизация |
-| Публиковать включённые камеры для внешнего RTSP | выключено | Держит потоки поднятыми, чтобы их можно было забрать снаружи — например во Frigate |
-| Публиковать и скрытые камеры | выключено | Работает только вместе с предыдущим. Отключённые в Home Assistant сущности не публикуются никогда |
-
-Публикация наружу включается вручную и по умолчанию выключена: постоянно поднятые потоки нагружают и оператора, и go2rtc.
-
-## Удаление
-
-1. Настройки → Устройства и службы → «Дом.ру и Электронный город».
-2. У нужной записи — меню «⋮» → «Удалить».
-
-Что происходит при удалении:
-
-- сущности, устройства и история их состояний удаляются вместе с записью;
-- push-токен отвязывается у оператора, звонки в домофон перестают приходить на этот Home Assistant;
-- потоки вида `eg_<идентификатор камеры>` **остаются в конфигурации go2rtc** — интеграция их не удаляет. Если go2rtc используется только для неё, эти строки можно убрать вручную из `go2rtc.yaml`.
-
-Чтобы убрать саму интеграцию, а не только учётную запись: в Marketplace откройте «Дом.ру и Электронный город» и удалите её, либо, при ручной установке, удалите директорию `custom_components/elektronny_gorod`. После этого перезапустите Home Assistant.
-
-## Возможности
-
-- Интеграция с сервисами Электронный Город и Дом.ру (работает с приложениями Мой Дом и Умный Дом.ру). Для оператора интеграция выглядит приложением абонента: договор Дом.ру — «Умным Дом.ру», договор Электронного города — «Моим Домом».
-- Просмотр доступных договоров и добавление нужных в любом количестве.
-- Запрос и ввод SMS-кода или пароля для аутентификации.
-- Добавление доступных домофонов, камер и замков.
-- Получение превью и потоков с домофонов и камер.
-- **Камеры соседних подъездов** — те, что приложение показывает в разделе «Соседние подъезды». Каждая — отдельное устройство под устройством адреса, без замка и звонка. Появляются только камеры, видео которых приложение действительно показывает: если оператор просит подключить тариф или камера недоступна, сущности не будет. Скрытый в приложении сосед скрывается и в Home Assistant после перезагрузки интеграции или перезапуска Home Assistant.
-- Управление открытием замков в реальном времени.
-- **Событие звонка в домофон в реальном времени** (FCM push) — `event`-сущность для уведомлений и автоматизаций (показать камеру, открыть дверь).
-- **Двусторонний звук с домофоном** ⚠️ продвинутая фича — принять вызов (`answer`/`hangup`), видео+звук гостя одной карточкой и **разговор через микрофон браузера** (см. [раздел ниже](#-двусторонний-звук-ответить-и-говорить)).
-- **История принятых и пропущенных вызовов** — отдельные сущности по местам и общая Lovelace-карточка с фильтрами и постраничной загрузкой.
-- **Архив записей камер в медиабраузере** — просмотр событий движения по дням и воспроизведение клипов с перемоткой (см. [раздел ниже](#-архив-камер-в-медиабраузере)).
-- **Приглашение в дом** — действие `create_home_invite` возвращает ссылку, по которой член семьи или гость становится пользователем адреса у оператора (см. [раздел ниже](#-приглашение-в-дом)).
-- **Временный доступ по ссылке** — действия `create_temporary_access` / `list_temporary_access` / `revoke_temporary_access`: разовый доступ к выбранным дверям со сроком (см. [раздел ниже](#-временный-доступ-по-ссылке)).
-- Состояние аккаунта: баланс, дни до блокировки и признак блокировки.
-- Управление режимом «Не беспокоить» для домофонных и управляющих звонков.
-
-Создаваемые типы сущностей: `camera` (обычное и активное call-video), `lock` (открытие двери), `event` (вызовы и история), `sensor` (баланс, дни до блокировки, состояние вызова), `binary_sensor` и `switch`.
-
-> **go2rtc:** Интеграция может использовать уже работающий экземпляр
-> [go2rtc](https://github.com/AlexxIT/go2rtc). Если его ещё нет, самый простой
-> вариант — установить [WebRTC Camera](https://github.com/AlexxIT/WebRTC) через
-> Marketplace: компонент сам загрузит и запустит go2rtc внутри Home Assistant.
-
-## Подключение камер через go2rtc
-
-Поддерживается интеграция с [go2rtc](https://github.com/AlexxIT/go2rtc) для камер Электронного города и Дом.ру. Этот способ позволяет:
-- Получать аудиопоток с камер (звук).
-- Получать более быстрый и стабильный видеопоток (низкая задержка, меньше обрывов).
-- Опционально публиковать готовые потоки по стабильным RTSP-адресам для NVR, медиаплееров и других локальных клиентов.
-
-### Как подключить
-
-Интеграции нужен доступный экземпляр go2rtc с HTTP API и RTSP-портом. Добавлять камеры из интеграции в `go2rtc.yaml` вручную не требуется: потоки создаются и обновляются автоматически.
-
-#### Если go2rtc уже установлен
-
-Можно использовать существующий go2rtc — например, отдельный add-on, контейнер или сервер в локальной сети:
-
-1. Убедитесь, что Home Assistant видит HTTP API go2rtc (обычно `http://HOST:1984`) и RTSP-порт `8554`.
-2. При добавлении интеграции выберите **«Настроить go2rtc»** и укажите URL API.
-3. Если на go2rtc настроена Basic Auth, укажите имя пользователя и пароль в той же форме.
-
-Для отдельного контейнера или сервера используйте его имя хоста либо локальный IP-адрес, доступный из Home Assistant. Адрес `127.0.0.1` подходит только тогда, когда go2rtc запущен в том же окружении, что и Home Assistant Core.
-
-#### Если go2rtc ещё нет: WebRTC Camera через Marketplace
-
-[WebRTC Camera](https://github.com/AlexxIT/WebRTC) автоматически загружает и запускает собственный go2rtc, поэтому отдельный add-on или ручная установка бинарного файла не нужны:
-
-1. Откройте **Настройки → Marketplace**, найдите **WebRTC** и установите компонент.
-2. Перезапустите Home Assistant.
-3. Откройте **Настройки → Устройства и службы → Добавить интеграцию → WebRTC**.
-4. В настройках интеграции включите go2rtc и оставьте стандартный адрес `http://127.0.0.1:1984`.
-
-Вместе с компонентом станет доступна Lovelace-карточка с низкой задержкой и звуком:
-
-```yaml
-type: custom:webrtc-camera
-entity: camera.YOUR_INTERCOM
-```
-
-Замените `camera.YOUR_INTERCOM` на идентификатор нужной камеры из Home Assistant. При управлении ресурсами Lovelace через YAML выполните [дополнительный шаг из документации WebRTC Camera](https://github.com/AlexxIT/WebRTC#installation).
-
-#### Если интеграция уже настроена
-
-Откройте её параметры и включите go2rtc — повторно добавлять учётную запись и устройства не требуется.
-
-**Примечание:** Для работы аудио и низкой задержки используйте актуальные версии go2rtc, WebRTC Camera и Home Assistant.
-
-### Внешний RTSP в ветке 4.0
-
-В настройках интеграции go2rtc появились две отдельные опции:
-
-- **«Публиковать включённые камеры для внешнего RTSP»** — создаёт стабильные потоки только для включённых в Home Assistant сущностей камер.
-- **«Также публиковать скрытые камеры»** — дополнительно включает скрытые сущности и работает только вместе с основной опцией. Отключённые сущности камер не публикуются никогда.
-
-Обе опции по умолчанию выключены. Для опубликованных камер интеграция сразу запускает фоновый go2rtc consumer: он не даёт одноразовой операторской ссылке истечь до первого просмотра. Источник обновляется каждые 28 минут 30 секунд без сброса уже подключённого зрителя. Готовые адреса и фактическое состояние потоков отображаются диагностической сущностью **«Опубликованные RTSP-потоки»**; учётные данные go2rtc в её атрибуты не попадают.
-
-Настройка публикации влияет только на фоновый keep-warm. Явное открытие включённой скрытой камеры в Home Assistant продолжает работать без постоянного preload. Интеграция не открывает RTSP-порт в Интернет — сетевой доступ, firewall, VPN и безопасность go2rtc остаются ответственностью пользователя.
-
-## 🔔 Событие звонка в домофон (FCM push)
-
-Интеграция получает **звонок в домофон в реальном времени** через FCM-push — так же, как мобильное приложение, без облачного опроса. На каждый домофон создаётся сущность `event` с классом устройства `doorbell`:
-
-- **`event.<домофон>_doorbell_call`** — стреляет `ring` при входящем вызове и `ended` при завершении (приняли на другом устройстве или истёк таймаут ожидания).
-- Атрибуты события: `event_type` (`ring`/`ended`), `gate_name` (домофон), `apartment` (квартира), `call_id`, `allow_open`, `reason`.
-
-На этом строятся автоматизации: пуш с кадром камеры и кнопкой «Открыть дверь», показ видео, открытие замка.
-
-> Канал — приватный FCM-приём (зависимость `firebase-messaging` ставится автоматически). Весь FCM-флоу под graceful degradation: при сбое остальная интеграция (камеры, замки, баланс) продолжает работать.
->
-> В инструментах разработчика найдите сущности домофона на вкладке «Состояния» и действие `notify.mobile_app_…` на вкладке «Действия». Подставьте их вместо примеров с `YOUR_INTERCOM` и `YOUR_PHONE`. Кадр в пуше и кнопки действий работают через приложение **Home Assistant Companion** (Android/iOS).
-
-### Пример 1. Пуш при звонке
-
-```yaml
-automation:
-  - alias: "Домофон: уведомление о звонке"
-    mode: parallel
-    triggers:
-      - trigger: state
-        entity_id: event.YOUR_INTERCOM_doorbell_call
-        not_from: [unavailable, unknown]
-    conditions:
-      - >-
-          {{ trigger.from_state is not none and trigger.to_state is not none
-             and trigger.to_state.attributes.event_type | default('') == 'ring' }}
-    actions:
-      - action: notify.mobile_app_YOUR_PHONE
-        data:
-          title: "🔔 Звонок в домофон"
-          message: >-
-            {{ trigger.to_state.attributes.gate_name }}
-            {%- if trigger.to_state.attributes.apartment | default(none) %} · кв. {{ trigger.to_state.attributes.apartment }}{% endif %}
-```
-
-### Пример 2. Пуш с кадром камеры и кнопкой «Открыть дверь»
-
-Пример рассчитан на одну дверь с камерой. Укажите событие, камеру и замок этой двери. Подставьте один и тот же ID замка вместо `lock.YOUR_INTERCOM` в коде кнопки, в обработчике и в действии открытия.
-
-```yaml
-automation:
-  # 1) Уведомление с превью камеры и кнопкой действия
-  - alias: "Домофон: пуш с камерой и открытием"
-    mode: parallel
-    triggers:
-      - trigger: state
-        entity_id: event.YOUR_INTERCOM_doorbell_call
-        not_from: [unavailable, unknown]
-    conditions:
-      - >-
-          {{ trigger.from_state is not none and trigger.to_state is not none
-             and trigger.to_state.attributes.event_type | default('') == 'ring' }}
-    actions:
-      - action: notify.mobile_app_YOUR_PHONE
-        data:
-          title: "🔔 Звонок в домофон"
-          message: "{{ trigger.to_state.attributes.gate_name }}"
-          data:
-            image: "/api/camera_proxy/camera.YOUR_INTERCOM"
-            tag: "doorbell"
-            actions:
-              - action: "EG_OPEN_lock.YOUR_INTERCOM"
-                title: "🔓 Открыть дверь"
-
-  # 2) Обработчик кнопки: открыть замок домофона
-  - alias: "Домофон: открыть дверь по кнопке пуша"
-    mode: parallel
-    triggers:
-      - trigger: event
-        event_type: mobile_app_notification_action
-        event_data:
-          action: "EG_OPEN_lock.YOUR_INTERCOM"
-    actions:
-      - action: lock.unlock
-        target:
-          entity_id: lock.YOUR_INTERCOM
-```
-
-> **Пуш приходит не на все телефоны?** Проверьте имена устройств в Companion. Два телефона одной модели по умолчанию регистрируются под одинаковым именем, например `A065`. Home Assistant адресует пуш по этому имени, поэтому оба делят один `notify.mobile_app_a065`, и уведомление получает только телефон, зарегистрированный последним. Не помогает даже действие устройства `mobile_app`: второй телефон выпадает из списка адресатов целиком. Лечится переименованием: в Companion откройте «Настройки → Приложение-компаньон → Серверы и устройства → ваш сервер → Имя устройства».
-
-### Пример 3. Яндекс Станция: объявление, мелодия вызова и «Алиса, открой»
-
-Алиса объявляет, какая из ваших дверей звонит, и играет мелодию, пока дверь не откроют, звонок не сбросят или он не закончится. Пока идёт вызов и ещё две минуты после него, «Алиса, открой» открывает именно звонившую дверь. Если ответили в приложении оператора, Home Assistant не видит, когда закончился разговор: две минуты считаются от ответа.
-
-«Алиса, сброс» завершает вызов в Home Assistant и на панели домофона. Если интеграции не удалось установить SIP-соединение, панель может продолжать звонить до таймаута. Для разговора с гостем используйте телефон или [карточку экрана вызова](#карточка-экрана-вызова). Микрофон колонки недоступен.
-
-Что нужно:
-
-1. Интеграция [Yandex.Station](https://github.com/AlexxIT/YandexStation) (из Marketplace) с колонками в локальном режиме: так они проигрывают файл из Home Assistant.
-2. Мелодия вызова — любой mp3 длиной около минуты; вызов сам заканчивается раньше. Загрузите его под именем `doorbell_ring.mp3`: «Мультимедиа» → «My media» → «Управление» → «Добавить медиа». Колонка получает мелодию через Home Assistant, адрес вписывать не нужно.
-3. Два сценария в приложении «Дом с Алисой». Для каждого: «Сценарии → +», в «Если» — «Фраза», в «Тогда» — ваша колонка → «Выполнить команду» с текстом `ничего не делай`. Так команда беззвучно уходит в Home Assistant событием `yandex_scenario`. Ответ на «Алиса, открой» звучит из колонки, выбранной в «Тогда». Имя сценария должно совпадать с именем в автоматизации:
-   - «Домофон открыть» — фразы «открой», «открой дверь», «открывай»;
-   - «Домофон отбой» — фраза «сброс». Слово «отбой» Алиса может перехватить как системную команду.
-
-Чтобы проверить голосовые сценарии без открытия двери, до включения автоматизаций запустите прослушивание события `yandex_scenario` на вкладке «События» в инструментах разработчика. Произнесите обе команды и сверьте `scenario_name` с именами выше.
-
-Дверей несколько — впишите события звонка всех дверей в триггер первой автоматизации, по одному в строке. Больше ничего вписывать не нужно: при новом звонке сценарий сразу сбрасывает прежнюю дверь, а замок новой двери запоминает только после подтверждения начала речи на всех указанных колонках. Если хотя бы одна колонка недоступна, была занята перед объявлением или за три секунды не удалось подтвердить начало речи на всех колонках, голосовое открытие для этого вызова останется выключенным. Открыть дверь можно в Home Assistant. Идёт ли звонок, сценарий узнаёт у интеграции, поэтому «Алиса, открой» работает для объявленной двери даже после перезагрузки интеграции.
-
-Колонок несколько — перечислите их так же, по одной в строке вместо `media_player.YOUR_STATION`: звонок объявят и мелодию сыграют все доступные, а «Алиса, открой» и «Алиса, сброс» выключат её везде.
-
-Перед объявлением автоматизация ставит музыку на паузу и при необходимости повышает громкость до 40 %. После звонка каждая Станция возвращает прежнюю громкость. Музыка продолжится только на тех колонках, где она играла до звонка. Песня может начаться сначала. Для объявления нужен включённый датчик «Состояние вызова» на устройстве двери.
-
-Скрипт `script.doorbell_open_and_confirm` открывает дверь и передаёт Алисе фразу «Открываю». После остановки мелодии автоматизация ждёт до 10 секунд, пока Алиса договорит и доступные колонки перейдут в состояние `IDLE`. Если время истечёт, автоматизация вернёт громкость и пропустит запуск музыки.
-
-```yaml
-timer:
-  # Две минуты после конца звонка. После перезапуска Home Assistant таймер
-  # не восстанавливается: без звонка голосом дверь не открыть
-  doorbell_voice_open:
-    duration: "00:02:00"
-
-input_text:
-  # Замок двери, что звонила последней и была объявлена на колонке: его
-  # открывает «Алиса, открой». Само поле дверь не открывает: нужен идущий
-  # звонок или таймер выше
-  doorbell_last_lock:
-    name: "Домофон: замок звонившей двери"
-    # ID бывает длиннее 100 символов — предела поля по умолчанию; такой
-    # поле не примет и оставит замок прошлой двери
-    max: 255
-    initial: ""
-
-script:
-  # Пока замок открывается и Алиса начинает ответ, музыку не возвращаем.
-  doorbell_open_and_confirm:
-    alias: "Домофон: открыть и подтвердить"
-    sequence:
-      - variables:
-          # Замок двери, что звонила последней и уже объявлена на колонке.
-          # По времени событий звонка или датчиков фазы дверь не узнать: его
-          # сдвигают запоздавший конец прошлого звонка другой двери и
-          # перезагрузка интеграции
-          door_lock: "{{ states('input_text.doorbell_last_lock') }}"
-          # Идёт ли звонок: фаза вызова у какой-нибудь двери интеграции
-          calling: >-
-            {{ integration_entities('elektronny_gorod') | select('match', 'sensor\.')
-               | expand | selectattr('state', 'in', ['ringing', 'connecting', 'active'])
-               | list | count > 0 }}
-      # Открываем только замок этой интеграции: поле можно поправить и вручную
-      - if: >-
-          {{ door_lock in integration_entities('elektronny_gorod')
-             and door_lock.startswith('lock.')
-             and ((calling and device_entities(device_id(door_lock))
-                   | expand | selectattr('state', 'in', ['ringing', 'connecting', 'active'])
-                   | list | count > 0)
-                  or (not calling and is_state('timer.doorbell_voice_open', 'active'))) }}
-        then:
-          - action: lock.unlock
-            target:
-              entity_id: "{{ door_lock }}"
-          - action: media_player.play_media
-            target:
-              entity_id: "{{ speaker }}"
-            data:
-              media_content_type: text
-              media_content_id: "Открываю"
-          - alias: "Дождаться начала ответа Алисы"
-            wait_template: "{{ state_attr(speaker, 'alice_state') in ['NONE', 'SPEAKING'] }}"
-            timeout: 3
-        else:
-          - condition: template
-            value_template: "{{ not calling }}"
-          - action: media_player.play_media
-            target:
-              entity_id: "{{ speaker }}"
-            data:
-              media_content_type: text
-              media_content_id: "Сейчас никто не звонит в домофон"
-
-automation:
-  # 1) Звонок с любой из ваших дверей: объявление и мелодия, пока вызов не
-  # закончится. Список событий звонка ниже — единственное место, где
-  # перечислены двери: всё остальное сценарий находит сам
-  - alias: "Домофон: сбросить прошлую дверь при новом звонке"
-    mode: restart
-    triggers: &doorbell_triggers
-      - trigger: state
-        # события звонка всех ваших дверей, по одному на дверь
-        entity_id:
-          - event.YOUR_INTERCOM_doorbell_call
-        # восстановление состояния после перезагрузки — не новый звонок
-        not_from:
-          - unavailable
-          - unknown
-    conditions: &doorbell_conditions
-      # Новый вызов не должен менять дверь во время разговора.
-      - >-
-          {{ integration_entities('elektronny_gorod') | select('match', 'sensor\.')
-             | expand | selectattr('state', 'in', ['connecting', 'active']) | list | count == 0 }}
-      - "{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.attributes.event_type | default('') == 'ring' }}"
-      - >-
-          {% set deadline = as_timestamp(trigger.to_state.attributes.call_invalidated | default(none), none) %}
-          {{ deadline is none or deadline > as_timestamp(now()) }}
-    actions:
-      # Пока новый вызов не объявлен на колонке, нельзя открыть ни его, ни прошлую дверь
-      - action: input_text.set_value
-        target:
-          entity_id: input_text.doorbell_last_lock
-        data:
-          value: ""
-      - action: timer.cancel
-        target:
-          entity_id: timer.doorbell_voice_open
-
-  # Объявления идут по очереди; замок записывается только после подтверждения
-  # начала речи на всех указанных колонках.
-  - alias: "Домофон: Алиса объявляет звонок"
-    mode: queued
-    triggers: *doorbell_triggers
-    conditions: *doorbell_conditions
-    actions:
-      # Замок звонившей двери — на том же устройстве, что и её событие звонка
-      - variables:
-          door_lock: >-
-            {{ device_entities(device_id(trigger.entity_id))
-               | select('match', 'lock\.') | first | default('') }}
-          call_sensors: >-
-            {{ device_entities(device_id(trigger.entity_id)) | select('match', 'sensor\.') | list }}
-      # Если в очереди уже стоит более новый звонок или у двери нет замка, уступаем
-      - condition: template
-        value_template: >-
-          {{ door_lock.startswith('lock.')
-             and state_attr(this.entity_id, 'current') | int(1) == 1 }}
-      - alias: "Убедиться, что вызов ещё идёт"
-        wait_template: &still_ringing >-
-          {% set deadline = as_timestamp(trigger.to_state.attributes.call_invalidated | default(none), none) %}
-          {{ not is_state(door_lock, 'unlocked')
-             and states(trigger.entity_id) == trigger.to_state.state
-             and state_attr(trigger.entity_id, 'event_type') == 'ring'
-             and call_sensors | select('is_state', 'ringing') | list | count > 0
-             and (deadline is none or deadline > as_timestamp(now())) }}
-        timeout: 2
-        continue_on_timeout: false
-      - variables:
-          stations: &doorbell_stations
-            - media_player.YOUR_STATION
-          available_stations: >-
-            {{ stations | reject('is_state', 'unavailable') | reject('is_state', 'unknown') | list }}
-          playing: "{{ available_stations | select('is_state', 'playing') | list }}"
-          quiet: >-
-            {{ expand(available_stations) | selectattr('attributes.volume_level', 'number')
-               | selectattr('attributes.volume_level', 'lt', 0.4) | map(attribute='entity_id') | list }}
-          volumes: "{{ dict(zip(quiet, quiet | map('state_attr', 'volume_level'))) }}"
-      - condition: template
-        value_template: "{{ available_stations | count > 0 }}"
-      - if: "{{ playing | count > 0 }}"
-        then:
-          - action: media_player.media_pause
-            continue_on_error: true
-            target: {entity_id: "{{ playing }}"}
-          - alias: "Дождаться паузы перед повышением громкости"
-            wait_template: "{{ playing | reject('is_state', 'paused') | list | count == 0 }}"
-            timeout: 3
-      # Если пауза не подтвердилась, не усиливаем фоновую музыку.
-      - variables:
-          unpaused: "{{ playing | reject('is_state', 'paused') | list }}"
-          raised: "{{ quiet | reject('in', unpaused) | list }}"
-      - if: "{{ raised | count > 0 }}"
-        then:
-          - action: media_player.volume_set
-            continue_on_error: true
-            target: {entity_id: "{{ raised }}"}
-            data: {volume_level: 0.4}
-      - variables:
-          notified: []
-          ready_for_voice: true
-      - if:
-          - *still_ringing
-          - "{{ state_attr(this.entity_id, 'current') == 1 }}"
-        then:
-          - repeat:
-              for_each: "{{ available_stations }}"
-              sequence:
-                - sequence:
-                    - variables:
-                        ready_for_voice: "{{ ready_for_voice and is_state_attr(repeat.item, 'alice_state', 'IDLE') }}"
-                    - action: media_player.play_media
-                      target:
-                        entity_id: "{{ repeat.item }}"
-                      data:
-                        media_content_type: text
-                        media_content_id: "Звонок в домофон. {{ trigger.to_state.attributes.gate_name }}"
-                    - variables:
-                        notified: "{{ notified + [repeat.item] }}"
-                  continue_on_error: true
-      - if: "{{ notified | count > 0 }}"
-        then:
-          - alias: "Дождаться начала речи на колонках"
-            wait_template: >-
-              {{ notified | map('state_attr', 'alice_state')
-                 | reject('in', ['NONE', 'SPEAKING']) | list | count == 0
-                 or state_attr(this.entity_id, 'current') > 1 }}
-            timeout: 3
-          - if:
-              - "{{ wait.completed and ready_for_voice and notified | count == stations | count and state_attr(this.entity_id, 'current') == 1 }}"
-              - *still_ringing
-            then:
-              - action: input_text.set_value
-                target:
-                  entity_id: input_text.doorbell_last_lock
-                data:
-                  value: "{{ door_lock }}"
-          - alias: "Дать Алисе время на объявление, если вызов ещё идёт"
-            wait_template: &ring_finished >-
-              {{ is_state(door_lock, 'unlocked')
-                 or states(trigger.entity_id) != trigger.to_state.state
-                 or state_attr(trigger.entity_id, 'event_type') != 'ring'
-                 or call_sensors | select('is_state', 'ringing') | list | count == 0
-                 or state_attr(this.entity_id, 'current') | int(1) > 1 }}
-            timeout: 3
-          - if: "{{ not wait.completed }}"
-            then:
-              - action: media_player.play_media
-                continue_on_error: true
-                target:
-                  entity_id: "{{ stations }}"
-                data:
-                  media_content_type: music
-                  media_content_id: "media-source://media_source/local/doorbell_ring.mp3"
-              - alias: "Дождаться открытия двери, ответа или отбоя"
-                wait_template: *ring_finished
-                timeout: 75
-              - action: media_player.media_stop
-                continue_on_error: true
-                target:
-                  entity_id: "{{ stations }}"
-              - alias: "Дождаться остановки мелодии"
-                wait_template: "{{ stations | select('is_state', 'playing') | list | count == 0 }}"
-                timeout: 3
-      - alias: "Дождаться окончания ответа Алисы"
-        wait_template: >-
-          {{ is_state('script.doorbell_open_and_confirm', 'off')
-             and stations | reject('is_state', 'unavailable') | reject('is_state', 'unknown')
-                 | reject('is_state_attr', 'alice_state', 'IDLE') | list | count == 0
-             and stations | select('is_state', 'playing') | list | count == 0 }}
-        timeout: 10
-      - repeat:
-          for_each: "{{ raised }}"
-          sequence:
-            - action: media_player.volume_set
-              continue_on_error: true
-              target: {entity_id: "{{ repeat.item }}"}
-              data: {volume_level: "{{ volumes[repeat.item] }}"}
-      # При тайм-ауте пропускаем play. Громкость уже восстановлена.
-      - condition: template
-        value_template: "{{ wait.completed }}"
-      # Обычная кнопка Play может снова включить MP3 звонка.
-      - repeat:
-          for_each: "{{ playing }}"
-          sequence:
-            - action: yandex_station.send_command
-              continue_on_error: true
-              target: {entity_id: "{{ repeat.item }}"}
-              data: {command: play}
-
-  # 2) «Алиса, открой»: открывает дверь, которая звонила последней, пока идёт
-  # звонок и ещё две минуты после его конца.
-  # Ответ в приложении оператора Home Assistant видит как конец звонка:
-  # тогда две минуты считаются от ответа
-  - alias: "Домофон: Алиса, открой"
-    triggers:
-      - trigger: event
-        event_type: yandex_scenario
-        event_data:
-          scenario_name: Домофон открыть
-    variables:
-      stations: *doorbell_stations
-    conditions:
-      - "{{ trigger.event.data.entity_id | default('') in stations }}"
-    actions:
-      - action: script.doorbell_open_and_confirm
-        data:
-          speaker: "{{ trigger.event.data.entity_id }}"
-
-  # 3) «Алиса, сброс»: выключить мелодию и снять вызов в Home Assistant
-  - alias: "Домофон: Алиса, сброс"
-    triggers:
-      - trigger: event
-        event_type: yandex_scenario
-        event_data:
-          scenario_name: Домофон отбой
-    actions:
-      - action: elektronny_gorod.hangup
-        continue_on_error: true
-
-  # 4) Звонок закончился: ещё две минуты на «Алиса, открой». Двери не
-  # перечисляем: срабатывает, когда ни у одной двери интеграции фаза вызова
-  # больше не звонок, соединение или разговор
-  - alias: "Домофон: конец звонка"
-    triggers:
-      - trigger: template
-        value_template: >-
-          {{ integration_entities('elektronny_gorod') | select('match', 'sensor\.')
-             | expand | selectattr('state', 'in', ['ringing', 'connecting', 'active'])
-             | list | count == 0 }}
-    actions:
-      - action: timer.start
-        target:
-          entity_id: timer.doorbell_voice_open
-```
-
-В `gate_name` оператор отдаёт полный адрес: за три секунды Алиса его не дочитает, и мелодия перебьёт объявление — увеличьте `timeout: 3` у `wait_template: &ring_finished`. Колонка слышит «Алиса, …» и поверх мелодии. Сценарий с фразой «открой» перехватывает только эту фразу целиком, «Алиса, открой YouTube» работает как раньше.
-
-> Дверь голосом откроет любой, кого услышит колонка, в том числе телевизор, и любой член семьи из приложения «Дом с Алисой», даже не из дома. Поэтому окно ограничено двумя минутами после звонка; сократите его, если это много.
-
-## 📞 Двусторонний звук: ответить и говорить
-
-> ⚠️ **Продвинутая фича.** Приём вызова домофона по SIP — поверх события звонка выше. Работает удалённо (4G) через авторизованный канал Home Assistant, без экспозиции go2rtc наружу.
-
-Поверх FCM-события интеграция умеет **принять вызов и говорить с гостем у двери** — как в мобильном приложении:
-
-- **Ответить / сбросить** — сервисы `elektronny_gorod.answer` и `elektronny_gorod.hangup` (из автоматизации или кнопкой в пуше).
-- **Видео + звук гостя одной карточкой** — на время активного вызова появляется сущность `camera.<домофон>_intercom_call` (HA-native WebRTC: видео домофона + звук гостя, работает на 4G без экспозиции go2rtc). Вне вызова сущность недоступна — карточку прячьте `conditional`-карточкой.
-- **Говорить (микрофон браузера → домофон)** — Lovelace-карта `custom:eg-intercom-mic-card` с кнопкой «🎤 Говорить». Микрофон едет в домофон по тому же авторизованному WebSocket Home Assistant — без go2rtc/TURN.
-
-### Карточка экрана вызова
-
-Готовая Lovelace-карта `custom:eg-intercom-call-card` — весь вызов одним экраном: видео гостя, «Открыть дверь» защищённым жестом, принять/завершить, микрофон. Ведётся по `sensor.<домофон>_call_state`, облик — на theme-токенах Home Assistant (тёмная/светлая), адаптив от телефона до настенной панели.
-
-<table>
-  <tr>
-    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/incoming.png" alt="Входящий вызов" width="100%"/></td>
-    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/active.png" alt="Разговор" width="100%"/></td>
-    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/light-theme.png" alt="Светлая тема" width="100%"/></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Входящий вызов</b><br/><sub>видео до принятия, окно ответа, slide-to-open</sub></td>
-    <td align="center"><b>Разговор</b><br/><sub>LIVE, таймер, микрофон / звук / завершить</sub></td>
-    <td align="center"><b>Светлая тема</b><br/><sub>из коробки, на токенах HA</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/mic-permission.png" alt="Нет доступа к микрофону" width="100%"/></td>
-    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/connection-lost.png" alt="Связь прервана" width="100%"/></td>
-    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/idle.png" alt="Нет активного вызова" width="100%"/></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Нет доступа к микрофону</b><br/><sub>баннер + «Разрешить»</sub></td>
-    <td align="center"><b>Связь прервана</b><br/><sub>плейсхолдер + «Повторить»</sub></td>
-    <td align="center"><b>Нет активного вызова</b><br/><sub>заглушка + точки доступа</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/features/intercom-two-way-audio/screenshots/wall-panel.png" alt="Настенная панель / десктоп" width="760"/><br/><b>Настенная панель / десктоп</b> — 2 колонки: видео-герой + контролы (слайдер по центру, кнопки по нижней кромке)</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/features/intercom-two-way-audio/screenshots/compact.png" alt="Компактная карточка" width="440"/><br/><b>Компактная карточка</b> (<code>layout: compact</code>) — одна строка: мини-превью + статус + быстрые кнопки</td>
-  </tr>
-</table>
-
-> Установка карты — см. [`call-card-install.md`](docs/features/intercom-two-way-audio/call-card-install.md). UX-контракт и раскладки — [`call-card-ux-production.md`](docs/features/intercom-two-way-audio/call-card-ux-production.md).
-
-### Карта микрофона
-
-Карта раздаётся интеграцией статикой. Добавьте её как Lovelace-ресурс (**Настройки → Панели → ⋮ → Управление ресурсами → Добавить**, тип *JavaScript-модуль*):
-
-```
-/elektronny_gorod_static/eg-intercom-mic-card.js
-```
-
-Затем на дашборд вызова (под видео, при активном разговоре):
-
-```yaml
-type: custom:eg-intercom-mic-card
-```
-
-> Браузер отдаёт микрофон только на **HTTPS-origin** (или `localhost`). После добавления ресурса обновите страницу с очисткой кэша.
-
-### Экран вызова и пуш-уведомления
-
-Готовые blueprint-ы собирают **экран вызова** `/doorbell-call/call`: пуш будит телефон и одним тапом открывает в Home Assistant экран с видео, звуком гостя и кнопками «Ответить» / «Говорить» / «Открыть» / «Сбросить».
-
-- `doorbell_call_notify` — пуш со снимком камеры + активная дверь (по разу на дверь);
-- `doorbell_screen_controller` — SIP-состояние, «Открыть дверь» из пуша, сброс при старте (один на систему).
-
-Пошаговая сборка (хелперы → blueprint-ы → дашборд → микрофон → pro-tip авто-звука) — в [`docs/features/intercom-two-way-audio/call-screen-setup.md`](docs/features/intercom-two-way-audio/call-screen-setup.md). Установка карты микрофона и ограничения — в [`docs/features/intercom-two-way-audio/uplink-card-install.md`](docs/features/intercom-two-way-audio/uplink-card-install.md).
-
-## 🕘 История событий
-
-Просматривайте принятые и пропущенные вызовы в отдельной карточке Home Assistant и используйте новые вызовы в автоматизациях.
-
-<p align="center">
-  <img src="docs/features/mobile-app-parity/screenshots/history.png" alt="Карточка истории принятых и пропущенных вызовов" width="860"/>
+| `camera` | Камеры домофона, калитки, двора, соседних подъездов + `camera.intercom_call` (при включённом go2rtc) | Просмотр live-видео, снимки в уведомлениях; видео и звук гостя при разговоре (микрофон браузера работает отдельно через WebSocket HA) |
+| `lock` | Замки подъезда, калиток и ворот | Открытие из интерфейса, виджетов, пушей и голосом; снятие вызова при открытии |
+| `event` | `event.<домофон>_doorbell_call` (`ring` / `ended`), история вызовов, движение | Мгновенный запуск автоматизаций по звонку и учёт пропущенных вызовов |
+| `sensor` / `binary_sensor` | Баланс, дни до блокировки, статус блокировки, состояние вызова, RTSP-потоки | Напоминания об оплате, состояние звонка и диагностика опубликованных потоков |
+| `switch` | «Не беспокоить», «Без звонков с домофона», «Без уведомлений от УК» | Ночная тишина по расписанию или одной кнопкой у кровати |
+| **Карточки Lovelace** | `custom:eg-intercom-call-card` и `custom:eg-event-history-card` | Статика раздаётся интеграцией — один раз добавьте `/elektronny_gorod_static/eg-intercom-call-card.js` как JavaScript-модуль в ресурсах Lovelace (подключает обе карточки) |
+| **Действия** | `elektronny_gorod.answer`, `hangup`, `create_home_invite`, `*_temporary_access` | Ответ/отбой звонка из сценариев, приглашение родственников и временные ссылки гостям |
+| **Мультимедиа** | Источник архива `Дом.ру и Электронный город` | Воспроизведение и перемотка клипов движения по адресу, камере и дням |
+
+---
+
+## Быстрая установка
+
+<p>
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" target="_blank"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Открыть репозиторий в Marketplace Home Assistant" /></a>
+  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=elektronny_gorod" target="_blank"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Начать настройку интеграции в Home Assistant" /></a>
 </p>
 
-Карточка истории входит в тот же файл, что и экран вызова. Добавьте ресурс один раз:
+1. Нажмите кнопку **Marketplace** выше (или откройте **Настройки → Marketplace** и найдите **«Дом.ру и Электронный город»**) и установите интеграцию.
+2. При первой установке из Marketplace сразу откроется мастер настройки без перезапуска (последующие обновления применяются после перезапуска).
+3. Введите номер телефона или договора. Если оператор запросит пароль — введите его; иначе выберите договор (если их несколько) и подтвердите вход кодом из SMS.
+4. При желании сразу включите **go2rtc** для звука в камерах и видео+звука гостя в `camera.intercom_call` (можно включить и позже в параметрах интеграции; микрофон браузера передаётся через WebSocket HA и от go2rtc не зависит).
 
-```text
-/elektronny_gorod_static/eg-intercom-call-card.js
-```
+<details>
+<summary><b>Ручная установка (без Marketplace)</b></summary>
 
-Затем укажите сущность истории нужного места:
+1. Скопируйте папку `custom_components/elektronny_gorod` из [последнего релиза](https://github.com/gentslava/domru-elektronny-gorod/releases/latest) в `config/custom_components/elektronny_gorod`.
+2. Перезапустите Home Assistant.
+3. Откройте **Настройки → Устройства и службы → Добавить интеграцию**, найдите **«Дом.ру и Электронный город»** и пройдите вход по SMS или паролю.
 
-```yaml
-type: custom:eg-event-history-card
-entity: event.account_123456_place_7890_event_history
-title: События
-```
+</details>
 
-Для нескольких мест или настроенных аккаунтов используйте `entities:` — карточка объединит ленты по времени и сохранит раздельные фильтры устройств. Тексты оператора и персональные данные в карточке не показываются.
+<details>
+<summary><b>Подключение go2rtc: звук в камерах, двусторонний разговор и Frigate</b></summary>
 
-Подробная настройка и ограничения: [`history-card.md`](docs/features/mobile-app-parity/history-card.md).
+- **Базовый режим (без go2rtc):** видео и снимки с камер, замки, FCM-звонки, архив, баланс и микрофон браузера через WebSocket работают сразу из коробки; видеопоток камер идёт без звука, а сущность `camera.intercom_call` не создаётся.
+- **С go2rtc:** в параметрах интеграции (**Настройки → Устройства и службы → «Дом.ру и Электронный город» → Настроить**) включите **«Использовать go2rtc»**, укажите адрес API go2rtc (например, `http://localhost:1984`) и при необходимости логин/пароль; там же отдельно включается публикация стабильного RTSP для **Frigate / NVR** (нужен внешний go2rtc / WebRTC Camera с портом `8554`, т.к. встроенный go2rtc Home Assistant Core слушает только `127.0.0.1:18554`).
+- **Микрофон в браузере:** передаётся по авторизованному WebSocket Home Assistant; для доступа к микрофону HA должен открываться по **HTTPS** (или `localhost`). Подробная таблица всех параметров — в [руководстве по go2rtc](docs/guides/ru.md#подключение-камер-через-go2rtc).
 
-## 🎞 Архив камер в медиабраузере
+</details>
 
-Записи событий движения доступны в **Мультимедиа → Дом.ру и Электронный город**. Дерево повторяет логику приложения: аккаунт → адрес → камера → день → события. Каждое событие подписано временем и длительностью записи; недоступные для просмотра помечены и не открываются.
+---
 
-Глубина списка соответствует сроку хранения у оператора: **14 дней** для домофонов и **7 дней** для остальных камер. Запрос за пределами этого окна даёт понятное сообщение, а не общую ошибку камеры.
+## Популярные сценарии автоматизаций
 
-Клип открывается по клику прямо в браузере, перемотка работает. Оператор готовит mp4 по требованию, поэтому первый клик по свежему событию занимает несколько секунд — интеграция дожидается готовности сама.
+Полные YAML-рецепты вынесены на сайт (с интерактивной подстановкой ваших `entity_id`) и в [подробный справочник](docs/guides/ru.md#событие-звонка-в-домофон-fcm-push-и-автоматизации):
 
-**Что важно знать про доступ.** Ссылка на запись, которую получает браузер, ведёт на сам Home Assistant и действует ограниченное время. Открывается она без повторного входа — так же устроены штатные прокси камер и TTS в Home Assistant, иначе тег `<video>` не смог бы забрать файл. Пересылать такую ссылку посторонним не стоит. Подписанная ссылка оператора при этом не покидает сервер и не попадает в журнал.
+| Сценарий | Что делает | Готовый YAML |
+|---|---|---|
+| 🔔 **Пуш с кадром и кнопкой «Открыть»** | При звонке шлёт уведомление в Home Assistant Companion с фото гостя и кнопкой открытия двери | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [В гайде](docs/guides/ru.md#пример-2-пуш-с-кадром-камеры-и-кнопкой-открыть-дверь) |
+| 🗣️ **Яндекс Станция + «Алиса, открой»** | Приглушает музыку, объявляет дверь, играет мелодию и открывает дверь или сбрасывает звонок голосом | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [В гайде](docs/guides/ru.md#пример-3-яндекс-станция-объявление-мелодия-вызова-и-алиса-открой) |
+| 📱 **Автопоказ звонка на настенном планшете** | Открывает экран с `custom:eg-intercom-call-card` при входящем звонке на планшете | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
+| 🌙 **Ночная тишина «Не беспокоить»** | Выключает звонки домофона на ночь и возвращает утром по расписанию | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
+| 💰 **Напоминание о балансе** | Предупреждает, когда до блокировки меньше 3 дней (или баланс опустился ниже 100 ₽ — в гайде) | [На сайте](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [В гайде](docs/guides/ru.md#пример-автоматизации-баланс) |
 
-Камеры, скрытые переключателем «Показывать на панели», в архив не попадают — ни в списке, ни при попытке воспроизведения.
-
-Записи камер соседних подъездов видны, только если оператор разрешает скачивание видео с этой камеры.
-
-**Ограничения текущего среза:** доступны только клипы по событиям движения (перемотки по непрерывному таймлайну нет), эскизы событий не передаются, личные камеры не поддерживаются.
-
-## 👤 Приглашение в дом
-
-Так приглашают члена семьи или гостя: человек, принявший ссылку, становится пользователем выбранного адреса у оператора — со всем, что из этого следует в его приложении. В приложении оператора это вкладка «Люди» → выбранный адрес → «Добавить гостя»; одним адресом там могут пользоваться владелец договора и до четырёх приглашённых.
-
-> **Это не временный доступ.** Временный доступ к выбранным дверям со сроком — отдельные действия, [раздел ниже](#-временный-доступ-по-ссылке).
-
-Действие `elektronny_gorod.create_home_invite` возвращает ссылку и готовый текст сообщения, которые остаётся переслать:
+<details>
+<summary><b>Мини-пример: как выглядит триггер входящего звонка в YAML</b></summary>
 
 ```yaml
-action: elektronny_gorod.create_home_invite
-data:
-  device_id: <устройство адреса>
-response_variable: invite
+triggers:
+  - trigger: state
+    entity_id: event.YOUR_INTERCOM_doorbell_call
+    not_from: [unavailable, unknown]
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.to_state is not none
+         and trigger.to_state.attributes.event_type | default('') == 'ring' }}
+actions:
+  - action: notify.mobile_app_YOUR_PHONE
+    data:
+      title: "Звонок в домофон"
+      message: "{{ trigger.to_state.attributes.gate_name | default('Домофон') }}"
 ```
 
-Дальше `{{ invite.link }}` и `{{ invite.message }}` можно отправить в мессенджер, показать в уведомлении или отрисовать QR-кодом.
+Полные примеры с кадром камеры, кнопкой «Открыть дверь» и Яндекс Станцией — в [гайде автоматизаций](docs/guides/ru.md#событие-звонка-в-домофон-fcm-push-и-автоматизации) и на [странице сценариев](https://gentslava.github.io/domru-elektronny-gorod/scenarios/).
 
-**Что важно знать про доступ.**
+</details>
 
-- Ссылка действует 30 минут, и войти по ней может любой, кто её увидит. Пересылайте адресно.
-- Выдать приглашение может только **администратор** Home Assistant. Из автоматизации действие намеренно недоступно — иначе приглашение мог бы выпустить любой домочадец. Из скрипта, запущенного администратором, работает.
-- Интеграция ссылку не хранит и не пишет в журнал. Но она попадёт в трассировку скрипта, если забрать ответ в `response_variable`, и в `home-assistant.log`, если включён отладочный журнал.
-- Отозвать выданное приглашение интеграция не умеет.
+---
 
-## 🚪 Временный доступ по ссылке
+## Справочник и документация
 
-В отличие от приглашения в дом (постоянное членство), это **разовый доступ** к выбранным дверям со сроком: принявший открывает выбранные объекты, пока ссылка жива. Три действия:
+| Раздел | Что внутри |
+|---|---|
+| **[Установка и параметры](docs/guides/ru.md#установка-и-настройка)** | Все поля формы входа, выбор договора, ручная установка и параметры go2rtc |
+| **[Камеры, go2rtc и Frigate](docs/guides/ru.md#подключение-камер-через-go2rtc)** | Подключение go2rtc / WebRTC Camera, звук в камерах и публикация стабильного RTSP для NVR |
+| **[Звонок (FCM) и автоматизации](docs/guides/ru.md#событие-звонка-в-домофон-fcm-push-и-автоматизации)** | Примеры 1–3, баланс, атрибуты `event`, решение дублей в Companion |
+| **[Двусторонний звук и экран вызова](docs/guides/ru.md#двусторонний-звук-ответить-и-говорить)** | Настройка `custom:eg-intercom-call-card`, HTTPS, blueprints для планшета и телефона |
+| **[История событий и архив камер](docs/guides/ru.md#история-событий)** | Карточка `custom:eg-event-history-card`, медиабраузер, сроки хранения 14/7 дней |
+| **[Приглашения и временный доступ](docs/guides/ru.md#приглашение-в-дом)** | `create_home_invite`, `*_temporary_access`, права администратора и приватность логов |
+| **[Релизы и изменения](docs/releases/5.0.0.md)** | Заметки [5.0.0](docs/releases/5.0.0.md), [история версий](docs/guides/ru.md#история-релизов) и [`CHANGELOG.md`](CHANGELOG.md) |
 
-- `elektronny_gorod.create_temporary_access` — выбрать адрес, срок и, по желанию, конкретные объекты; вернёт ссылку с текстом.
-- `elektronny_gorod.list_temporary_access` — посмотреть выданные ссылки (id, статус, срок, объекты) и объекты адреса с их id — оттуда берутся значения `access_control_ids`. Сама ссылка в списке не показывается.
-- `elektronny_gorod.revoke_temporary_access` — отозвать ссылку по id; интеграция убедится, что доступ закрыт.
+---
 
-```yaml
-action: elektronny_gorod.create_temporary_access
-data:
-  device_id: <устройство адреса>
-  ttl: 3600                 # срок в секундах: 3600 / 14400 / 43200 / 86400 (1/4/12/24 ч)
-  # access_control_ids: [11, 22]   # по желанию; без списка — все доступные объекты
-response_variable: pass
-```
+## Частые вопросы, ограничения и удаление
 
-Дальше `{{ pass.message }}` можно переслать гостю, а `{{ pass.expires_at }}` — показать срок.
+- **Работает ли с «Умный Дом.ру» (ЭР-Телеком) и «Мой Дом» (Новотелеком)?**
+  Да, оба оператора работают из коробки в одной интеграции: поддерживаются вход по SMS и паролю и несколько договоров в одном HA.
+- **Приходят ли звонки с домофона Дом.ру в реальном времени?**
+  Да, входящий звонок приходит сразу по FCM push без облачного опроса (в отличие от старых polling-решений). Состояние аккаунта и баланса обновляется каждые 5 минут.
+- **Как пригласить члена семьи в дом из Home Assistant?**
+  Откройте **Инструменты разработчика → Действия**, выберите **«Дом.ру и Электронный город: Пригласить в дом»**, укажите устройство адреса и нажмите «Выполнить действие» (доступно только администраторам HA; подробнее — [на странице функции](https://gentslava.github.io/domru-elektronny-gorod/features/home-invite/)).
+- **Какие есть ограничения?**
+  Используется неофициальное API мобильных приложений `myhome.proptech.ru` (проект не аффилирован с Дом.ру и Новотелекомом). В архиве доступны только клипы по событиям движения (без личных камер и сплошного таймлайна); для микрофона в браузере нужен HTTPS.
+- **Как удалить запись или интеграцию?**
+  Откройте **Настройки → Устройства и службы → «Дом.ру и Электронный город» → ⋮ → Удалить** — удалятся сущности, устройства и история, а интеграция попытается отвязать push-токен у оператора (best-effort, если сервер доступен). Потоки `eg_<id>` в `go2rtc.yaml` интеграция не удаляет. Затем удалите интеграцию в Marketplace (или папку `custom_components/elektronny_gorod`) и перезапустите HA. Подробнее — [в разделе удаления](docs/guides/ru.md#удаление).
 
-**Что важно знать.**
+---
 
-- Срок задаёт оператор: допустимы только значения из `time-to-life` (обычно 1, 4, 12 и 24 часа). Чужой срок действие отклонит и подскажет разрешённые.
-- Все три действия — только для **администратора** Home Assistant: они открывают физические двери. Из автоматизации недоступны, из скрипта администратора работают.
-- Интеграция ссылку не хранит и не пишет в журнал, в состояние сущностей и в список её тоже нет. Но она попадёт в трассировку скрипта, если забрать ответ в `response_variable`, и в `home-assistant.log`, если включён отладочный журнал.
-- **Услугу «Временный доступ» подключает оператор на адрес.** Пока она не подключена, создание вернёт понятный отказ «услуга не подключена». Чтение сроков/объектов и отзыв проверены на живом запросе; само создание снято из кода приложения и подтвердится у первого, кому услугу подключат.
+## Поддержать проект
 
-## Пример автоматизации: баланс
+❤️ **Спасибо всем донатерам**, поддержавшим интеграцию рублём! Ваша поддержка мотивирует развивать проект, разбирать обновления приложений операторов и оперативно чинить поломки API.
 
-Подставьте ID своего датчика баланса и действие уведомления телефона. Пуш придёт, когда баланс опустится ниже 100 ₽.
+<p>
+  <a href="https://boosty.to/gentslava"><img src="https://img.shields.io/badge/Boosty-Поддержать%20проект-FF6F31?style=for-the-badge" alt="Поддержать проект на Boosty"/></a>
+  <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Перевести-8B3FFD?style=for-the-badge" alt="Перевести через YooMoney"/></a>
+</p>
 
-```yaml
-automation:
-  - alias: "Уведомление о низком балансе"
-    triggers:
-      - trigger: numeric_state
-        entity_id: sensor.YOUR_PLACE_account_balance
-        below: 100
-    conditions:
-      - "{{ trigger.from_state is not none and is_number(trigger.from_state.state) }}"
-    actions:
-      - action: notify.mobile_app_YOUR_PHONE
-        data:
-          message: "Баланс вашего счета в Электронном городе ниже 100 рублей."
-```
+---
 
-## Что нового в 5.0.0
+## Проблемы, вклад и благодарности
 
-> ⚠️ **Мажорный релиз.** Нужен Home Assistant **2026.12.0** или новее, а часть автоматизаций придётся поправить: действия `answer` и `hangup`, `lock.unlock` и `lock.lock`, «не беспокоить», атрибуты замка и баланса. Полный список — в [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md).
-
-- **Новое имя:** интеграция называется «Дом.ру и Электронный город». Устройства, сущности, автоматизации и действия `elektronny_gorod.*` остаются прежними.
-- **Доступ для семьи и гостей:** [приглашение в дом](#-приглашение-в-дом) и [временный доступ по ссылке](#-временный-доступ-по-ссылке) к выбранным дверям на 1–24 часа — прямо из Home Assistant.
-- **Камеры соседних подъездов:** те же, что в разделе «Соседние подъезды» приложения, отдельными устройствами под адресом.
-- **Звонок гаснет на панели:** открытие двери и «Отклонить» останавливают вызов на самой панели, а не только в Home Assistant — и до ответа, и во время разговора.
-- **Камеры без ожидания:** последний кадр показывается сразу, интеграция загружается заметно быстрее, новые камеры появляются без перезагрузки.
-- **Честные ошибки:** замок, ответ на звонок и «не беспокоить» сообщают о неудаче, а отозванный оператором токен приводит к уведомлению «Войти заново» вместо удаления интеграции.
-- **Вход по SMS как в приложении:** форма называет причину отказа — неверный код, лимит, плановые работы, отказ оператора, нет связи.
-
-Как обновиться: сначала Home Assistant до 2026.12.0 или новее, затем интеграция через Marketplace и перезапуск. Переавторизация не нужна. Все изменения, breaking changes и что проверено — в [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md).
-
-## Что было в 4.1.0
-
-- **Архив камер в медиабраузере:** в разделе «Мультимедиа» появился источник «Электронный город» — аккаунт → адрес → камера → день → события движения.
-- **Просмотр записи прямо в браузере:** клип открывается по клику, перемотка работает.
-- **Глубина по сроку хранения оператора:** 14 дней для домофонов, 7 дней для остальных камер. Запрос за пределами окна даёт понятное сообщение, а не ошибку камеры.
-- **Скрытые камеры остаются скрытыми:** камеры, выключенные переключателем «Показывать на панели», не попадают в архив ни в списке, ни при воспроизведении.
-- **Ссылка оператора не покидает сервер:** Home Assistant забирает файл сам и отдаёт его по собственной короткоживущей ссылке; подписанный URL оператора не попадает ни в браузер, ни в журнал.
-
-Подробности и ограничения среза — в [`docs/releases/4.1.0.md`](docs/releases/4.1.0.md); исправления 4.0.1 — в [`docs/releases/4.0.1.md`](docs/releases/4.0.1.md).
-
-## Главное в ветке 4.0
-
-- **Вызов без polling:** входящий звонок приходит через FCM и сразу доступен автоматизациям Home Assistant.
-- **Ответ и разговор:** SIP-приём, завершение вызова, видео и звук гостя, микрофон браузера и сервисы `elektronny_gorod.answer` / `hangup`.
-- **Готовый экран вызова:** `custom:eg-intercom-call-card` объединяет видео, ответ, микрофон, звук и безопасное открытие двери; поддерживает телефон, desktop и настенную панель.
-- **История событий:** `custom:eg-event-history-card` показывает принятые и пропущенные вызовы, группирует их по датам и устройствам и объединяет несколько мест или аккаунтов.
-- **События для автоматизаций:** новые принятые и пропущенные вызовы появляются как HA `event` entities. История движения камеры доступна отдельной сущностью, отключённой по умолчанию; её включение запускает polling выбранной камеры.
-- **Стабильный внешний RTSP:** включённые камеры можно отдельно опубликовать через go2rtc для NVR, медиаплеера или другой локальной системы. Публикация выключена по умолчанию; скрытые камеры подключаются отдельной настройкой.
-- **Обновление без перенастройки:** повторно добавлять интеграцию в Home Assistant не требуется.
-- **Надёжность:** исправлены FCM reconnect/watchdog, смена звонящего, конкурентное открытие call-video и lifecycle SIP/go2rtc.
-
-Большой обзор возможностей, появившихся в 4.0.0, ограничения и первоначальная настройка собраны в [`docs/releases/4.0.0.md`](docs/releases/4.0.0.md).
-
-## Проблемы и вклад
-
-Если вы столкнулись с проблемами или у вас есть предложения по улучшению, пожалуйста, [откройте issue](https://github.com/gentslava/domru-elektronny-gorod/issues) на GitHub.
-
-Не стесняйтесь вносить вклад в проект, форкнув репозиторий и создавая pull-запросы.
-
-## Благодарности
-
-❤️ **Спасибо всем донатерам**, поддержавшим интеграцию рублём — ваша поддержка мотивирует развивать проект дальше.
-
-Поддержать разработку: [![Boosty](https://img.shields.io/badge/Boosty-Поддержать%20проект-FF6F31)](https://boosty.to/gentslava) [![YooMoney](https://img.shields.io/badge/YooMoney-Перевести-8B3FFD)](https://yoomoney.ru/to/410011558436973)
-
-Типы устройств Apple https://gist.github.com/adamawolf/3048717
-
-[go2rtc](https://github.com/AlexxIT/go2rtc) — проект для работы с потоковым видео и аудио
-
-## Лицензия
-
-Эта интеграция лицензирована под лицензией MIT. См. файл [LICENSE](LICENSE) для подробностей.
+- Нашли баг или хотите предложить функцию? [Откройте issue](https://github.com/gentslava/domru-elektronny-gorod/issues) с версией HA и файлом диагностики (токены автоматически маскируются) или присылайте pull request.
+- Благодарности: [go2rtc](https://github.com/AlexxIT/go2rtc) за потоковое видео и аудио; список типов устройств Apple — [adamawolf/3048717](https://gist.github.com/adamawolf/3048717).
+- Лицензия: [MIT](LICENSE).

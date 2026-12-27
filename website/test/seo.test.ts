@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { project } from "../src/data/project";
-import { DESCRIPTION_MAX, PAGES, SCENARIOS_PATH, SITE_URL, TITLE_MAX, VERIFICATION } from "../seo/config";
+import { DESCRIPTION_MAX, PAGES, SITE_URL, TITLE_MAX, VERIFICATION } from "../seo/config";
 
 /** Пределы из docs/seo.md — литералами: тест не должен верить константам, которые проверяет. */
 const TITLE_LIMIT = 70;
@@ -29,10 +29,8 @@ const rendered = await Promise.all(
     return { page, source, html: await renderPage(source) };
   }),
 );
-/** Страницы сценариев (хаб и сами сценарии) — собираются из данных. */
-const isScenario = (path: string) => path.startsWith(SCENARIOS_PATH);
-/** Страницы с разделом «Вопросы»: главная и операторы. */
-const withFaq = rendered.filter(({ page }) => !isScenario(page.path));
+/** Посадочные страницы с большим разделом «Вопросы»: главная и операторы. */
+const withFaq = rendered.filter(({ page }) => !page.generated);
 
 const one = (html: string, re: RegExp): string => {
   const all = [...html.matchAll(re)].map((m) => m[1] ?? "");
