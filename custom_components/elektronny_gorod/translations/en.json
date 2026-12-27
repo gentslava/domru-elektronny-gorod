@@ -445,6 +445,30 @@
     },
     "temporal_code_request_failed": {
       "message": "Failed to fetch the emergency code from the operator. Check the connection and try again."
+    },
+    "media_unknown_item": {
+      "message": "Unknown media item."
+    },
+    "media_archive_unavailable": {
+      "message": "Archive is temporarily unavailable."
+    },
+    "media_recording_unavailable": {
+      "message": "Recording is not available."
+    },
+    "media_live_unavailable": {
+      "message": "Live view is not available."
+    },
+    "auth_token_rejected": {
+      "message": "Operator rejected the access token. Re-authenticate the integration."
+    },
+    "servicepipe_blocked": {
+      "message": "Operator protection temporarily blocked the request."
+    },
+    "update_unreachable": {
+      "message": "Unable to reach the operator API."
+    },
+    "update_failed": {
+      "message": "Failed to refresh data from the operator."
     }
   }
 }

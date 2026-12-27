@@ -1,4 +1,4 @@
-Status: Active Owner: QA / Testing Agent Last reviewed: 2026-12-20 (A-142: регрессионные тесты ошибок и повтора на шаге `reauth_confirm`; 2026-12-19: A-166, автоматизации домофона. A-165, маршрутизация микрофона между вызовами; 2026-12-09: ратчет читаемости: `test_readability_gate.py`; канал голоса гостя `guest_audio_route`, A-163: `downlink-player`, `mic-controller-uplink`, `call-card-audio`; 2026-12-08: голос гостя по HA-WS, ADR-0018 / A-162: `test_downlink_ws.py`, `downlink-player`, `call-card-audio`, `call-diagnostics`; гонки микрофона R1/R2; 2026-12-03: минимум HA 2026.12.0: одно ядро вместо матрицы, ядро поверх PHC с обходом импорта до выхода PHC под 2026.12, стаб `typings/` удалён; 2026-12-01: A-151 — отказы входа через штатный config flow; 2026-11-30: регрессии доводки перед 5.0, current-плечо на выпущенном ядре, PyAV в обоих плечах CI; совместимость с HA 2026.11/2026.12; F-06 — защита A-147 только на 2026.12)
+Status: Active Owner: QA / Testing Agent Last reviewed: 2026-12-27 (Gold IQS `exception-translations`: `test_exception_translations.py` — AST-сканер переводов HA-исключений, 1-к-1 паритет `strings.json`/`en.json`/`ru.json` и живая загрузка переводов через HA; 2026-12-20: A-142, регрессионные тесты ошибок и повтора на шаге `reauth_confirm`; 2026-12-19: A-166, автоматизации домофона. A-165, маршрутизация микрофона между вызовами; 2026-12-09: ратчет читаемости: `test_readability_gate.py`; канал голоса гостя `guest_audio_route`, A-163: `downlink-player`, `mic-controller-uplink`, `call-card-audio`; 2026-12-08: голос гостя по HA-WS, ADR-0018 / A-162: `test_downlink_ws.py`, `downlink-player`, `call-card-audio`, `call-diagnostics`; гонки микрофона R1/R2; 2026-12-03: минимум HA 2026.12.0: одно ядро вместо матрицы, ядро поверх PHC с обходом импорта до выхода PHC под 2026.12, стаб `typings/` удалён; 2026-12-01: A-151 — отказы входа через штатный config flow; 2026-11-30: регрессии доводки перед 5.0, current-плечо на выпущенном ядре, PyAV в обоих плечах CI; совместимость с HA 2026.11/2026.12; F-06 — защита A-147 только на 2026.12)
 
 Source files:
 - `tests/**` (test-модули + `conftest.py`)
@@ -93,7 +93,7 @@ tests/
 ├── test_neighbor_cameras.py / test_neighbor_camera_entities.py / test_response_schema.py
 ├── test_secret_log_gate.py / test_audit_reconciliation_gate.py / test_git_tidy.py
 ├── test_python_complexity_gate.py / test_readability_gate.py
-├── test_aidd_contracts.py
+├── test_aidd_contracts.py / test_exception_translations.py
 └── entity, visibility, balance, DND, helpers и migration regressions
 
 frontend/test/                      # Vitest: call card/history/mic/i18n/build

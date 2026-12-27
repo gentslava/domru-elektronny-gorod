@@ -244,7 +244,7 @@ class ElektronnyGorodMediaSource(MediaSource):
             return self._browse_camera(*parts)
         if len(parts) == 4:
             return await self._browse_day(*parts)
-        raise BrowseError("Unknown media item")
+        raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
 
     async def _lookup_playable_event(
         self,
@@ -267,9 +267,9 @@ class ElektronnyGorodMediaSource(MediaSource):
                 event_id,
                 type(ex).__name__,
             )
-            raise Unresolvable("Archive is temporarily unavailable") from None
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_archive_unavailable") from None
         if self._is_inactive(entry_id, coordinator):
-            raise Unresolvable("Unknown media item")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
         event = next(
             (found for found in events if found.id == event_id), None
         )
@@ -278,24 +278,24 @@ class ElektronnyGorodMediaSource(MediaSource):
             or event.event_subject_id != _MOTION_EVENT_SUBJECT_ID
             or not (event.available and event.goto_enabled)
         ):
-            raise Unresolvable("Recording is not available")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_recording_unavailable")
         return event
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         parts = (item.identifier or "").split("/")
         if len(parts) != 5:
-            raise Unresolvable("Unknown media item")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
         entry_id, place_id, camera_id, day_str, event_id = parts
         # event_id входит в URL запроса к оператору, day_str — в окно поиска:
         # принимаем только цифры/валидную дату (закрывает path/query-инъекции).
         day = _parse_day_str(day_str)
         if not event_id.isdigit() or day is None:
-            raise Unresolvable("Unknown media item")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
         coordinator = self._coordinator(entry_id)
         if coordinator is None or self._camera(
             entry_id, place_id, camera_id
         ) is None:
-            raise Unresolvable("Unknown media item")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
         # Привязка события к гейтируемой камере: client-supplied event_id сам
         # по себе не авторизует доступ — событие должно найтись среди событий
         # этой камеры за этот день и быть играемым (spec: "in browse and in
@@ -313,7 +313,7 @@ class ElektronnyGorodMediaSource(MediaSource):
             # Запись могли выгрузить/перезагрузить или HA начал остановку:
             # уходящей/сменившейся среде нельзя отдавать ни поток, ни новый эфир.
             if self._is_inactive(entry_id, coordinator):
-                raise Unresolvable("Unknown media item")
+                raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
             if play is not None:
                 return play
             return await self._live_play_media(item, camera_id)
@@ -408,7 +408,7 @@ class ElektronnyGorodMediaSource(MediaSource):
         """Run one budgeted archive step, raising Unresolvable on unload/abort."""
         status, value = await self._await_budgeted(coro, cancel_event, deadline)
         if status == "aborted" or self._is_inactive(entry_id, coordinator):
-            raise Unresolvable("Unknown media item")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
         if status != "ok" or not value:
             LOGGER.debug(
                 "Media source archive %s unavailable for camera_id=%s "
@@ -468,7 +468,7 @@ class ElektronnyGorodMediaSource(MediaSource):
             return None
         if self._is_inactive(entry_id, coordinator):
             stop_archive_session_in_background(self._hass, session)
-            raise Unresolvable("Unknown media item")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
         if not ready:
             stop_archive_session_in_background(self._hass, session)
             LOGGER.debug(
@@ -497,7 +497,7 @@ class ElektronnyGorodMediaSource(MediaSource):
         """
         deadline = time.monotonic() + _ARCHIVE_READY_TIMEOUT_SEC
         if self._is_inactive(entry_id, coordinator):
-            raise Unresolvable("Unknown media item")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
         streams = archive_streams(self._hass)
         key = (entry_id, camera_id, event.id)
         cancel_event = asyncio.Event()
@@ -508,7 +508,7 @@ class ElektronnyGorodMediaSource(MediaSource):
                     await lock.acquire()
             except TimeoutError:
                 if cancel_event.is_set() or self._is_inactive(entry_id, coordinator):
-                    raise Unresolvable("Unknown media item") from None
+                    raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item") from None
                 LOGGER.debug(
                     "Media source archive lock timed out for camera_id=%s "
                     "event_id=%s; live view",
@@ -518,7 +518,7 @@ class ElektronnyGorodMediaSource(MediaSource):
                 return None
             try:
                 if cancel_event.is_set() or self._is_inactive(entry_id, coordinator):
-                    raise Unresolvable("Unknown media item")
+                    raise Unresolvable(translation_domain=DOMAIN, translation_key="media_unknown_item")
                 if (
                     reused := self._reuse_or_prune_archive_session(
                         entry_id, key, streams
@@ -620,7 +620,7 @@ class ElektronnyGorodMediaSource(MediaSource):
         )
         entry = registry.async_get(entity_id) if entity_id else None
         if entry is None or entry.disabled_by is not None:
-            raise Unresolvable("Live view is not available")
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_live_unavailable")
         try:
             play = await ha_media_source.async_resolve_media(
                 self._hass,
@@ -633,7 +633,7 @@ class ElektronnyGorodMediaSource(MediaSource):
                 camera_id,
                 type(ex).__name__,
             )
-            raise Unresolvable("Live view is not available") from None
+            raise Unresolvable(translation_domain=DOMAIN, translation_key="media_live_unavailable") from None
         # Плеер медиабраузера фронтенда HA (hui-dialog-web-browser-play-media)
         # включает HLS только для sourceType === "application/x-mpegURL";
         # camera media source отдаёт "application/vnd.apple.mpegurl", и
@@ -703,7 +703,7 @@ class ElektronnyGorodMediaSource(MediaSource):
         coordinator = self._coordinator(entry_id)
         entry = self._hass.config_entries.async_get_entry(entry_id)
         if coordinator is None or entry is None:
-            raise BrowseError("Unknown media item")
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
         children = [
             self._folder(
                 _uri(f"{entry_id}/{place_id}"),
@@ -712,16 +712,16 @@ class ElektronnyGorodMediaSource(MediaSource):
             for place_id in self._place_ids(coordinator)
         ]
         if not children:
-            raise BrowseError("Unknown media item")
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
         return self._directory(_uri(entry_id), entry.title, children)
 
     def _browse_place(self, entry_id: str, place_id: str) -> BrowseMedia:
         coordinator = self._coordinator(entry_id)
         if coordinator is None:
-            raise BrowseError("Unknown media item")
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
         cameras = self._place_cameras(coordinator, place_id)
         if not cameras:
-            raise BrowseError("Unknown media item")
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
         children = [
             self._folder(
                 _uri(f"{entry_id}/{place_id}/{camera_id}"),
@@ -759,7 +759,7 @@ class ElektronnyGorodMediaSource(MediaSource):
     ) -> BrowseMedia:
         camera = self._camera(entry_id, place_id, camera_id)
         if camera is None:
-            raise BrowseError("Unknown media item")
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
         retention = (
             _INTERCOM_RETENTION_DAYS
             if camera.get("source") == "intercom"
@@ -784,10 +784,10 @@ class ElektronnyGorodMediaSource(MediaSource):
         camera = self._camera(entry_id, place_id, camera_id)
         day = _parse_day_str(day_str)
         if camera is None or day is None:
-            raise BrowseError("Unknown media item")
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
         coordinator = self._coordinator(entry_id)
         if coordinator is None:
-            raise BrowseError("Unknown media item")
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_unknown_item")
         lower, upper = _day_bounds(day)
         try:
             events = await coordinator.api.query_camera_events(
@@ -799,7 +799,7 @@ class ElektronnyGorodMediaSource(MediaSource):
                 camera_id,
                 type(ex).__name__,
             )
-            raise BrowseError("Archive is temporarily unavailable") from None
+            raise BrowseError(translation_domain=DOMAIN, translation_key="media_archive_unavailable") from None
         base = f"{entry_id}/{place_id}/{camera_id}/{day_str}"
         labels = await self._duration_labels()
         now_ts = dt_util.utcnow().timestamp()
