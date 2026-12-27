@@ -26,7 +26,7 @@
   </tr>
 </table>
 
-> 🌐 **[Интерактивное демо и мастер установки на сайте](https://gentslava.github.io/domru-elektronny-gorod/)** — **[Дом.ру](https://gentslava.github.io/domru-elektronny-gorod/domru/)**, **[Электронный город](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, **[12 возможностей](https://gentslava.github.io/domru-elektronny-gorod/features/)** и **[18 готовых сценариев](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)** с подстановкой ваших сущностей.
+> 🌐 **[Интерактивное демо и мастер установки на сайте](https://gentslava.github.io/domru-elektronny-gorod/)** — **[Дом.ру](https://gentslava.github.io/domru-elektronny-gorod/domru/)**, **[Электронный город](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, **[все возможности](https://gentslava.github.io/domru-elektronny-gorod/features/)** и **[готовые сценарии](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)**.
 
 ---
 

@@ -26,7 +26,7 @@ A free, open-source integration that connects **intercoms, cameras, gates, and l
   </tr>
 </table>
 
-> 🌐 **[Interactive demo & install wizard on the website](https://gentslava.github.io/domru-elektronny-gorod/)** (RU) — **[Dom.ru](https://gentslava.github.io/domru-elektronny-gorod/domru/)**, **[Elektronny Gorod](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, **[12 features](https://gentslava.github.io/domru-elektronny-gorod/features/)**, and **[18 ready-to-use scenarios](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)** with entity autofill.
+> 🌐 **[Interactive demo & install wizard on the website](https://gentslava.github.io/domru-elektronny-gorod/)** (RU) — **[Dom.ru](https://gentslava.github.io/domru-elektronny-gorod/domru/)**, **[Elektronny Gorod](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, **[all features](https://gentslava.github.io/domru-elektronny-gorod/features/)**, and **[ready-to-use scenarios](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)**.
 
 ---
 
