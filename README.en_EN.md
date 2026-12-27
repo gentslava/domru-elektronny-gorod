@@ -2,10 +2,6 @@
 
 # Dom.ru and Elektronny Gorod Intercom for Home Assistant
 
-A free, open-source integration that connects **intercoms, cameras, gates, and locks** from **Dom.ru** (ER-Telecom, **Umnyy Dom.ru** app) and **Elektronny Gorod** (Novotelecom, **My Home** app) to **Home Assistant**. When a visitor rings the bell, Home Assistant receives an instant **FCM push event** with no polling, lets you watch live video, talk back over **SIP** from your browser, and unlock the door with one tap or by voice via **Yandex Station ("Alice, open")**. Installation takes two minutes via the **Home Assistant Marketplace**.
-
-> ⚠️ Requires **Home Assistant 2026.12.0+**. Upgrading from 4.x includes breaking changes — see [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian). Jump to **[Quick Installation](#quick-installation)**.
-
 <p>
   <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Home%20Assistant-41BDF5?style=flat-square&logo=home-assistant&logoColor=white" alt="Home Assistant Marketplace"/></a>
   <a href="https://github.com/gentslava/domru-elektronny-gorod/releases/latest"><img src="https://img.shields.io/github/v/release/gentslava/domru-elektronny-gorod?style=flat-square&label=release&color=0f8bd0" alt="Latest release"/></a>
@@ -15,33 +11,22 @@ A free, open-source integration that connects **intercoms, cameras, gates, and l
   <a href="https://yoomoney.ru/to/410011558436973"><img src="https://img.shields.io/badge/YooMoney-Support-8B3FFD?style=flat-square" alt="Support via YooMoney"/></a>
 </p>
 
+A free, open-source integration that connects **intercoms, cameras, gates, and locks** from **Dom.ru** (ER-Telecom, **Umnyy Dom.ru** app) and **Elektronny Gorod** (Novotelecom, **My Home** app) to **Home Assistant**. When a visitor rings the bell, Home Assistant receives an instant **FCM push event** with no polling, lets you watch live video, talk back over **SIP** from your browser, and unlock the door with one tap or by voice via **Yandex Station ("Alice, open")**. Installation takes two minutes via the **Home Assistant Marketplace**.
+
 <table>
   <tr>
-    <td align="center" width="50%">
-      <a href="https://gentslava.github.io/domru-elektronny-gorod/domru/"><img src="docs/assets/logos/domru.png" alt="Dom.ru (ER-Telecom, Umnyy Dom.ru app)" height="56" /></a><br/>
-      <sub><b>Dom.ru</b> · ER-Telecom · Umnyy Dom.ru</sub>
+    <td align="center">
+      <a href="https://gentslava.github.io/domru-elektronny-gorod/domru/"><img src="docs/assets/logos/domru.png" alt="Dom.ru (ER-Telecom)" height="96" /></a>&nbsp;&nbsp;&nbsp;<a href="https://play.google.com/store/apps/details?id=com.ertelecom.smarthome"><img src="https://play-lh.googleusercontent.com/dN4M3FlqpX9a_HacE8jx4QQpnYH8u869U6_SaTaCSY-oZFeI17Zw4ZNlpWxRbe4DxSM=w240-h480-rw" alt="Umnyy Dom.ru app" height="96" /></a><br/>
+      <sub><b>Dom.ru</b> · ER-Telecom · Umnyy&nbsp;Dom.ru</sub>
     </td>
-    <td align="center" width="50%">
-      <a href="https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/"><img src="docs/assets/logos/elektronny-gorod.png" alt="Elektronny Gorod (Novotelecom, My Home app)" height="56" /></a><br/>
-      <sub><b>Elektronny Gorod</b> · Novotelecom · My Home</sub>
+    <td align="center">
+      <a href="https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/"><img src="docs/assets/logos/elektronny-gorod.png" alt="Elektronny Gorod (Novotelecom)" height="96" /></a>&nbsp;&nbsp;&nbsp;<a href="https://play.google.com/store/apps/details?id=ru.inetra.intercom"><img src="https://play-lh.googleusercontent.com/eCp35NcuGq1V0igXhGrPE6tprf7wGg00dY6TuVvRrqRSiEMTS6yQePuWxEIx3G0EMJ0l=w240-h480-rw" alt="My Home app" height="96" /></a><br/>
+      <sub><b>Elektronny Gorod</b> · Novotelecom · My&nbsp;Home</sub>
     </td>
   </tr>
 </table>
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/features/intercom-two-way-audio/screenshots/en/wall-panel.png" alt="Intercom call screen card eg-intercom-call-card in Home Assistant" width="100%" />
-      <sub><b>Call screen card</b> — live video, audio, browser mic &amp; slide-to-open</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/features/mobile-app-parity/screenshots/en/history.png" alt="Answered and missed intercom call history card eg-event-history-card" width="100%" />
-      <sub><b>Event history card</b> — answered &amp; missed calls across all addresses</sub>
-    </td>
-  </tr>
-</table>
-
-> 🌐 **[Interactive demo & install wizard on the website](https://gentslava.github.io/domru-elektronny-gorod/)** (in Russian) — dedicated pages for **[Dom.ru](https://gentslava.github.io/domru-elektronny-gorod/domru/)** and **[Elektronny Gorod](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, walkthroughs of **[all 12 features](https://gentslava.github.io/domru-elektronny-gorod/features/)**, and **[17 ready-to-use scenarios](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)** with entity autofill.
+> 🌐 **[Interactive demo & install wizard on the website](https://gentslava.github.io/domru-elektronny-gorod/)** (RU) — **[Dom.ru](https://gentslava.github.io/domru-elektronny-gorod/domru/)**, **[Elektronny Gorod](https://gentslava.github.io/domru-elektronny-gorod/elektronny-gorod/)**, **[all features](https://gentslava.github.io/domru-elektronny-gorod/features/)**, and **[ready-to-use scenarios](https://gentslava.github.io/domru-elektronny-gorod/scenarios/)**.
 
 ---
 
@@ -51,14 +36,33 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 
 ### 🔔 Doorbell Calls & Two-Way Audio
 - **[Real-time doorbell events (FCM)](https://gentslava.github.io/domru-elektronny-gorod/features/ring-notifications/)** — incoming rings (`ring`) arrive within a second without polling, while call completion (`ended`) fires on answer, cancel, or timeout — ready for snapshot pushes with an "Open door" button, hallway lighting, or media pause.
-- **[Two-way intercom conversation (SIP)](https://gentslava.github.io/domru-elektronny-gorod/features/talk/)** — answer incoming calls with live guest video, speaker audio, browser microphone uplink (even over 4G), and the built-in `custom:eg-intercom-call-card` with slide-to-open protection.
+- **[Two-way intercom conversation (SIP)](https://gentslava.github.io/domru-elektronny-gorod/features/talk/)** — answer incoming calls with live guest video, speaker audio, browser microphone uplink (even over 4G), and a ready-to-use call screen card with slide-to-open protection.
 - **[Yandex Station & Alice](https://gentslava.github.io/domru-elektronny-gorod/features/alice/)** — pauses music, announces which door is ringing, plays a chime, and listens for voice unlock (during the call and 2 minutes after) or voice hangup.
-- **[Call history](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — `custom:eg-event-history-card` groups answered and missed calls by day and device and merges multiple addresses into one timeline.
 
-### 📹 Cameras & Archive
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/en/incoming.png" alt="Incoming intercom call in Home Assistant" width="100%"/></td>
+    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/en/active.png" alt="Active two-way intercom call" width="100%"/></td>
+    <td align="center" width="33%"><img src="docs/features/intercom-two-way-audio/screenshots/en/light-theme.png" alt="Call screen card in Home Assistant light theme" width="100%"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Incoming call</b><br/><sub>live video, slide-to-open door</sub></td>
+    <td align="center"><b>Active call</b><br/><sub>LIVE, timer, mic &amp; audio</sub></td>
+    <td align="center"><b>Light theme</b><br/><sub>responsive from phone to wall panel</sub></td>
+  </tr>
+</table>
+
+### 📹 Cameras, History & Archive
 - **[Intercom, yard & neighbouring-entrance cameras](https://gentslava.github.io/domru-elektronny-gorod/features/video/)** — instant last-frame previews and live streams for every camera on the contract; connecting **go2rtc** adds audio and reduces latency.
+- **[Call history](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — a dedicated history card groups answered and missed calls by day and device and merges multiple addresses into one timeline.
 - **[Camera archive in Media Browser](https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/)** — seekable motion-event clips directly inside Home Assistant's Media Browser (14 days for intercoms, 7 days for other cameras), including in-progress motion events from the beginning.
 - **[Persistent RTSP for Frigate & NVRs](https://gentslava.github.io/domru-elektronny-gorod/features/frigate/)** — opt-in stream publishing to an external go2rtc instance with automatic background refresh of expiring operator URLs every 28.5 minutes without dropping viewers.
+
+<p align="center">
+  <img src="docs/features/mobile-app-parity/screenshots/en/history.png" alt="Answered and missed intercom call history card" width="640" />
+  <br/>
+  <sub><b>Event history</b> — answered &amp; missed calls by day with device and multi-address filters</sub>
+</p>
 
 ### 🔓 Locks, Silence, Multi-Address & Guests
 - **[Door & gate unlocking](https://gentslava.github.io/domru-elektronny-gorod/features/unlock/)** — standard `lock` entities; unlocking during an incoming call also stops the ringing on the outdoor panel.
@@ -85,6 +89,8 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 ---
 
 ## Quick Installation
+
+> ⚠️ Requires **Home Assistant 2026.12.0+**. If upgrading from 4.x, check the breaking changes in [`docs/releases/5.0.0.md`](docs/releases/5.0.0.md) (in Russian).
 
 <p>
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=gentslava&repository=domru-elektronny-gorod&category=integration" target="_blank"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open repository in Home Assistant Marketplace" /></a>
@@ -122,11 +128,11 @@ Complete copy-paste YAML recipes live on the interactive website (with entity au
 
 | Scenario | What it does | Ready YAML |
 |---|---|---|
-| 🔔 **Snapshot push with "Open door" button** | Sends a Home Assistant Companion notification with a camera snapshot and unlock action button | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [Guide](docs/guides/en.md#example-2-push-with-a-camera-snapshot-and-an-open-door-button) |
-| 🗣️ **Yandex Station + voice unlock** | Pauses music, announces the door, plays a ringtone, and unlocks or hangs up by voice | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [Guide](docs/guides/en.md#example-3-yandex-station-announcement-ringtone-and-alice-open) |
-| 📱 **Auto-open call screen on a wall tablet** | Opens the `custom:eg-intercom-call-card` view on a tablet when someone rings | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
-| 🌙 **Scheduled nighttime Do Not Disturb** | Silences intercom rings overnight and re-enables them automatically in the morning | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
-| 💰 **Low-balance reminder** | Alerts when fewer than 3 days remain before blocking (or when balance drops below 100 ₽ in the guide) | [Website (RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [Guide](docs/guides/en.md#automation-example-balance) |
+| 🔔 **Snapshot push with "Open door" button** | Sends a Home Assistant Companion notification with a camera snapshot and unlock action button | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/push-with-camera/) · [Guide](docs/guides/en.md#example-2-push-with-a-camera-snapshot-and-an-open-door-button) |
+| 🗣️ **Yandex Station + voice unlock** | Pauses music, announces the door, plays a ringtone, and unlocks or hangs up by voice | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/yandex-station/) · [Guide](docs/guides/en.md#example-3-yandex-station-announcement-ringtone-and-alice-open) |
+| 📱 **Auto-open call screen on a wall tablet** | Opens the `custom:eg-intercom-call-card` view on a tablet when someone rings | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/tablet-call-screen/) · [Blueprints](docs/features/intercom-two-way-audio/call-screen-setup.md) |
+| 🌙 **Scheduled nighttime Do Not Disturb** | Silences intercom rings overnight and re-enables them automatically in the morning | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/night-dnd/) |
+| 💰 **Low-balance reminder** | Alerts when fewer than 3 days remain before blocking (or when balance drops below 100 ₽ in the guide) | [Website&nbsp;(RU)](https://gentslava.github.io/domru-elektronny-gorod/scenarios/days-to-block/) · [Guide](docs/guides/en.md#automation-example-balance) |
 
 <details>
 <summary><b>Minimal example: triggering on an incoming doorbell call</b></summary>
