@@ -95,8 +95,8 @@ Home Assistant **custom integration** «Дом.ру и Электронный г
 Развёрнут **Full AIDD**: canonical `.agents/*` + thin Claude/Codex/Cursor/Copilot adapters + `docs/` + ADR + templates + runbooks. Подробности — в [`index.md`](index.md).
 
 ```
-AGENTS.md / conventions.md / workflow.md              ← корневые контракты
-.agents/                                              ← canonical roles/rules/commands/hooks
+AGENTS.md / CONTRIBUTING.md / conventions.md / workflow.md  ← корневые контракты
+.agents/                                                    ← canonical roles/rules/commands/hooks
 .claude/ .codex/ .cursor/                             ← tool-specific adapters
 docs/
 ├── index.md                       ← точка входа
@@ -115,7 +115,7 @@ docs/
 - Если задача — **исправить security**: [`audit/security.md`](audit/security.md).
 - Если задача — **добавить тесты**: [`testing/strategy.md`](testing/strategy.md).
 - Если задача — **планировать**: [`roadmap.md`](roadmap.md).
-- Если задача — **внести вклад через AI**: [`aidd/contributing.md`](aidd/contributing.md).
+- Если задача — **внести вклад (issue / PR)**: [`../CONTRIBUTING.md`](../CONTRIBUTING.md) (через AI-агента — [`aidd/contributing.md`](aidd/contributing.md)).
 
 ## Next reading
 

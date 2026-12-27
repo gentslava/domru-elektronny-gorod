@@ -14,6 +14,8 @@ Complete reference covering installation, setup parameters, go2rtc and external 
   - [Configuration and setup fields](#configuration-and-setup-fields)
   - [go2rtc parameters](#go2rtc-parameters)
 - [Detailed capabilities and entity types](#detailed-capabilities-and-entity-types)
+- [Supported operators and devices](#supported-operators-and-devices)
+- [Data updates](#data-updates)
 - [Camera connection via go2rtc](#camera-connection-via-go2rtc)
   - [How to connect](#how-to-connect)
   - [External RTSP in the 4.0 line](#external-rtsp-in-the-40-line)
@@ -27,6 +29,8 @@ Complete reference covering installation, setup parameters, go2rtc and external 
 - [Camera archive in the media browser](#camera-archive-in-the-media-browser)
 - [Home invitation](#home-invitation)
 - [Temporary access by link](#temporary-access-by-link)
+- [Emergency intercom code](#emergency-intercom-code)
+- [Known limitations](#known-limitations)
 - [Removal](#removal)
 - [Release highlights](#release-highlights)
   - [What's new in 5.0.0](#whats-new-in-500)
@@ -122,6 +126,42 @@ Entity types created: `camera` (regular and active-call video), `lock` (open the
 > the easiest option is to install
 > [WebRTC Camera](https://github.com/AlexxIT/WebRTC) through the Marketplace: the component
 > downloads and runs go2rtc inside Home Assistant automatically.
+
+## Supported operators and devices
+
+### Operators and mobile apps
+
+The integration connects through the `myhome.proptech.ru` cloud API and supports both operators side by side in a single Home Assistant instance (with any number of contracts and addresses):
+
+| Operator | Mobile app | Emulated app profile |
+|---|---|---|
+| **Dom.ru** (ER-Telecom) | **Umnyy Dom.ru** (`com.ertelecom.smarthome`) | Umnyy Dom.ru |
+| **Elektronny Gorod** (Novotelecom) | **My Home** (`ru.inetra.intercom`) | My Home |
+
+### Supported device classes
+
+- **Intercom panels:** live camera (`camera`), door lock (`lock`), real-time doorbell call event (`event`, device class `doorbell`), call phase sensor (`sensor`), answered/missed call history (`event`), and two-way SIP audio.
+- **Cameras:** intercom cameras, place/personal cameras (when returned by the operator), yard/courtyard/public cameras, lift cameras, and neighbouring-entrance cameras (for neighbouring-entrance cameras, entities are created only when the operator allows video playback and the required tariff/service is active).
+- **Entrance doors, gates, and barriers:** standard `lock` entities for real-time unlocking; unlocking during an incoming call also stops ringing on the outdoor panel.
+- **Contract telemetry and Do Not Disturb:** contract balance (`sensor`), days until blocking (`sensor`), account blocked status (`binary_sensor`), and Do Not Disturb switches (`switch`) for intercom and management-company calls.
+
+### Not supported
+
+- **Private personal indoor cameras** returned by the operator are created as live `camera` entities, but are excluded from the Media Browser archive, and personal camera settings (sensitivity, volume, PTZ, recording) are not supported.
+- **Neighbouring-entrance cameras** without active operator video playback permission or tariff eligibility in the mobile app are skipped.
+
+## Data updates
+
+The integration combines scheduled cloud polling, instant push events, and on-demand requests:
+
+- **Cloud polling every 5 minutes (`DataUpdateCoordinator`):** refreshes the account snapshot per config entry — places/addresses, cameras (intercom, place/personal, public, and neighbouring-entrance, including newly added cameras without reloading the integration), locks, Do Not Disturb switches, and balance/finance (contract balance, days until blocking, blocked status). Visibility synchronization (`hidden_by`) for existing entities runs on config entry setup and reload only, not on every 5-minute poll.
+- **Real-time incoming doorbell calls (FCM push + local end timer):** incoming `ring` events arrive via Firebase Cloud Messaging in under a second without polling. `ended` arrives via push when the call is answered on another device, whereas on panel hangup or answer timeout Home Assistant emits `ended` locally using `call_invalidated` from the push payload or a ~35-second fallback timer. FCM runs under graceful degradation: transient disconnects or rejected push binding retry in the background, and a persistent Repair issue is created when FCM degrades and opens the circuit breaker; regular polling for cameras, locks, DND, and balance continues unaffected.
+- **On-demand / lazy operations:**
+  - **Live camera stream URLs and snapshots:** expiring operator URLs are fetched lazily when a camera stream or snapshot is requested. When go2rtc external RTSP publishing is enabled, streams are refreshed in the background every **28 minutes 30 seconds** without dropping active viewers.
+  - **SIP two-way audio (register-on-ring):** SIP credentials and registration are performed only when an incoming call arrives rather than maintaining a permanent idle registration.
+  - **Durable call and motion history:** answered and missed calls are polled on a separate 5-minute schedule with restart-safe deduplication; per-camera motion history event entities are **disabled by default** and make zero API requests until you explicitly enable the motion history entity for a camera. Older pages in the history card load on demand over WebSocket.
+  - **Archive clips (Media Source):** day/event listings, on-demand MP4 rendering, and HLS remuxing for in-progress motion events run only when you browse or play clips in Media Browser.
+  - **Emergency intercom code:** cached via `RestoreSensor` for up to 7 days without 5-minute background polling, and refreshed on demand via `elektronny_gorod.get_temporal_code` or `homeassistant.update_entity`.
 
 ## Camera connection via go2rtc
 
@@ -760,6 +800,16 @@ The action response contains `code` (the keypad digits), `type` (`string | null`
 - **Long-lived, not single-use.** Despite the operator endpoint name (`temporal-codes`), the code remains valid for months and physically unlocks the building entrance. Do not share it with strangers or display it on public dashboards.
 - **Permissions.** Because all household members see the emergency code in the operator app, `get_temporal_code` is not administrator-only: it is available to household users who have `POLICY_CONTROL` on the selected lock (granted by default to standard HA users) and to automations. Users without lock control permission (e.g. `read-only`) are rejected with `Unauthorized`.
 - **Privacy.** The integration never writes the code into its logs or diagnostics export (`diagnostics.py`). The sensor state itself is stored in Home Assistant (`RestoreSensor` / Recorder); capturing the action response in `response_variable` stores it in HA traces, and enabling `websocket_api: debug` logging records Developer Tools responses in `home-assistant.log`.
+
+## Known limitations
+
+- **Unofficial mobile app API:** the integration relies on the reverse-engineered `myhome.proptech.ru` API used by the Umnyy Dom.ru and My Home apps and is not affiliated with Dom.ru (ER-Telecom) or Novotelecom. Upstream operator changes may temporarily affect individual features.
+- **Archive & clip proxy memory estimate (~0.5 GiB RAM):** each buffer is capped individually, but limits add up under concurrent archive playback — up to 4 active HLS remux sessions × 64 MiB + 2 MiB pipe + 128 MiB clip cache + up to 2 × 32 MiB in-flight clip downloads (roughly ~0.5 GiB under these concurrency assumptions). This is an estimate rather than a strict upper bound, because slow clip responses can retain additional memory after cache eviction; keep this in mind on low-RAM hosts such as Raspberry Pi boards with 1–2 GiB RAM.
+- **Archive scope and retention:** Media Browser provides motion-event clips only (**14 days** for intercoms, **7 days** for other cameras). Continuous timeline scrubbing, event thumbnails, and private personal indoor cameras are not supported.
+- **Two-way audio & browser requirements:** browser microphone uplink requires opening Home Assistant over **HTTPS** (or `localhost`). Guest video+audio via `camera.intercom_call` requires **go2rtc** enabled in the integration options; without go2rtc, camera streams have no audio and `camera.intercom_call` is not created.
+- **Home invites & temporary access:** `create_temporary_access` requires the operator's `TEMP_PASS` ("Temporary access") service provisioned on the address. All home-invite and temporary-access actions are intentionally restricted to Home Assistant administrators.
+- **FCM push channel:** real-time doorbell notifications rely on private Google FCM client APIs (`firebase-messaging`); if FCM degrades and opens the circuit breaker, a persistent Repair issue is created while cameras, locks, balance, and history continue working. Transient disconnects or rejected push binding retry in the background without immediately raising a Repair issue.
+- **go2rtc stream cleanup on removal:** removing an entry does not delete `eg_<camera_id>` entries from a user-managed `go2rtc.yaml`.
 
 ## Removal
 

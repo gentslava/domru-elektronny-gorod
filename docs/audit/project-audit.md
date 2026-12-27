@@ -277,6 +277,7 @@ Quality gates:
 
 ### A-36. CONTRIBUTING.md отсутствует
 
+- **Status:** 🟡 **REMEDIATION-IN-REVIEW** — корневой [`CONTRIBUTING.md`](../../CONTRIBUTING.md) создан в ветке `gentslava/docs-gold-iqs-contributing` (bug/PR workflow, dev setup, `eg_pytest`/frontend/website проверки, security hooks, ссылки на `docs/aidd/contributing.md` и `AGENTS.md`); ожидает review и merge в `master`.
 - **Recommended fix:** создать (минимально — ссылка на `docs/aidd/contributing.md` + dev setup).
 
 ### A-37. `parallel_updates` не задан
@@ -1564,7 +1565,7 @@ Quality gates:
 
 ### A-145. Худший бюджет памяти архива и прокси клипов — около 0,5 GiB
 
-- **Status:** 🔴 **OPEN** — известное ограничение, записано в [`ha-compatibility.md`](../architecture/ha-compatibility.md#ограничения-ресурсов-архива); найдено `code-reviewer` (камеры/архив), пред-релизное ревью 2026-11-30.
+- **Status:** 🔴 **OPEN** — известное ограничение, записано в [`ha-compatibility.md`](../architecture/ha-compatibility.md#ограничения-ресурсов-архива) и задокументировано для пользователей в [`docs/guides/ru.md`](../guides/ru.md#известные-ограничения), [`docs/guides/en.md`](../guides/en.md#known-limitations) и [`README*.md`](../../README.md) (ветка `gentslava/docs-gold-iqs-contributing`, ожидает review/merge); решение об общем лимите памяти в коде остаётся открытым. Найдено `code-reviewer` (камеры/архив), пред-релизное ревью 2026-11-30.
 - **Severity:** **P3** — каждый лимит ограничен, но вместе они складываются.
 - **Area:** `archive_hls.py` (`_MAX_ACTIVE_SESSIONS`, `_MAX_SESSION_BYTES`, `_PIPE_MAX_BYTES`), `clip_proxy.py` (`_CACHE_MAX_BYTES`, `_CLIP_MAX_BYTES`, `_MAX_CONCURRENT_DOWNLOADS`).
 - **Evidence:** до 4 архивных сессий по 64 MiB буфера плюс 2 MiB pipe, кэш клипов до 128 MiB и до двух загрузок по 32 MiB в полёте — в худшем случае около 0,5 GiB резидентной памяти. Для HA на Raspberry Pi с 1–2 GiB это заметно.
