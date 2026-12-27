@@ -171,7 +171,7 @@ elektronny-gorod/
 
 | Файл | Назначение | Evidence |
 |---|---|---|
-| [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) | ConfigFlow v3: user → (password \| contract → sms) → go2rtc_menu → CREATE_ENTRY; native `reauth` (A-25) и `reconfigure` (A-26, в ревью) с сериализацией и проверкой активного шага (S-40). Optional credentials + default-off external RTSP flags. | — |
+| [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) | ConfigFlow v3: user → (password \| contract → sms) → go2rtc_menu → CREATE_ENTRY; native `reauth` (A-25) и `reconfigure` (A-26) с сериализацией и проверкой активного шага (S-40). Optional credentials + default-off external RTSP flags. | — |
 | [`config_flow_helpers.py`](../../custom_components/elektronny_gorod/config_flow_helpers.py) | Чистые хелперы config/options flow: `verify_target_subscriber` (S-31, `dd6e3fb0`), `apply_contract_account`, `legacy_ua_account_id`, `valid_subscriber`, схемы и `build_go2rtc_data` (потребители: `config_flow.py`, `tests/test_reconfigure_flow.py`) | — |
 | [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) | OptionsFlow: go2rtc, credentials, `go2rtc_keep_warm` + dependent `go2rtc_keep_warm_hidden` | `OptionsFlowHandler.async_step_init` |
 

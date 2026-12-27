@@ -97,7 +97,7 @@ Quality gates:
 - [x] **CI-1** ✅ Создан `.github/workflows/python-tests.yaml` с matrix по двум HA-версиям (min 2024.10.4 + current 2026.5.4), pip-cache и coverage artifact.
 - [x] **A-34** ✅ slice 3c — `quality_scale: "bronze"`, `integration_type: "hub"` в `manifest.json`.
 - [x] **A-35** ✅ `CHANGELOG.md` ведётся и подготовлен к 4.0.0.
-- [ ] **A-36** Создать `CONTRIBUTING.md` со ссылкой на `aidd/contributing.md`.
+- [x] **A-36** ✅ Создан корневой `CONTRIBUTING.md` со ссылкой на `docs/aidd/contributing.md` и `AGENTS.md` (PR #161 `1139d8fe`).
 - [x] **A-27..A-29** ✅ README links/install path и badge минимальной HA синхронизированы.
 - [x] **ADR-0002** ✅ CoordinatorEntity + update_interval — `accepted`.
 - [x] **ADR-0004** Стратегия редакции применяется в логах и diagnostics.
@@ -120,7 +120,7 @@ Quality gates:
 - [x] **A-15** Решить судьбу `fake_timer_lock` в `lock.py` — либо удалить, либо переписать `lock` → `button`. Требует ADR-0005. **WON'T FIX** (решение владельца 2026-09-05): `lock` точнее отражает суть замка домофона, чем `button`.
 - [ ] **A-22** (остаток) Поведение при 401: pre-auth Bearer-omission уже сделан (PR #35); осталось — подтвердить, когда приложение вызывает refresh (HAR со сценарием истечения или код приложения; живая проба уточняет контракт и ротирует токены), затем реализовать `/auth/.../refresh` **точно как в приложении** (см. [ADR-0006](decisions/0006-mirror-app-behavior.md)). До подтверждения — текущее поведение (`ConfigEntryAuthFailed` → native reauth в UI).
 - [x] **A-25** Native reauth flow (`async_step_reauth_confirm`) — сделано в [A-108](audit/project-audit.md): триггер 401 в PR #93, шаги reauth — коммитом `718452e`.
-- [ ] **A-26** Reconfigure flow (`async_step_reconfigure`).
+- [x] **A-26** ✅ Native reconfigure flow (`async_step_reconfigure`, S-14/S-31/S-40, A-148 — PR #164 `3402d2b3`).
 - [x] **A-37** `PARALLEL_UPDATES` задан во всех шести платформах: `1` у `lock`/`switch` (там есть действия), `0` у остальных — PR #96.
 - [x] **A-38** `log-when-unavailable` — жалоба по фронту с гранулярностью «вид данных + место», девять фронтов; PR #96, [A-112](audit/project-audit.md).
 - [ ] Repairs flow для edge-cases (заблокированный аккаунт, истёкший договор).

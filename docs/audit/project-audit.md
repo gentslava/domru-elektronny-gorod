@@ -1,4 +1,4 @@
-Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-27 (A-26 REMEDIATION-IN-REVIEW на `gentslava/feat-reconfigure-flow`; 2026-12-20: post-merge reconciliation on `master` `645ecc7a`: PR #131 `e2b51e20` A-156 + A-93 Дом.ру, PR #146 `d42bec1e` A-166, PR #149 `7347b446` A-19/A-20/A-21/A-141/S-34/S-39, PR #150 `b52751f2` A-142, PR #151 `19a5f3fc` A-144/A-146, PR #152 `645ecc7a` A-143/S-17/S-18 — all RESOLVED in master; A-163 and A-165 resolved after merge of PRs #139 and #142, physical intercom microphone check confirmed; 2026-12-09: post-merge reconciliation: A-160 resolved — PR #137 merged as `82c5be6`, live calls 2026-12-09; A-161 and A-162 resolved — PR #138 squash `283b180`, owner acceptance on Wi‑Fi and mobile 2026-12-09; A-158 resolved without integration code — owner TURN verified from LTE, user note in call-card-install.md; A-164 opened: guest-audio player drops frames at the 250 ms lead cap on mobile; 2026-12-07: 5.1 scope: A-155 + A-154 after Labs exit; A-150 resolved; PR #128 merged as `13b94f7`; release 5.0.0: PR #122 merged as `0348020`, PR #126 merged as `707bad5`, PR #118 merged as `214ab9f`, PR #115 merged as `3b90d4f`)
+Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-27 (post-merge reconciliation on `master` `3402d2b3`: PR #161 `1139d8fe` A-36 `CONTRIBUTING.md` + Gold IQS docs + A-145 documented; PR #162 `33720dc7` Gold IQS `exception-translations`; PR #164 `3402d2b3` A-26 native reconfigure flow — A-26 and A-36 RESOLVED in `master`; 2026-12-20: post-merge reconciliation on `master` `645ecc7a`: PR #131 `e2b51e20` A-156 + A-93 Дом.ру, PR #146 `d42bec1e` A-166, PR #149 `7347b446` A-19/A-20/A-21/A-141/S-34/S-39, PR #150 `b52751f2` A-142, PR #151 `19a5f3fc` A-144/A-146, PR #152 `645ecc7a` A-143/S-17/S-18 — all RESOLVED in master; A-163 and A-165 resolved after merge of PRs #139 and #142, physical intercom microphone check confirmed; 2026-12-09: post-merge reconciliation: A-160 resolved — PR #137 merged as `82c5be6`, live calls 2026-12-09; A-161 and A-162 resolved — PR #138 squash `283b180`, owner acceptance on Wi‑Fi and mobile 2026-12-09; A-158 resolved without integration code — owner TURN verified from LTE, user note in call-card-install.md; A-164 opened: guest-audio player drops frames at the 250 ms lead cap on mobile; 2026-12-07: 5.1 scope: A-155 + A-154 after Labs exit; A-150 resolved; PR #128 merged as `13b94f7`; release 5.0.0: PR #122 merged as `0348020`, PR #126 merged as `707bad5`, PR #118 merged as `214ab9f`, PR #115 merged as `3b90d4f`)
 
 Source files:
 - `custom_components/elektronny_gorod/**`
@@ -230,7 +230,7 @@ Quality gates:
 
 ### A-26. Reconfigure flow отсутствует
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** — `async_step_reconfigure` реализован на ветке `gentslava/feat-reconfigure-flow` (SMS 307/multi-contract, пароль и токен; восстановление устройства и pre-A-156 бренда S-14/A-156; проверка аккаунта с fallback на `user_agent.account_id` и fail-closed `wrong_account` для без-ID legacy S-31; сериализация конкурирующих отправок и неизменяемая привязка учётных данных S-40; сохранение go2rtc/FCM/`visibility_migration_v2` и одна перезагрузка включая name-only с активным go2rtc через `RECONFIGURE_RELOAD_DATA` без предупреждения об update listener A-148; переводы `config.step.reconfigure` и центральный `reconfigure_successful` через `homeassistant`; тесты в `tests/test_reconfigure_flow.py`). Обязательные ревью и merge в `master` ещё не завершены.
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #164](https://github.com/gentslava/domru-elektronny-gorod/pull/164) (merge `3402d2b3`): `async_step_reconfigure` (SMS 307/multi-contract, пароль и токен; восстановление устройства и pre-A-156 бренда S-14/A-156; проверка сырого профиля против `account_id`/`subscriber_id` с fallback на `user_agent.account_id` и fail-closed `wrong_account` для без-ID legacy и чужих гостей S-31; сериализация конкурирующих отправок, проверка активного шага и неизменяемая привязка учётных данных S-40; сохранение go2rtc/FCM/`visibility_migration_v2` и ровно одна перезагрузка включая name-only с активным go2rtc через `RECONFIGURE_RELOAD_DATA` без предупреждения об update listener A-148; переводы `config.step.reconfigure` и центральный `reconfigure_successful` через `homeassistant`; тесты в `tests/test_reconfigure_flow.py`).
 - **Area:** HA-compat / IQS Gold
 - **Recommended fix:** добавить `async_step_reconfigure`.
 
@@ -278,7 +278,7 @@ Quality gates:
 
 ### A-36. CONTRIBUTING.md отсутствует
 
-- **Status:** 🟡 **REMEDIATION-IN-REVIEW** — корневой [`CONTRIBUTING.md`](../../CONTRIBUTING.md) создан в ветке `gentslava/docs-gold-iqs-contributing` (bug/PR workflow, dev setup, `eg_pytest`/frontend/website проверки, security hooks, ссылки на `docs/aidd/contributing.md` и `AGENTS.md`); ожидает review и merge в `master`.
+- **Status:** ✅ **RESOLVED** — в `master` через [PR #161](https://github.com/gentslava/domru-elektronny-gorod/pull/161) (merge `1139d8fe`): создан корневой [`CONTRIBUTING.md`](../../CONTRIBUTING.md) (bug/PR workflow, dev setup, `eg_pytest`/frontend/website проверки, security hooks, ссылки на `docs/aidd/contributing.md` и `AGENTS.md`).
 - **Recommended fix:** создать (минимально — ссылка на `docs/aidd/contributing.md` + dev setup).
 
 ### A-37. `parallel_updates` не задан
@@ -1566,7 +1566,7 @@ Quality gates:
 
 ### A-145. Худший бюджет памяти архива и прокси клипов — около 0,5 GiB
 
-- **Status:** 🔴 **OPEN** — известное ограничение, записано в [`ha-compatibility.md`](../architecture/ha-compatibility.md#ограничения-ресурсов-архива) и задокументировано для пользователей в [`docs/guides/ru.md`](../guides/ru.md#известные-ограничения), [`docs/guides/en.md`](../guides/en.md#known-limitations) и [`README*.md`](../../README.md) (ветка `gentslava/docs-gold-iqs-contributing`, ожидает review/merge); решение об общем лимите памяти в коде остаётся открытым. Найдено `code-reviewer` (камеры/архив), пред-релизное ревью 2026-11-30.
+- **Status:** 🔴 **OPEN** — известное ограничение, записано в [`ha-compatibility.md`](../architecture/ha-compatibility.md#ограничения-ресурсов-архива) и задокументировано для пользователей в [`docs/guides/ru.md`](../guides/ru.md#известные-ограничения), [`docs/guides/en.md`](../guides/en.md#known-limitations) и [`README*.md`](../../README.md) ([PR #161](https://github.com/gentslava/domru-elektronny-gorod/pull/161), merge `1139d8fe`); решение об общем лимите памяти в коде остаётся открытым. Найдено `code-reviewer` (камеры/архив), пред-релизное ревью 2026-11-30.
 - **Severity:** **P3** — каждый лимит ограничен, но вместе они складываются.
 - **Area:** `archive_hls.py` (`_MAX_ACTIVE_SESSIONS`, `_MAX_SESSION_BYTES`, `_PIPE_MAX_BYTES`), `clip_proxy.py` (`_CACHE_MAX_BYTES`, `_CLIP_MAX_BYTES`, `_MAX_CONCURRENT_DOWNLOADS`).
 - **Evidence:** до 4 архивных сессий по 64 MiB буфера плюс 2 MiB pipe, кэш клипов до 128 MiB и до двух загрузок по 32 MiB в полёте — в худшем случае около 0,5 GiB резидентной памяти. Для HA на Raspberry Pi с 1–2 GiB это заметно.
@@ -1862,7 +1862,7 @@ Quality gates:
 | A-06, A-07 | Итерация 1-2 (test infra доехала с Bronze polish) |
 | A-08..A-14, A-16..A-21, A-23, A-24, A-44, A-55 | Итерация 2 (Bronze IQS — shipped в 3.1.0) |
 | A-60 | Итерация 2 (visibility migration v2 — shipped в 3.1.0) |
-| A-15, A-22 (остаток), ✅ A-25, A-26, A-37, A-38, A-48, A-51, A-52 | Итерация 3 |
+| A-15, A-22 (остаток), ✅ A-25, ✅ A-26 (PR #164 `3402d2b3`), A-37, A-38, A-48, A-51, A-52 | Итерация 3 |
 | ✅ A-56 + ✅ A-57 + ✅ A-61; A-59/A-62 + REST-history remainder A-58 | Итерация 3 (Silver feature gaps) |
 | 🟡 A-63 (Won't fix — incompatible с HA Stream lifecycle) + ✅ A-64 (PR #43) + ✅ A-65 (PR #49) + ✅ A-66 (PR #46) | Итерация 3 (Silver — runtime polish из реальных логов 2026-05-26) |
 | A-67 (P2 cold-start warmup, TBD) + ✅ A-68 (PR #51 — dedup concurrent stream_source) | Итерация 3 (новые findings из лога 2026-05-27, отдельные PR) |
@@ -1879,7 +1879,7 @@ Quality gates:
 | ✅ A-93 (home invitation response action: NTK PR #100, Дом.ру PR #131 `e2b51e20`) | mobile-app parity |
 | A-94 | mobile-app parity: access keys (enabled-account evidence gate: HAR or live probe, else static-only) |
 | A-95 | mobile-app parity: private-camera settings (hardware evidence gate: HAR or live probe, else static-only; enums only observed) |
-| A-27..A-36, A-39..A-41, A-53 | по мере touch / документирование |
+| A-27..A-35, ✅ A-36 (PR #161 `1139d8fe`), A-39..A-41, A-53 | по мере touch / документирование |
 | A-42, A-46 | информация (не задача) |
 | ✅ A-55, ✅ A-128..A-140, ✅ A-147..A-149 (PR #115); ✅ A-141 (PR #149); ✅ A-142 (PR #150); ✅ A-143 (PR #152); ✅ A-144, ✅ A-146 (PR #151); 🔴 A-145 | доводка перед 5.0 ([план](../plans/2026-11-30-pre-5.0-hardening.md)) и пострелизное закрытие; открытым остался только A-145 (бюджет памяти архива) |
 | ✅ A-150, ✅ A-140 (slices A и B, PR #122) | подъём минимальной HA до 2026.12.0 в 5.0 отдельным PR ([roadmap](../roadmap.md), [план](../plans/2026-11-30-ha-2026-12-minimum.md)) |
