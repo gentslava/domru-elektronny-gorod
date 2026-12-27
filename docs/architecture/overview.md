@@ -484,7 +484,7 @@ const ← user_agent ← helpers (только utils)
 const ← _logging ← http
 const + http + user_agent ← api
 const + api + helpers + user_agent ← coordinator
-const + (api в config_flow) ← config_flow
+const + (api в config_flow) + config_flow_helpers ← config_flow
 const ← entity_migration
 const + coordinator + entity_migration ← camera/lock/sensor/switch
 const + go2rtc + coordinator ← stream_manager ← camera/sensor/__init__
@@ -495,7 +495,7 @@ const + go2rtc ← config_flow
 
 ## Большие файлы / god objects
 
-- [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) — на грани, но допустимо (все steps в одном flow). Native reauth выделен (`async_step_reauth_confirm`, A-25); reconfigure — нет (A-26).
+- [`config_flow.py`](../../custom_components/elektronny_gorod/config_flow.py) + [`config_flow_helpers.py`](../../custom_components/elektronny_gorod/config_flow_helpers.py) — все шаги входа (token/password/SMS), native reauth (`async_step_reauth_confirm`, A-25), native reconfigure (`async_step_reconfigure`, A-26, в ревью на `gentslava/feat-reconfigure-flow`) и OptionsFlow; чистые проверки идентичности, схем и go2rtc-данных вынесены в `config_flow_helpers.py`.
 - [`coordinator.py`](../../custom_components/elektronny_gorod/coordinator.py) — после slice 3a/3b чище: `_async_update_data` + per-place collectors + on-demand actions; legacy shim-методы удалены.
 - [`api.py`](../../custom_components/elektronny_gorod/api.py) — 11+ endpoints, продолжает расти (DND, screens). На грани readable; разделение по subscriber/intercom/payments/notifications — кандидат на slice (A-19 + общая модульность).
 

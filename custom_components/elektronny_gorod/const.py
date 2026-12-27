@@ -49,6 +49,10 @@ GO2RTC_RTSP_PORT = 8554
 # entry.runtime_data, whose public shape remains the coordinator.
 STREAM_MANAGER_DATA: Final = f"{DOMAIN}_stream_managers"
 
+# Entry IDs whose next `async_update_options` callback came from reconfigure
+# and must reload once even when credentials are unchanged and go2rtc is active.
+RECONFIGURE_RELOAD_DATA: Final = f"{DOMAIN}_reconfigure_reload"
+
 CONF_OPERATOR_ID: Final = "operator_id"
 CONF_ACCOUNT_ID: Final = "account_id"
 CONF_SUBSCRIBER_ID: Final = "subscriber_id"
