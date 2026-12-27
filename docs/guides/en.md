@@ -716,18 +716,21 @@ response_variable: invite
 
 Unlike a home invitation (permanent membership), this is **one-off access** to selected doors with a lifetime: whoever accepts the link opens the chosen objects until it expires. Three actions:
 
-- `elektronny_gorod.create_temporary_access` — pick an address, a lifetime and, optionally, specific objects; returns a link with text.
-- `elektronny_gorod.list_temporary_access` — see issued links (id, status, expiry, objects) and the address objects with their ids — that is where `access_control_ids` values come from. The link itself is not shown in the list.
+- `elektronny_gorod.create_temporary_access` — pick an address, a lifetime (from the `1 / 4 / 12 / 24 h` dropdown or custom seconds) and, optionally, specific locks (`entity_id`); returns a link with text.
+- `elektronny_gorod.list_temporary_access` — see issued links (id, status, expiry, objects) and the address objects with their ids. The link itself is not shown in the list.
 - `elektronny_gorod.revoke_temporary_access` — revoke a link by id; the integration confirms access is closed.
 
 ```yaml
 action: elektronny_gorod.create_temporary_access
 data:
   device_id: <place device>
-  ttl: 3600                 # lifetime in seconds: 3600 / 14400 / 43200 / 86400 (1/4/12/24 h)
-  # access_control_ids: [11, 22]   # optional; without it — every available object
+  ttl: "3600"                 # 3600 / 14400 / 43200 / 86400 (1/4/12/24 h)
+  # entity_id:                # optional; without it — every available object of the address
+  #   - lock.YOUR_INTERCOM
 response_variable: pass
 ```
+
+For YAML backwards compatibility, numeric `access_control_ids: [11, 22]` is also accepted (cannot be combined with `entity_id`).
 
 Then `{{ pass.message }}` can be forwarded to the guest and `{{ pass.expires_at }}` shows the expiry.
 

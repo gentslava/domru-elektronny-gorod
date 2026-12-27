@@ -33,16 +33,25 @@ create_temporary_access:
               model: Place
     ttl:
       required: true
+      default: "3600"
       selector:
-        number:
-          min: 3600
-          max: 86400
-          unit_of_measurement: s
-          mode: box
-    access_control_ids:
+        select:
+          options:
+            - "3600"
+            - "14400"
+            - "43200"
+            - "86400"
+          custom_value: true
+          mode: dropdown
+          translation_key: temp_access_ttl
+    entity_id:
       required: false
       selector:
-        object:
+        entity:
+          multiple: true
+          filter:
+            - integration: elektronny_gorod
+              domain: lock
 
 list_temporary_access:
   fields:

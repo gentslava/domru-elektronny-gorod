@@ -8,7 +8,7 @@ import probatio as vol
 from aiohttp import ClientError
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_DEVICE_ID
+from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, Platform
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -20,11 +20,16 @@ from homeassistant.exceptions import (
     ServiceValidationError,
     Unauthorized,
 )
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    entity_registry as er,
+)
 
 from .const import DOMAIN, SIP_DATA as _SIP_DATA
 from .coordinator import ElektronnyGorodConfigEntry
 from .device import device_place_id
+from .entity_migration import lock_unique_id
 from .http import error_status
 from .sip.call_controller import DoorbellCallController
 from .temporal_code import (
@@ -214,6 +219,59 @@ async def _run_temp_access(coro: Awaitable[_T]) -> _T:
         raise _temp_access_error(err) from err
 
 
+def _lock_index_for_place(
+    entry: ElektronnyGorodConfigEntry, place_id: str
+) -> dict[str, int]:
+    """Сопоставить `unique_id` замков выбранного адреса с числовым `access_control_id`."""
+    result: dict[str, int] = {}
+    for lk in (entry.runtime_data.data or {}).get("locks") or []:
+        lk_place_id = lk.get("place_id")
+        ac_id = lk.get("access_control_id")
+        if lk_place_id is None or ac_id is None or str(lk_place_id) != place_id:
+            continue
+        try:
+            numeric_ac_id = int(ac_id)
+        except (TypeError, ValueError):
+            continue
+        entrance_id = lk.get("entrance_id")
+        uid = lock_unique_id(
+            str(lk_place_id),
+            str(ac_id),
+            str(entrance_id) if entrance_id else None,
+        )
+        result[uid] = numeric_ac_id
+    return result
+
+
+def _resolve_temp_access_entity_ids(
+    hass: HomeAssistant,
+    entry: ElektronnyGorodConfigEntry,
+    place_id: str,
+    entity_ids: list[str],
+) -> list[int]:
+    """Преобразовать выбранные `lock.*` адреса в уникальные `access_control_id`."""
+    registry = er.async_get(hass)
+    by_uid = _lock_index_for_place(entry, place_id)
+    resolved: list[int] = []
+    for entity_id in entity_ids:
+        ent_entry = registry.async_get(entity_id)
+        if (
+            ent_entry is None
+            or ent_entry.platform != DOMAIN
+            or ent_entry.domain != Platform.LOCK
+            or ent_entry.config_entry_id != entry.entry_id
+            or ent_entry.unique_id not in by_uid
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="temp_access_bad_control",
+            )
+        ac_id = by_uid[ent_entry.unique_id]
+        if ac_id not in resolved:
+            resolved.append(ac_id)
+    return resolved
+
+
 def _resolve_temp_access_ids(
     controls: list[dict[str, Any]],
     requested: Any,
@@ -280,6 +338,18 @@ async def _service_create_temporary_access(
     entry, place_id = await _require_admin_place_entry(hass, call)
     api = entry.runtime_data.api
     ttl = int(call.data[ATTR_TTL])
+    entity_ids = call.data.get(ATTR_ENTITY_ID) or []
+    raw_ids = call.data.get(ATTR_ACCESS_CONTROL_IDS) or []
+    if entity_ids and raw_ids:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="temp_access_conflicting_targets",
+        )
+    requested_ids = (
+        _resolve_temp_access_entity_ids(hass, entry, place_id, entity_ids)
+        if entity_ids
+        else raw_ids
+    )
 
     allowed_ttls = await _run_temp_access(api.query_temp_access_ttls(place_id))
     controls = await _run_temp_access(api.query_temp_access_controls(place_id))
@@ -293,7 +363,7 @@ async def _service_create_temporary_access(
             },
         )
 
-    ids = _resolve_temp_access_ids(controls, call.data.get(ATTR_ACCESS_CONTROL_IDS))
+    ids = _resolve_temp_access_ids(controls, requested_ids)
     created = await _run_temp_access(api.create_temp_pass(place_id, ttl, ids))
 
     message = created.get("sharedLinkMessage")
@@ -379,8 +449,9 @@ def _register_temp_access_services(hass: HomeAssistant) -> None:
             {
                 vol.Required(ATTR_DEVICE_ID): cv.string,
                 vol.Required(ATTR_TTL): vol.Coerce(int),
-                # Форма действия шлёт `null` для пустого поля и скаляр для
-                # одного объекта: ensure_list сводит оба к списку.
+                vol.Optional(ATTR_ENTITY_ID): vol.Any(None, cv.entity_ids),
+                # Обратная совместимость для YAML: форма шлёт `null` или скаляр,
+                # ensure_list сводит оба к списку.
                 vol.Optional(ATTR_ACCESS_CONTROL_IDS): vol.All(
                     cv.ensure_list, [vol.Coerce(int)]
                 ),
