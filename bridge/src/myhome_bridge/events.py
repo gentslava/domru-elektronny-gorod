@@ -27,7 +27,7 @@ MAX_WEBHOOKS = 16
 WEBHOOK_TIMEOUT_SEC = 5.0
 # Total delivery attempts: 1 initial + 2 retries (using delays 0.5s, 1.5s).
 WEBHOOK_MAX_ATTEMPTS = 3
-WEBHOOK_RETRY_DELAYS = (0.5, 1.5, 3.0)
+WEBHOOK_RETRY_DELAYS = (0.5, 1.5)
 ALLOWED_EVENT_TYPES = frozenset(
     {
         "doorbell.ring",

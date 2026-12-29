@@ -175,12 +175,17 @@ def launch_environment(
         BRIDGE_MODE=mode,
     )
     if mode == "ha_companion":
+        if rtsp_port is not None:
+            raise ValueError(
+                "8554/tcp cannot be exposed in ha_companion mode (unauthenticated); "
+                "leave disabled or switch mode to standalone"
+            )
         result.update(
             BRIDGE_INGRESS_ONLY="true",
             BRIDGE_GO2RTC_API_LISTEN=":1984",
             BRIDGE_RTSP_LISTEN=":8554",
             BRIDGE_RTSP_PUBLIC_HOST=rtsp_public_host,
-            BRIDGE_RTSP_PUBLIC_PORT=str(rtsp_port) if rtsp_port is not None else "",
+            BRIDGE_RTSP_PUBLIC_PORT="",
         )
     else:
         result.update(

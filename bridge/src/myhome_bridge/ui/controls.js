@@ -190,7 +190,9 @@
         row.className = "row-gap";
         for (const item of items) {
           const key = item.type || item.id || item.code;
-          const boolField = ["enabled", "active", "value", "allowCalls"].find((f) => typeof item[f] === "boolean");
+          const boolField = ["status", "enabled", "active", "value", "allowCalls"].find(
+            (f) => typeof item[f] === "boolean",
+          );
           if (!key || !boolField) {
             continue;
           }
@@ -368,18 +370,26 @@
       $("snapshot-close-btn").addEventListener("click", closeSnapshot);
 
       $("fcm-save-btn").addEventListener("click", async () => {
-        const res = await apiJson("./api/v1/fcm", {
-          method: "POST",
-          body: JSON.stringify({ enabled: $("fcm-enabled").checked }),
-        });
-        renderFcm(res);
+        try {
+          const res = await apiJson("./api/v1/fcm", {
+            method: "POST",
+            body: JSON.stringify({ enabled: $("fcm-enabled").checked }),
+          });
+          renderFcm(res);
+        } catch (err) {
+          $("fcm-status").textContent = `Ошибка FCM: ${err.message}`;
+        }
       });
       $("fcm-reset-btn").addEventListener("click", async () => {
-        const res = await apiJson("./api/v1/fcm", {
-          method: "POST",
-          body: JSON.stringify({ reset_credentials: true }),
-        });
-        renderFcm(res);
+        try {
+          const res = await apiJson("./api/v1/fcm", {
+            method: "POST",
+            body: JSON.stringify({ reset_credentials: true }),
+          });
+          renderFcm(res);
+        } catch (err) {
+          $("fcm-status").textContent = `Ошибка FCM: ${err.message}`;
+        }
       });
 
       $("tg-form").addEventListener("submit", async (e) => {
@@ -417,14 +427,18 @@
 
       $("token-form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const res = await apiJson("./api/v1/tokens", {
-          method: "POST",
-          body: JSON.stringify({ name: $("token-name").value.trim(), scope: $("token-scope").value }),
-        });
-        $("token-name").value = "";
-        $("token-once-value").value = res.token || "";
-        show($("token-once-wrap"), Boolean(res.token));
-        await loadAutomation();
+        try {
+          const res = await apiJson("./api/v1/tokens", {
+            method: "POST",
+            body: JSON.stringify({ name: $("token-name").value.trim(), scope: $("token-scope").value }),
+          });
+          $("token-name").value = "";
+          $("token-once-value").value = res.token || "";
+          show($("token-once-wrap"), Boolean(res.token));
+          await loadAutomation();
+        } catch (err) {
+          $("tokens-list").textContent = `Ошибка токена: ${err.message}`;
+        }
       });
 
       const evWrap = $("webhook-events");
@@ -447,13 +461,20 @@
         if (sec) {
           body.secret = sec;
         }
-        const res = await apiJson("./api/v1/webhooks", { method: "POST", body: JSON.stringify(body) });
-        $("webhook-name").value = "";
-        $("webhook-url").value = "";
-        $("webhook-secret").value = "";
-        $("webhook-notice").textContent = res.secret ? `Секрет HMAC (сохраните): ${res.secret}` : "Вебхук создан.";
-        show($("webhook-notice"), true);
-        await loadAutomation();
+        try {
+          const res = await apiJson("./api/v1/webhooks", { method: "POST", body: JSON.stringify(body) });
+          $("webhook-name").value = "";
+          $("webhook-url").value = "";
+          $("webhook-secret").value = "";
+          $("webhook-notice").textContent = res.secret
+            ? `Секрет HMAC (сохраните): ${res.secret}`
+            : "Вебхук создан.";
+          show($("webhook-notice"), true);
+          await loadAutomation();
+        } catch (err) {
+          $("webhook-notice").textContent = `Ошибка вебхука: ${err.message}`;
+          show($("webhook-notice"), true);
+        }
       });
 
       for (const btn of document.querySelectorAll("[data-snippet-tab]")) {

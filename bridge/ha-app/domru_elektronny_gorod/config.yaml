@@ -20,10 +20,8 @@ ports:
   8554/tcp: null
 ports_description:
   8080/tcp: "Веб-панель и HTTP API в LAN (только для режима standalone)"
-  8554/tcp: "Внешний RTSP-порт для Frigate / NVR (по умолчанию выключен)"
+  8554/tcp: "Внешний RTSP-порт для Frigate / NVR (только для режима standalone; в ha_companion запрещён)"
 backup: cold
-backup_exclude:
-  - "runtime/*"
 tmpfs: true
 options:
   mode: "ha_companion"

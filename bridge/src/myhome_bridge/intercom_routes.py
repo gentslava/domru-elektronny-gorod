@@ -7,6 +7,7 @@ from typing import Any
 
 from aiohttp import web
 
+from ._storage_models import has_control_chars
 from .auth import AuthContext
 from .frigate import (
     FrigateCameraEntry,
@@ -27,7 +28,7 @@ def _clean_rtsp_host(raw: str | None) -> str | None:
     if not raw:
         return None
     cleaned = raw.strip()
-    if not cleaned or any(ch in cleaned for ch in "/:@\\ \t\r\n"):
+    if not cleaned or has_control_chars(cleaned) or any(ch in cleaned for ch in "/:@\\?# \t\r\n"):
         return None
     return cleaned
 

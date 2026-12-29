@@ -25,7 +25,14 @@ _CALLBACK_OPEN_RE = re.compile(r"^open:([0-9a-f]{16})$")
 _CALLBACK_DND_RE = re.compile(r"^dnd:([^:]+):([^:]+):(0|1)$")
 _MAX_CALLBACK_TOKENS = 256
 _MAX_CALLBACK_DATA_BYTES = 64
-_DND_LABELS = {"root": "Не беспокоить", "intercom": "Домофон", "management": "УК"}
+_DND_LABELS = {
+    "root": "Не беспокоить",
+    "intercom": "Домофон",
+    "management": "УК",
+    "DO_NOT_DISTURB_ROOT": "Не беспокоить (все)",
+    "INTERCOM_CALLS": "Звонки домофона",
+    "MANAGEMENT_COMPANY_CALLS": "Звонки УК",
+}
 _HELP_TEXT = (
     "Команды бота:\n/open [lock_id] — открыть дверь\n"
     "/snap [id] — снимок\n/code [lock_id] — аварийный код\n"
@@ -87,7 +94,7 @@ def _find_lock(locks: list[Any], data: dict[str, Any]) -> tuple[Any | None, str 
     hit = next((lk for k, attrs in keys if (w := data.get(k))
                 for lk in locks if any(str(getattr(lk, a, "") or "") == str(w) for a in attrs)),
                None)
-    lock = hit or (locks[0] if locks else None)
+    lock = hit or (locks[0] if len(locks) == 1 else None)
     cam = data.get("camera_id") or (getattr(lock, "camera_id", None) if lock else None)
     return lock, (str(cam) if cam else None)
 
@@ -215,17 +222,25 @@ class TelegramBotService:
         self, token: str, method: str, payload: dict[str, Any] | None = None,
         *, form: FormData | None = None, timeout: float = 15.0, hide: tuple[str, ...] = (),
     ) -> Any:
-        if self._session is None or self._session.closed:
-            self._session = ClientSession()
+        owns_session = self._session is None or self._session.closed
+        session = ClientSession() if owns_session else self._session
+        assert session is not None
         url, kw = f"{self._api_base}/bot{token}/{method}", (
             {"data": form} if form is not None else {"json": payload or {}}
         )
         try:
-            async with self._session.post(url, timeout=ClientTimeout(total=timeout), **kw) as resp:
+            async with session.post(
+                url, timeout=ClientTimeout(total=timeout), allow_redirects=False, **kw
+            ) as resp:
                 raw_text, status = await resp.text(), resp.status
         except (ClientError, TimeoutError, OSError) as err:
             err_msg = _clean_err(str(err) or type(err).__name__, token, *hide)
             raise TelegramApiError(err_msg) from None
+        finally:
+            if owns_session and not session.closed:
+                await session.close()
+        if 300 <= status < 400:
+            raise TelegramApiError(f"HTTP {status}: redirect_disallowed", status=status)
         try:
             data = json.loads(raw_text) if raw_text else {}
         except ValueError:
@@ -542,10 +557,12 @@ class TelegramBotService:
             await self._reply(token, cid, "Адреса не найдены.")
 
     async def _load_dnd(self) -> tuple[list[str], list[list[dict[str, str]]]] | None:
+        list_places = getattr(self._intercom, "list_places", None)
+        raw_places = list_places() if callable(list_places) else ()
         places = {
-            str(pid): str(r.get("address") or r.get("place_address") or pid)
-            for r in await self._intercom.async_get_balances(include_payment_link=False)
-            if (pid := r.get("place_id")) is not None and str(pid)
+            str(pid): str(getattr(p, "address", None) or pid)
+            for p in raw_places
+            if (pid := getattr(p, "place_id", None)) is not None and str(pid)
         }
         for lk in self._intercom.list_locks():
             if (pid := getattr(lk, "place_id", None)) is not None and str(pid):

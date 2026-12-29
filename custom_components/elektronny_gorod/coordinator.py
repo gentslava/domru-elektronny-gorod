@@ -24,7 +24,7 @@ UA — load-bearing fingerprint). Поэтому ВЕСЬ refresh идёт **п�
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Awaitable, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 import json
@@ -85,23 +85,6 @@ from .user_agent import UserAgent
 _T = TypeVar("_T")
 
 UPDATE_INTERVAL = timedelta(minutes=5)
-
-# Камера с одним `id` бывает в нескольких источниках, и остаётся та, чей ранг
-# меньше. Свой подъезд в секции соседей обязан остаться камерой домофона: на
-# ней держатся устройство подъезда, замок и видео вызова. Сосед — последний:
-# общедомовой список содержит и камеры подъездов аккаунта (HAR), и победа
-# соседа отняла бы у такой камеры историю движения, архив и её скрытие в
-# `PUBLIC_CAMERAS`. Секция соседей только добавляет камеры, которых нет в
-# других источниках.
-_CAMERA_SOURCE_RANK = {"intercom": 0, "place": 1, "public": 2, "neighbor": 3}
-
-# `screen-sections`: секция «Соседние подъезды» (HAR 2026-12-01) и тип
-# элемента видимости соседа в `settings/screens` (только APK 9.12.0, #117).
-_NEIGHBOR_SECTION_TYPE = "ACCESS_CONTROL_CAMERA"
-_NEIGHBOR_ITEM_TYPE = "NEIGHBORING_ENTRANCE"
-# Раздел соседей в `settings/screens` (только APK 9.12.0): его `hidden` не
-# списком — дрейф, как у `PUBLIC_CAMERAS`/`ACCESS_CONTROLS`.
-_NEIGHBOR_SCREEN_TYPE = "NEIGHBOR_CAMERAS"
 
 
 # Запись с уже разобранным координатором. Состояние снимает ядро, поэтому

@@ -187,6 +187,16 @@ def test_container_entrypoint_no_discovery_and_nullable_ports(tmp_path: Path) ->
     with patch.object(
         mod, "supervisor_port_mappings", return_value={"8080/tcp": None, "8554/tcp": 18554}
     ):
+        with pytest.raises(ValueError, match="ha_companion"):
+            mod.launch_environment(
+                {"BRIDGE_HA_APP": "1", "SUPERVISOR_TOKEN": "tok"},
+                options_path=options_file,
+            )
+
+    options_file.write_text('{"mode": "standalone", "rtsp_public_host": ""}', encoding="utf-8")
+    with patch.object(
+        mod, "supervisor_port_mappings", return_value={"8080/tcp": None, "8554/tcp": 18554}
+    ):
         mapped = mod.launch_environment(
             {"BRIDGE_HA_APP": "1", "SUPERVISOR_TOKEN": "tok"},
             options_path=options_file,

@@ -220,7 +220,9 @@ class FcmListener:
             if self._state != "unavailable" and self._watchdog_task is None:
                 self._watchdog_task = asyncio.create_task(self._watchdog_loop())
 
-    async def async_stop(self, *, clear_credentials: bool = False) -> bool:
+    async def async_stop(
+        self, *, clear_credentials: bool = False, unregister: bool = False
+    ) -> bool:
         """Stop FCM tasks and socket without wiping stored creds unless requested."""
         self._stopping = True
         self._cancel_auto_end_timers()
@@ -229,6 +231,8 @@ class FcmListener:
             watchdog.cancel()
             await asyncio.gather(watchdog, return_exceptions=True)
         async with self._transition_lock:
+            if unregister:
+                await self._best_effort_unregister()
             stopped = await self._async_disconnect()
         await self._drain_bg_tasks()
         if clear_credentials:
@@ -242,8 +246,7 @@ class FcmListener:
 
     async def async_on_account_changed(self) -> None:
         """Stop old listener, best-effort unregister device, and restart for new account."""
-        await self._best_effort_unregister()
-        await self.async_stop(clear_credentials=False)
+        await self.async_stop(clear_credentials=False, unregister=True)
         self._backoff_index = 0
         self._next_probe_at = None
         if self._storage.state.fcm.enabled and self._storage.state.account is not None:
@@ -251,8 +254,7 @@ class FcmListener:
 
     async def async_on_disconnect(self) -> None:
         """Stop active listener and best-effort unregister push binding on disconnect."""
-        await self._best_effort_unregister()
-        await self.async_stop(clear_credentials=False)
+        await self.async_stop(clear_credentials=False, unregister=True)
 
     async def _best_effort_unregister(self) -> None:
         client = self._bound_client
@@ -310,6 +312,7 @@ class FcmListener:
         brand = resolve_account_brand(account)
         self._brand = brand
         restore: Callable[[], None] | None = None
+        client: Any = None
         try:
             operator_client = (
                 self._client_factory(account)
@@ -325,6 +328,7 @@ class FcmListener:
             bound = bool(await operator_client.register_push_device(token))
             self._bound_client = operator_client
             if self._stopping:
+                await self._best_effort_unregister()
                 restore()
                 return
             await client.start()
@@ -336,6 +340,11 @@ class FcmListener:
             LOGGER.info("FCM listener started: brand=%s project=%s bound=%s",
                         brand.code, brand.fcm_project_id, bound)
         except Exception as err:  # noqa: BLE001
+            if client is not None and client is not self._client:
+                try:
+                    await client.stop()
+                except Exception:  # noqa: BLE001
+                    pass
             if restore is not None:
                 restore()
             self._last_error = type(err).__name__
@@ -510,6 +519,7 @@ class FcmRouteHandler:
         self._storage = storage
         self._require_admin = require_admin
         self._read_json_dict = read_json_dict
+        self._route_lock = asyncio.Lock()
 
     def register(self, router: web.UrlDispatcher) -> None:
         """Attach GET/POST /api/v1/fcm routes."""
@@ -535,9 +545,10 @@ class FcmRouteHandler:
             new_creds = None if reset_creds else state.fcm.credentials
             return clone_state(state, fcm=FcmState(enabled=new_enabled, credentials=new_creds))
 
-        updated = await self._storage.async_mutate(_mutate)
-        if reset_creds or not updated.fcm.enabled:
-            await self._listener.async_stop(clear_credentials=reset_creds)
-        if updated.fcm.enabled:
-            await self._listener.async_start()
+        async with self._route_lock:
+            updated = await self._storage.async_mutate(_mutate)
+            if reset_creds or not updated.fcm.enabled:
+                await self._listener.async_stop(clear_credentials=reset_creds)
+            if updated.fcm.enabled:
+                await self._listener.async_start()
         return web.json_response(self._listener.status())

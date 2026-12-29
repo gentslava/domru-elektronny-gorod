@@ -547,7 +547,7 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         data = {
             **self._entry_data,
             **_build_companion_go2rtc_data(
-                base_url=app.base_url, rtsp_host=result.rtsp_host
+                base_url=app.base_url, rtsp_host=result.rtsp_host or app.rtsp_host
             ),
         }
         return self.async_create_entry(title=data[CONF_NAME], data=data)

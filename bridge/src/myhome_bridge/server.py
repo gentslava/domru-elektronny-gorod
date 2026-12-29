@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import mimetypes
 from pathlib import Path
@@ -21,6 +22,7 @@ from .intercom_service import IntercomService
 from .media_proxy import ScopedMediaProxy
 from .onboarding_routes import OnboardingRouteHandler
 from .storage import AdminAccount, BridgeStorage
+from ._storage_models import has_control_chars
 from .streams import BridgeStreamManager, CameraDescriptor
 from .supervisor import Go2RtcSupervisor
 from .telegram_bot import TelegramBotService
@@ -41,7 +43,7 @@ def _clean_rtsp_host(raw: str | None) -> str | None:
     if not raw:
         return None
     cleaned = raw.strip()
-    if not cleaned or any(ch in cleaned for ch in "/:@\\ \t\r\n"):
+    if not cleaned or has_control_chars(cleaned) or any(ch in cleaned for ch in "/:@\\?# \t\r\n"):
         return None
     return cleaned
 
@@ -181,7 +183,13 @@ class BridgeHttpServer:
             and not self._auth.authenticate_request(request).via_ingress
         ):
             return web.json_response({"error": "ingress_required"}, status=403)
-        response = await handler(request)
+        try:
+            response = await handler(request)
+        except web.HTTPException as exc:
+            exc.headers["X-Content-Type-Options"] = "nosniff"
+            exc.headers["Referrer-Policy"] = "no-referrer"
+            exc.headers["Content-Security-Policy"] = _CSP_HEADER
+            raise
         if not isinstance(response, web.WebSocketResponse):
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Referrer-Policy"] = "no-referrer"
@@ -338,6 +346,8 @@ class BridgeHttpServer:
                 return web.json_response({"error": "invalid_bootstrap_secret"}, status=403)
             if len(username) < 2 or len(password) < 8:
                 return web.json_response({"error": "weak_credentials"}, status=400)
+            if has_control_chars(username) or ":" in username:
+                return web.json_response({"error": "invalid_username"}, status=400)
             salt_hex, hash_hex = await hash_password(password)
             admin = AdminAccount(username=username, salt_hex=salt_hex, hash_hex=hash_hex)
             await self._storage.async_set_admin(admin)
@@ -375,7 +385,8 @@ class BridgeHttpServer:
         body = await self._read_json_dict(request)
         username = str(body.get("username") or "").strip()
         password = str(body.get("password") or "")
-        ok = username == admin.username and await verify_password(password, admin)
+        pwd_ok = await verify_password(password, admin)
+        ok = hmac.compare_digest(username, admin.username) and pwd_ok
         self._auth.record_login_result(key, success=ok)
         if not ok:
             return web.json_response({"error": "invalid_credentials"}, status=401)
@@ -429,7 +440,9 @@ class BridgeHttpServer:
             include_creds=include_creds,
             place_id=place_id,
         )
-        return web.json_response(payload)
+        return web.json_response(
+            payload, headers={"Cache-Control": "no-store"} if include_creds else None
+        )
 
     async def _handle_publish(self, request: web.Request) -> web.Response:
         self._require_admin(request, check_csrf=True)
@@ -523,7 +536,10 @@ class BridgeHttpServer:
             if url is not None:
                 row = (cam.camera_id, cam.name, state.stream_name, url, state.has_audio)
                 entries.append(FrigateCameraEntry(*row))
-        return web.json_response({"yaml": render_frigate_yaml(entries)})
+        return web.json_response(
+            {"yaml": render_frigate_yaml(entries)},
+            headers={"Cache-Control": "no-store"} if include_creds else None,
+        )
 
     async def _handle_rotate_rtsp(self, request: web.Request) -> web.Response:
         self._require_admin(request, check_csrf=True)

@@ -61,9 +61,13 @@ class FakeEventBus:
 
     async def publish(self, event_type: str, data: dict[str, Any]) -> None:
         for sub in list(self.subs):
-            await (sub.queue if hasattr(sub, "queue") else sub).put(
-                {"type": event_type, "data": data}
-            )
+            ev = {
+                "event_id": "e1",
+                "event": event_type,
+                "ts": "2026-12-29T00:00:00+00:00",
+                "data": data,
+            }
+            await (sub.queue if hasattr(sub, "queue") else sub).put(ev)
 
 
 class FakeIntercom:
@@ -78,14 +82,14 @@ class FakeIntercom:
         self.open_error: Exception | None = None
         self.emergency_code = "4242#99"
         self.balances: list[dict[str, Any]] = [
-            {"place_id": "p1", "address": "ул. Ленина, 1", "amount_sum": None,
+            {"place_id": "p1", "place_address": "ул. Ленина, 1", "amount_sum": None,
              "blocked": False, "days_to_block": 4},
-            {"place_id": "p2", "address": "пр. Мира, 2", "amount_sum": 150.5,
+            {"place_id": "p2", "place_address": "пр. Мира, 2", "amount_sum": 150.5,
              "blocked": True, "days_to_block": 0},
         ]
         self.dnd_state = {
-            "p1": [{"type": "intercom", "label": "Домофон", "status": True}],
-            "p2": [{"type": "management", "label": "УК", "status": False}],
+            "p1": [{"type": "INTERCOM_CALLS", "status": True}],
+            "p2": [{"type": "MANAGEMENT_COMPANY_CALLS", "status": False}],
         }
 
     def list_locks(self) -> list[FakeLock]:
@@ -486,9 +490,41 @@ async def test_commands_and_dnd_callback(tmp_path: Path) -> None:
         assert intercom.opened == ["l2"] and intercom.snap_calls == [("lock", "l1", True)]
         assert "недоступно" in msgs[3]["text"] and "150.5 ₽" in msgs[3]["text"]
         dnd_cb = msgs[4]["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
-        assert dnd_cb == "dnd:p1:intercom:0"
+        assert dnd_cb == "dnd:p1:INTERCOM_CALLS:0"
+        assert "Звонки домофона" in msgs[4]["text"]
         await mock_tg.updates.put([_cb("d1", dnd_cb, uid=7)])
-        await _wait_until(lambda: intercom.dnd_updates == [("p1", {"intercom": False})])
+        await _wait_until(lambda: intercom.dnd_updates == [("p1", {"INTERCOM_CALLS": False})])
+    finally:
+        await svc.async_stop()
+        await mock_tg.close()
+
+
+async def test_multidoor_unmatched_ring_omits_open_button_and_dnd_skips_balances(
+    tmp_path: Path,
+) -> None:
+    """Unmatched doorbell on multi-door accounts never attaches locks[0]; /dnd skips finance."""
+    mock_tg = MockTelegramServer()
+    await mock_tg.start()
+    bus = FakeEventBus()
+    intercom = FakeIntercom([
+        FakeLock("l1", "Door 1", camera_id="c1", place_id="p1"),
+        FakeLock("l2", "Door 2", camera_id="c2", place_id="p2"),
+    ])
+    intercom.async_get_balances = lambda **_k: (_ for _ in ()).throw(AssertionError("balance hit"))
+    tg = TelegramState(enabled=True, bot_token=TOKEN, allowed_chat_ids=[ALLOWED_CHAT])
+    svc = TelegramBotService(
+        storage=await _init_storage(tmp_path, tg), event_bus=bus, intercom=intercom,
+        api_base=mock_tg.base_url,
+    )
+    await svc.async_start()
+    try:
+        await bus.publish("doorbell.ring", {"entrance_id": "unknown-99"})
+        await _wait_until(lambda: len(mock_tg.by_method("sendMessage")) == 1)
+        alert = mock_tg.by_method("sendMessage")[0]["body"]
+        assert "reply_markup" not in alert
+        await mock_tg.updates.put([_msg("/dnd", uid=10)])
+        await _wait_until(lambda: len(mock_tg.by_method("sendMessage")) == 2)
+        assert "Звонки домофона" in mock_tg.by_method("sendMessage")[1]["body"]["text"]
     finally:
         await svc.async_stop()
         await mock_tg.close()

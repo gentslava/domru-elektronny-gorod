@@ -189,7 +189,14 @@
     copyBtn.addEventListener("click", async () => {
       const host = ($("rtsp-host-input").value || "").trim();
       const qs = host ? `?include_credentials=1&rtsp_host=${encodeURIComponent(host)}` : "?include_credentials=1";
-      const credsData = await apiJson(`./api/v1/cameras${qs}`);
+      let credsData;
+      try {
+        credsData = await apiJson(`./api/v1/cameras${qs}`);
+      } catch (err) {
+        secretNote.textContent = `Ошибка: ${err.message}`;
+        show(secretWrap, true);
+        return;
+      }
       const match = (credsData.cameras || []).find((x) => x.camera_id === cam.camera_id);
       if (!match || !match.rtsp_url) {
         secretNote.textContent = "Укажите адрес NVR/LAN для RTSP";
@@ -440,14 +447,31 @@
       }
     });
     $("logout-btn").addEventListener("click", async () => {
-      if (playerCtrl) {
-        await playerCtrl.closePreview(true);
+      try {
+        if (playerCtrl) {
+          await playerCtrl.closePreview(true);
+        }
+        await apiJson("./api/v1/auth/logout", { method: "POST" });
+      } catch (err) {
+        $("status-line").textContent = `Ошибка выхода: ${err.message}`;
+        return;
       }
-      await apiJson("./api/v1/auth/logout", { method: "POST" });
       state.selectedPlaceId = "";
       $("cameras-list").innerHTML = "";
+      $("locks-list").innerHTML = "";
+      $("dnd-list").innerHTML = "";
+      $("tokens-list").innerHTML = "";
+      $("webhooks-list").innerHTML = "";
       $("frigate-yaml").textContent = "";
       show($("frigate-yaml"), false);
+      $("snippet-output").textContent = "";
+      show($("snippet-output"), false);
+      $("webhook-notice").textContent = "";
+      show($("webhook-notice"), false);
+      $("token-once-value").value = "";
+      show($("token-once-wrap"), false);
+      show($("balance-badge"), false);
+      $("tg-token").value = "";
       $("setup-secret").value = "";
       $("setup-pass").value = "";
       $("login-pass").value = "";
@@ -496,8 +520,12 @@
           return;
         }
       }
-      await apiJson("./api/v1/rtsp/rotate", { method: "POST" });
-      await loadCameras();
+      try {
+        await apiJson("./api/v1/rtsp/rotate", { method: "POST" });
+        await loadCameras();
+      } catch (err) {
+        showError("frigate-error", err.message);
+      }
     });
   }
 

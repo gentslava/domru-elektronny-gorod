@@ -40,19 +40,31 @@ def _matches_companion_slug(slug: str) -> bool:
     )
 
 
-def _select_candidate_slug(addons: Iterable[Any]) -> str | None:
-    """Pick a matching add-on slug, preferring a running instance."""
-    fallback: str | None = None
+def _select_candidate_slugs(addons: Iterable[Any]) -> list[str]:
+    """Return matching add-on slugs, started instances first."""
+    started: list[str] = []
+    other: list[str] = []
     for addon in addons:
         slug = getattr(addon, "slug", None)
         if not isinstance(slug, str) or not _matches_companion_slug(slug):
             continue
         state = str(getattr(addon, "state", "")).lower()
         if state == "started":
-            return slug
-        if fallback is None:
-            fallback = slug
-    return fallback
+            started.append(slug)
+        else:
+            other.append(slug)
+    return [*started, *other]
+
+
+def _is_companion_mode(info: Any) -> bool:
+    """Return False when add-on explicitly runs in non-companion mode."""
+    options = getattr(info, "options", None)
+    if not isinstance(options, dict):
+        return True
+    mode = options.get("mode")
+    if isinstance(mode, str) and mode.strip():
+        return mode.strip().lower() == "ha_companion"
+    return True
 
 
 def _build_app_info(slug: str, info: Any) -> CompanionAppInfo:
@@ -94,11 +106,12 @@ async def async_detect_companion_app(
     try:
         client = get_supervisor_client(hass)
         installed = await client.addons.list()
-        slug = _select_candidate_slug(installed)
-        if slug is None:
-            return None
-        info = await client.addons.addon_info(slug)
-        return _build_app_info(slug, info)
+        for slug in _select_candidate_slugs(installed):
+            info = await client.addons.addon_info(slug)
+            if not _is_companion_mode(info):
+                continue
+            return _build_app_info(slug, info)
+        return None
     except (SupervisorError, HomeAssistantError, OSError, ValueError) as err:
         LOGGER.debug(
             "Companion app detection skipped: %s",

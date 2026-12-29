@@ -38,15 +38,31 @@ jobs:
 
       - name: Resolve image version
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ -n "${{ inputs.tag }}" ]; then
-            ver="${{ inputs.tag }}"
+          is_release=false
+          if [ -n "$INPUT_TAG" ]; then
+            ver="$INPUT_TAG"
           elif [[ "${GITHUB_REF}" == refs/tags/bridge-v* ]]; then
             ver="${GITHUB_REF#refs/tags/bridge-v}"
+            is_release=true
           else
             ver="0.1.0-dev"
           fi
-          echo "version=${ver}" >> "$GITHUB_OUTPUT"
+          if ! [[ "$ver" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+            echo "Invalid image version tag" >&2
+            exit 1
+          fi
+          {
+            echo "version=${ver}"
+            echo "tags<<EOF"
+            echo "${{ matrix.image }}:${ver}"
+            if [ "$is_release" = "true" ]; then
+              echo "${{ matrix.image }}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -70,8 +86,6 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: BUILD_VERSION=${{ steps.meta.outputs.version }}
-          tags: |
-            ${{ matrix.image }}:${{ steps.meta.outputs.version }}
-            ${{ matrix.image }}:latest
+          tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha,scope=bridge-pub-${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=bridge-pub-${{ matrix.target }}

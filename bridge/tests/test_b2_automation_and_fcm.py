@@ -316,10 +316,13 @@ async def test_webhook_crud_write_only_secret_and_cap(tmp_path: Path) -> None:
             async with c.get(url, cookies=ck) as r:
                 row = (await r.json())["webhooks"][0]
                 assert row["has_secret"] is True and "secret" not in row
-            patch = {"enabled": False, "secret": "rotated-secret"}
+            patch = {"enabled": False, "secret": "rotated-secret-16ch"}
             async with c.patch(f"{url}/{wh_id}", headers=hdr, cookies=ck, json=patch) as r:
                 patched = await r.json()
                 assert patched["enabled"] is False and "secret" not in patched
+            short_patch = {"secret": "too-short"}
+            async with c.patch(f"{url}/{wh_id}", headers=hdr, cookies=ck, json=short_patch) as r:
+                assert r.status == 400
             for i in range(MAX_WEBHOOKS - 1):
                 body = {"name": f"w-{i}", "url": f"http://127.0.0.1/{i}", "events": ["test"]}
                 async with c.post(url, headers=hdr, cookies=ck, json=body) as r:
@@ -359,11 +362,19 @@ def _make_webhook_receiver() -> tuple[web.Application, list[Any], dict[str, int]
     return app, received, counts
 
 
+async def _wait_until_len(items: list[Any], count: int, timeout: float = 2.0) -> None:
+    deadline = asyncio.get_running_loop().time() + timeout
+    while len(items) < count:
+        if asyncio.get_running_loop().time() >= deadline:
+            raise AssertionError(f"Expected {count} items, got {len(items)}")
+        await asyncio.sleep(0.01)
+
+
 async def test_webhook_delivery_hmac_redirects_retries_and_redaction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(events_mod, "WEBHOOK_RETRY_DELAYS", (0.0, 0.0, 0.0))
-    caplog.set_level(logging.WARNING)
+    monkeypatch.setattr(events_mod, "WEBHOOK_RETRY_DELAYS", (0.0, 0.0))
+    caplog.set_level(logging.DEBUG)
     wh_app, received, counts = _make_webhook_receiver()
     wh_runner, wh_base = await start_tcp_app(wh_app)
     async with ClientSession() as session:
@@ -398,6 +409,12 @@ async def test_webhook_delivery_hmac_redirects_retries_and_redaction(
             ) as r:
                 assert await r.json() == {"ok": False, "status_code": 502}
             assert counts["down"] == 4
+            # Verify EventBus.emit() background webhook fan-out completes and respects async_close.
+            await env["storage"].async_mutate(lambda st: clone_state(
+                st, webhooks=[WebhookRecord("we", "Emit", f"{wh_base}/ok", sec, ["doorbell.ring"])]
+            ))
+            bus.emit("doorbell.ring", {"place_id": "p1"})
+            await _wait_until_len(received, 2)
         finally:
             await env["bus"].async_close()
             await runner.cleanup()
@@ -443,7 +460,7 @@ async def test_fcm_missing_dependency_graceful(
 async def test_fcm_dual_brand_patch_creds_and_routes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.INFO)
+    caplog.set_level(logging.DEBUG)
     created = _install_fake_fcm(monkeypatch)
     ops: list[_FakeOp] = []
     env = await _build_b2_app(

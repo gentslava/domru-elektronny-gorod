@@ -241,15 +241,29 @@
             return;
           }
           if (typeof event.data === "string") {
-            const msg = JSON.parse(event.data);
+            let msg;
+            try {
+              msg = JSON.parse(event.data);
+            } catch (_err) {
+              if (!p.startedMse) {
+                triggerFallback(info, video, seq);
+              }
+              return;
+            }
             if (msg.type === "mse" && msg.value && ms.readyState === "open" && !p.sourceBuffer) {
-              const sb = ms.addSourceBuffer(msg.value);
+              let sb;
+              try {
+                sb = ms.addSourceBuffer(msg.value);
+              } catch (_err) {
+                triggerFallback(info, video, seq);
+                return;
+              }
               sb.mode = "segments";
               sb.addEventListener("updateend", appendNextChunk);
               p.sourceBuffer = sb;
               p.startedMse = true;
               applyAudioUi(msg.value.includes("mp4a"));
-              if (p.activeHasAudio !== null) {
+              if (p.activeHasAudio === null) {
                 scheduleAudioProbe(camera.camera_id, seq);
               }
               $("preview-telemetry").textContent = `Транспорт: WS MSE (${msg.value})`;
@@ -263,6 +277,11 @@
           appendNextChunk();
         });
         ws.addEventListener("error", () => {
+          if (seq === p.previewSeq && p.ws === ws && !p.startedMse) {
+            triggerFallback(info, video, seq);
+          }
+        });
+        ws.addEventListener("close", () => {
           if (seq === p.previewSeq && p.ws === ws && !p.startedMse) {
             triggerFallback(info, video, seq);
           }

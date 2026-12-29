@@ -57,7 +57,7 @@ def _validate_events(raw: Any) -> list[str]:
 
 
 def _validate_secret(raw: Any) -> str:
-    if not isinstance(raw, str) or not raw or has_control_chars(raw):
+    if not isinstance(raw, str) or len(raw) < 16 or has_control_chars(raw):
         raise ValueError("invalid_secret")
     return raw
 

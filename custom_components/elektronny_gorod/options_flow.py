@@ -76,7 +76,7 @@ class ElektronnyGorodOptionsFlowHandler(OptionsFlow):
             return await self._show_manual_form(errors={"base": result.error})
         data = build_companion_go2rtc_data(
             base_url=app.base_url,
-            rtsp_host=result.rtsp_host,
+            rtsp_host=result.rtsp_host or app.rtsp_host,
             keep_warm=bool(
                 entry_option_or_data(
                     self.entry, CONF_GO2RTC_KEEP_WARM, DEFAULT_GO2RTC_KEEP_WARM

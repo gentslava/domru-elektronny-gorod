@@ -128,7 +128,7 @@ async def test_detect_companion_app_matching_and_endpoints(
     assert stopped.base_url == "http://127.0.0.1:1984"
     assert stopped.is_running is False
 
-    # Missing hostname falls back to slug with hyphens; blank host returns None
+    # Missing hostname falls back to slug with hyphens; blank host falls back to slug too
     no_host_mod = _fake_hassio_module(
         [SimpleNamespace(slug="local_domru_elektronny_gorod", state="started")],
         {
@@ -164,6 +164,45 @@ async def test_detect_companion_app_matching_and_endpoints(
     monkeypatch.setitem(sys.modules, "homeassistant.components.hassio", ipv6_mod)
     ipv6 = await async_detect_companion_app(hass)
     assert ipv6 is not None and ipv6.base_url == "http://[fd00::1]:1984"
+
+    # Standalone-mode app is skipped and cannot shadow a repo-prefixed ha_companion instance.
+    standalone_only = _fake_hassio_module(
+        [SimpleNamespace(slug="local_domru_elektronny_gorod", state="started")],
+        {
+            "local_domru_elektronny_gorod": SimpleNamespace(
+                state="started",
+                host_network=False,
+                hostname="local-domru-elektronny-gorod",
+                options={"mode": "standalone"},
+            )
+        },
+    )
+    monkeypatch.setitem(sys.modules, "homeassistant.components.hassio", standalone_only)
+    assert await async_detect_companion_app(hass) is None
+
+    mixed_mod = _fake_hassio_module(
+        [
+            SimpleNamespace(slug="local_domru_elektronny_gorod", state="started"),
+            SimpleNamespace(slug="a1b2c3d4_domru_elektronny_gorod", state="started"),
+        ],
+        {
+            "local_domru_elektronny_gorod": SimpleNamespace(
+                state="started",
+                host_network=False,
+                hostname="local-domru-elektronny-gorod",
+                options={"mode": "standalone"},
+            ),
+            "a1b2c3d4_domru_elektronny_gorod": SimpleNamespace(
+                state="started",
+                host_network=False,
+                hostname="a1b2c3d4-domru-elektronny-gorod",
+                options={"mode": "ha_companion"},
+            ),
+        },
+    )
+    monkeypatch.setitem(sys.modules, "homeassistant.components.hassio", mixed_mod)
+    picked = await async_detect_companion_app(hass)
+    assert picked is not None and picked.slug == "a1b2c3d4_domru_elektronny_gorod"
 
 
 async def test_config_flow_companion_app_menu_and_one_click(hass: HomeAssistant) -> None:
@@ -345,19 +384,27 @@ def test_detect_lan_ip_target_host_and_ipv6_bracket(
             self._peer = host
 
         def getsockname(self) -> tuple[str, int]:
+            if self._peer == "8.8.8.8":
+                return ("192.168.1.50", 0)
             return ("172.30.32.1" if self.family == socket.AF_INET else "fd00::2", 0)
 
         def close(self) -> None:
             return None
 
-    def _fake_getaddrinfo(host: str, port: int, type: int = 0):
+    def _fake_getaddrinfo(host: str, port: int, family: int = 0, type: int = 0):
         if host == "addon-host":
-            return [
+            rows = [
                 (socket.AF_INET6, socket.SOCK_DGRAM, 0, "", ("fd00::10", port, 0, 0)),
                 (socket.AF_INET, socket.SOCK_DGRAM, 0, "", ("172.30.33.5", port)),
             ]
+            return [r for r in rows if family in (0, r[0])]
+        if host == "127.0.0.1":
+            return [(socket.AF_INET, socket.SOCK_DGRAM, 0, "", ("127.0.0.1", port))]
+        if host == "8.8.8.8":
+            return [(socket.AF_INET, socket.SOCK_DGRAM, 0, "", ("8.8.8.8", port))]
         if host == "v6-only":
-            return [(socket.AF_INET6, socket.SOCK_DGRAM, 0, "", ("fd00::10", port, 0, 0))]
+            rows = [(socket.AF_INET6, socket.SOCK_DGRAM, 0, "", ("fd00::10", port, 0, 0))]
+            return [r for r in rows if family in (0, r[0])]
         raise OSError("dns fail")
 
     monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo)
@@ -365,7 +412,11 @@ def test_detect_lan_ip_target_host_and_ipv6_bracket(
 
     assert detect_lan_ip("addon-host") == "172.30.32.1"
     assert calls[0] == "172.30.33.5"
-    assert detect_lan_ip("v6-only") == "fd00::2"
+    assert detect_lan_ip("127.0.0.1") == "192.168.1.50"
+    assert detect_lan_ip("v6-only") == "192.168.1.50"
+    assert detect_lan_ip("unresolvable") == "192.168.1.50"
+
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *_a, **_k: (_ for _ in ()).throw(OSError("no net")))
     assert detect_lan_ip("unresolvable") == "127.0.0.1"
 
     bridge = AudioBridge("fd00::2", 0)

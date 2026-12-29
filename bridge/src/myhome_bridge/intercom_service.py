@@ -234,12 +234,19 @@ class IntercomService:
             return None
         return data
 
+    def list_places(self) -> list[Any]:
+        """Return catalog places without hitting operator finance endpoints."""
+        return list(self._catalog.list_places())
+
     def _store_snapshot(self, key: str, data: bytes) -> None:
         now = time.monotonic()
         if len(self._snapshot_cache) >= _MAX_SNAPSHOT_CACHE_ENTRIES:
             expired = [k for k, (exp, _) in self._snapshot_cache.items() if now >= exp]
             for k in expired:
                 self._snapshot_cache.pop(k, None)
+        while len(self._snapshot_cache) >= _MAX_SNAPSHOT_CACHE_ENTRIES:
+            oldest = min(self._snapshot_cache, key=lambda k: self._snapshot_cache[k][0])
+            self._snapshot_cache.pop(oldest, None)
         self._snapshot_cache[key] = (now + SNAPSHOT_TTL_SEC, data)
 
     async def _try_snapshot_fetch(self, coro: Any) -> tuple[bytes | None, bool]:
@@ -483,11 +490,11 @@ class IntercomService:
 
     async def async_set_dnd(self, place_id: str, updates: Any) -> list[dict[str, Any]]:
         """Serialize per-place DND read-modify-write preserving untouched items."""
-        client = self._build_client()
         place = self._require_place(place_id)
         normalized = _normalize_dnd_updates(updates)
         lock = self._dnd_locks.setdefault(place.place_id, asyncio.Lock())
         async with lock:
+            client = self._build_client()
             client.http.user_agent.place_id = place.place_id
             try:
                 current = await client.query_dnd_settings(place.place_id)

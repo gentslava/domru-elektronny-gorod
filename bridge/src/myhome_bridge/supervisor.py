@@ -197,7 +197,13 @@ class Go2RtcSupervisor:
                 await asyncio.gather(watch, return_exceptions=True)
             await self._stop_child()
             self._status = "starting"
-            await self._start_child(session)
+            try:
+                await self._start_child(session)
+            except BaseException:
+                await self._stop_child()
+                self._started = False
+                self._status = "failed"
+                raise
             self._started = True
             self._status = "running"
             self._watch_task = asyncio.create_task(self._watch_child(session))
@@ -311,7 +317,10 @@ class Go2RtcSupervisor:
                 self._started = False
                 return
             if self._on_restart is not None:
-                await self._on_restart()
+                try:
+                    await self._on_restart()
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.warning("go2rtc on_restart hook failed (%s)", type(err).__name__)
 
     async def _attempt_bounded_restart(self, session: ClientSession) -> bool:
         now = time.monotonic()
@@ -330,6 +339,7 @@ class Go2RtcSupervisor:
             try:
                 await self._start_child(session)
             except (OSError, RuntimeError, TimeoutError):
+                await self._stop_child()
                 return False
             self._status = "running"
             return True
