@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!pyproject.toml
+!src/
+!src/**
+!packaging/
+!packaging/container_entrypoint.py
+!packaging/requirements-*.lock
+!packaging/licenses/
+!packaging/licenses/**
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+.venv/
+tests/
+scripts/

@@ -1,0 +1,33 @@
+name: "Дом.ру и Электронный город"
+slug: "domru_elektronny_gorod"
+version: "0.1.0"
+description: "Готовый go2rtc-движок для интеграции Home Assistant или автономный мост для NVR/Frigate/Telegram"
+url: "https://github.com/gentslava/domru-elektronny-gorod"
+image: "ghcr.io/gentslava/domru-elektronny-gorod-app"
+arch:
+  - amd64
+  - aarch64
+host_network: false
+init: true
+startup: services
+boot: auto
+ingress: true
+ingress_port: 8080
+panel_icon: "mdi:doorbell-video"
+watchdog: "http://[HOST]:8080/api/v1/health"
+ports:
+  8080/tcp: null
+  8554/tcp: null
+ports_description:
+  8080/tcp: "Веб-панель и HTTP API в LAN (только для режима standalone)"
+  8554/tcp: "Внешний RTSP-порт для Frigate / NVR (по умолчанию выключен)"
+backup: cold
+backup_exclude:
+  - "runtime/*"
+tmpfs: true
+options:
+  mode: "ha_companion"
+  rtsp_public_host: ""
+schema:
+  mode: "list(ha_companion|standalone)"
+  rtsp_public_host: "str?"

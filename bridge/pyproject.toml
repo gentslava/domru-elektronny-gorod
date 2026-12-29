@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "myhome-bridge"
+version = "0.1.0"
+description = "Standalone Dom.ru and Elektronny Gorod RTSP, intercom, Telegram, and HA companion media bridge"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "aiohttp>=3.11,<4",
+    "yarl>=1.18,<2",
+]
+
+[project.optional-dependencies]
+operator = [
+    "myhome-proptech-core>=0.1.0,<0.2",
+]
+fcm = [
+    "firebase-messaging>=0.4.5,<0.5",
+]
+
+[project.scripts]
+myhome-bridge = "myhome_bridge.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+myhome_bridge = ["py.typed", "ui/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "B006", "B023", "ASYNC221", "ASYNC230", "ASYNC251", "C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 9
+
+[tool.pyright]
+include = ["src", "tests", "scripts", "packaging/container_entrypoint.py"]
+extraPaths = ["src", "scripts", "tests"]
+pythonVersion = "3.14"
+typeCheckingMode = "basic"

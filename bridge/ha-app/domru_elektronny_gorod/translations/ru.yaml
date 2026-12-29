@@ -1,0 +1,7 @@
+configuration:
+  mode:
+    name: "Режим работы"
+    description: "ha_companion — готовый медиасервер для нативной интеграции HA; standalone — отдельный мост с собственным входом, API и Telegram-ботом."
+  rtsp_public_host:
+    name: "Внешний RTSP-хост (необязательно)"
+    description: "IP или домен, по которому внешние NVR (например, Frigate на другом устройстве) обращаются к открытому RTSP-порту."

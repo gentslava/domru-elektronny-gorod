@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyHome Bridge</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div>
+        <h1>MyHome Bridge</h1>
+        <p id="status-line" class="muted">Проверка состояния…</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="logout-btn" class="secondary hidden" type="button">Выйти</button>
+      </div>
+    </header>
+
+    <section id="setup-panel" class="card hidden">
+      <h2>Первичная настройка администратора Bridge</h2>
+      <p class="muted">Создайте локальную учётную запись панели управления с кодом из <code>/data/bootstrap.secret</code>. Подключение договора оператора выполняется на следующем экране.</p>
+      <form id="setup-form" class="stack">
+        <label>Код bootstrap.secret <input id="setup-secret" type="password" required autocomplete="off"></label>
+        <label>Логин администратора <input id="setup-user" type="text" value="admin" required minlength="2"></label>
+        <label>Пароль (от 8 символов) <input id="setup-pass" type="password" required minlength="8"></label>
+        <button type="submit">Сохранить и войти</button>
+        <p id="setup-error" class="error hidden" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="login-panel" class="card hidden">
+      <h2>Вход в панель управления Bridge</h2>
+      <form id="login-form" class="stack">
+        <label>Логин <input id="login-user" type="text" required autocomplete="username"></label>
+        <label>Пароль <input id="login-pass" type="password" required autocomplete="current-password"></label>
+        <button type="submit">Войти</button>
+        <p id="login-error" class="error hidden" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="dashboard-panel" class="hidden stack">
+      <section id="operator-panel" class="card stack">
+        <div class="row-between">
+          <h2>Договор оператора</h2>
+          <span id="op-status-badge" class="status-pill hidden"></span>
+        </div>
+        <p id="operator-unavailable" class="muted hidden">Операторский модуль недоступен в текущей сборке (режим без <code>myhome_core</code>).</p>
+        <div id="operator-body" class="stack hidden">
+          <div id="op-connected-box" class="stack hidden">
+            <p id="op-account-summary" class="muted"></p>
+            <p id="op-reauth-banner" class="notice warn hidden" role="status">Доступ к потокам приостановлен. Выполните повторный вход по действующему договору — после подтверждения камеры и предпросмотр восстановятся автоматически.</p>
+            <div class="row-gap">
+              <button id="op-reauth-btn" type="button">Повторный вход</button>
+              <button id="op-disconnect-btn" type="button" class="secondary danger-btn">Отключить договор</button>
+            </div>
+          </div>
+
+          <div id="op-wizard-box" class="stack hidden">
+            <p id="op-reauth-mode-note" class="notice hidden">Повторный вход сохраняет выбранные публикации NVR после подтверждения того же договора.</p>
+            <div id="op-flow-actions" class="row-between hidden">
+              <strong id="op-flow-summary" class="small"></strong>
+              <div class="row-gap">
+                <button id="op-back-btn" type="button" class="secondary">Назад</button>
+                <button id="op-cancel-btn" type="button" class="secondary">Отменить вход</button>
+              </div>
+            </div>
+
+            <div id="op-step-start" class="stack hidden">
+              <form id="op-start-form" class="stack">
+                <label>Телефон или номер договора
+                  <input id="op-phone" type="text" required autocomplete="tel" placeholder="+79990000001">
+                </label>
+                <div class="row-gap">
+                  <button id="op-start-btn" type="submit">Продолжить</button>
+                </div>
+              </form>
+              <details id="op-token-details" class="token-details">
+                <summary>Запасной вход по готовому токену</summary>
+                <form id="op-token-form" class="stack">
+                  <label>Токен доступа
+                    <input id="op-token" type="password" required autocomplete="off">
+                  </label>
+                  <div class="row-gap">
+                    <button id="op-token-btn" type="submit" class="secondary">Подключить токеном</button>
+                  </div>
+                </form>
+              </details>
+            </div>
+
+            <form id="op-password-form" class="stack hidden">
+              <div id="op-step-password" class="stack hidden">
+                <label>Пароль от приложения оператора
+                  <input id="op-password" type="password" required autocomplete="current-password">
+                </label>
+                <div class="row-gap">
+                  <button id="op-pass-submit" type="submit">Войти</button>
+                </div>
+              </div>
+            </form>
+
+            <form id="op-contract-form" class="stack hidden">
+              <div id="op-step-contract" class="stack hidden">
+                <p class="muted small">Выберите договор для получения SMS-кода:</p>
+                <div id="op-contracts-list" class="stack" role="radiogroup" aria-label="Договоры оператора"></div>
+                <div class="row-gap">
+                  <button id="op-contract-submit" type="submit">Выбрать и получить SMS</button>
+                </div>
+              </div>
+            </form>
+
+            <form id="op-sms-form" class="stack hidden">
+              <div id="op-step-sms" class="stack hidden">
+                <label>Код из SMS
+                  <input id="op-sms" type="text" inputmode="numeric" required autocomplete="one-time-code">
+                </label>
+                <div class="row-gap">
+                  <button id="op-sms-submit" type="submit">Подтвердить код</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <p id="op-notice" class="notice ok-box hidden" role="status"></p>
+          <p id="op-error" class="error hidden" role="alert"></p>
+        </div>
+      </section>
+
+      <section id="preview-panel" class="card hidden">
+        <div class="row-between">
+          <div>
+            <h2 id="preview-title">Предпросмотр</h2>
+            <p id="preview-badge" class="muted"></p>
+          </div>
+          <div class="row-gap">
+            <button id="unmute-btn" type="button" class="secondary hidden">Включить звук</button>
+            <button id="close-preview-btn" type="button" class="secondary">Закрыть просмотр</button>
+          </div>
+        </div>
+        <div class="video-wrap">
+          <video id="live-video" muted playsinline autoplay></video>
+        </div>
+        <p id="preview-telemetry" class="muted small"></p>
+      </section>
+
+      <div class="card">
+        <div class="row-between">
+          <h2>Камеры</h2>
+          <div class="row-gap">
+            <label id="place-filter-wrap" class="inline-label hidden">Адрес
+              <select id="place-select"></select>
+            </label>
+            <label class="inline-label">Адрес NVR/LAN
+              <input id="rtsp-host-input" type="text" placeholder="192.168.1.20">
+            </label>
+            <button id="refresh-list-btn" class="secondary" type="button">Обновить</button>
+          </div>
+        </div>
+        <div id="sync-banner" class="notice hidden" role="status">
+          <span id="sync-banner-text"></span>
+          <button id="sync-retry-btn" class="secondary hidden" type="button">Синхронизировать</button>
+        </div>
+        <p id="rtsp-note" class="muted"></p>
+        <p id="cameras-error" class="error hidden" role="alert"></p>
+        <div id="cameras-list" class="cameras-grid"></div>
+      </div>
+
+      <section class="card">
+        <div class="row-between">
+          <h2>Frigate YAML (только опубликованные)</h2>
+          <div class="row-gap">
+            <button id="load-frigate-btn" class="secondary" type="button">Показать Frigate YAML</button>
+            <button id="rotate-rtsp-btn" class="secondary" type="button">Сменить RTSP-пароль</button>
+          </div>
+        </div>
+        <pre id="frigate-yaml" class="code-box hidden"></pre>
+        <p id="frigate-error" class="error hidden" role="alert"></p>
+      </section>
+    </section>
+  </main>
+  <script src="./onboarding.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>

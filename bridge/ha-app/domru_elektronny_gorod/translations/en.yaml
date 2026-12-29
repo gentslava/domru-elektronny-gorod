@@ -1,0 +1,7 @@
+configuration:
+  mode:
+    name: "Mode"
+    description: "ha_companion provides a managed go2rtc engine for the native HA integration; standalone runs the full bridge with its own login, API, and Telegram bot."
+  rtsp_public_host:
+    name: "Public RTSP host (optional)"
+    description: "IP or hostname external NVR clients (such as Frigate on another host) use when an RTSP port is mapped."
