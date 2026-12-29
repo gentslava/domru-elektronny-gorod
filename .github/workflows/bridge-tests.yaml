@@ -43,7 +43,7 @@ jobs:
 
       - name: Build wheels and install into clean venv without Home Assistant
         run: |
-          python -m pip install --upgrade pip build ruff==0.17.5
+          python -m pip install --upgrade pip build "ruff>=0.15,<1"
           python -m build --wheel --outdir /tmp/bridge-wheels .
           python -m build --wheel --outdir /tmp/bridge-wheels ./bridge
           python -m venv /tmp/bridge-venv

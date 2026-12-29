@@ -2,12 +2,12 @@
 
 Внутренняя документация разработчика для локальной сборки, тестирования и воспроизводимой проверки этапа `D1`.
 
-## Зафиксированные бинарные зависимости образа
+## Базовые зависимости образа (major/minor диапазоны)
 
-- Базовый образ Python: `python:3.14.7-slim-bookworm@sha256:82bc3c539b8813ada9d68c63b40158fa002f7f33de9bf3312a3dfdc0620dff56`
-- Встроенный `go2rtc`: `alexxit/go2rtc:1.9.15@sha256:e098de5c2f8040dc3d4784ed2d5cfdac3b0979f9349afe587ef6a670a14b9f4d`
-- Встроенный `FFmpeg`: Debian Bookworm `ffmpeg=7:5.1.9-0+deb12u1` (`amd64` и `arm64`, с `apt-mark hold`)
-- Зависимости Python: `aiohttp`, `yarl` по lock-файлу `bridge/packaging/requirements-runtime.lock` (`--require-hashes --only-binary=:all:`); без `homeassistant`, `firebase-messaging`, `http-ece`, `aiomqtt`.
+- Базовый образ Python: `python:3.14-slim-bookworm` (автоматические `3.14.x` и Debian security-патчи)
+- Встроенный `go2rtc`: `ARG GO2RTC_IMAGE=alexxit/go2rtc:latest-slim` (можно переопределить через `--build-arg`)
+- Встроенный `FFmpeg`: Debian Bookworm `ffmpeg` (без `apt-mark hold` — получает `deb12uN` security-обновления)
+- Зависимости Python: диапазоны из `pyproject.toml` и `bridge/pyproject.toml` (`aiohttp>=3.11,<4`, `yarl>=1.18,<2`, `firebase-messaging>=0.4.5,<1`); без `homeassistant` и `aiomqtt`.
 
 ## Безопасность и режимы запуска
 

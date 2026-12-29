@@ -57,7 +57,11 @@ def test_ha_app_config_and_compose_contracts() -> None:
 
     dockerfile_text = (_REPO_ROOT / "bridge" / "Dockerfile").read_text(encoding="utf-8")
     assert "BRIDGE_HTTP_BIND=0.0.0.0:8080" in dockerfile_text
-    assert "http-ece" in dockerfile_text
+    assert "python:3.14-slim-bookworm" in dockerfile_text
+    assert "GO2RTC_IMAGE=alexxit/go2rtc:latest-slim" in dockerfile_text
+    assert '".[fcm]"' in dockerfile_text
+    assert "@sha256:" not in dockerfile_text
+    assert "requirements-runtime.lock" not in dockerfile_text
     assert "aiomqtt" not in dockerfile_text
 
 

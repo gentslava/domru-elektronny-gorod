@@ -554,7 +554,7 @@ const + go2rtc ← config_flow
 Общая логика протокола `myhome.proptech.ru` (`auth_api`, `camera_api`, `intercom_api`, `http`, `brand`, `user_agent`, `_logging`) вынесена в HA-free пакет [`custom_components/elektronny_gorod/_core/`](../../custom_components/elektronny_gorod/_core/) (`myhome-proptech-core`). Нативная интеграция HA использует его через тонкие адаптеры (`http.py`, `api.py`, `brand.py`, `user_agent.py`, `temporal_code.py`, `const.py`).
 
 Из той же кодовой базы и одного multi-stage [`bridge/Dockerfile`](../../bridge/Dockerfile) собираются два образа:
-- **Standalone Bridge** (`--target final`, `mode: standalone`) — для NVR / Frigate / Scrypted / Node-RED / Telegram вне Home Assistant: встроенный `go2rtc 1.9.15 + ffmpeg`, управление домофоном/снимками/аварийным кодом/балансом/DND, scoped API-токены (`read`/`control`), SSE + HMAC-вебхуки, dual-brand FCM и встроенный Telegram-бот на чистом `aiohttp`.
+- **Standalone Bridge** (`--target final`, `mode: standalone`) — для NVR / Frigate / Scrypted / Node-RED / Telegram вне Home Assistant: встроенный `go2rtc + ffmpeg`, управление домофоном/снимками/аварийным кодом/балансом/DND, scoped API-токены (`read`/`control`), SSE + HMAC-вебхуки, dual-brand FCM и встроенный Telegram-бот на чистом `aiohttp`.
 - **HA OS Companion App** (`--target ha-app`, `mode: ha_companion`) — лёгкий `go2rtc`-движок без учётных данных оператора, без `discovery:` и с удалением `SUPERVISOR_TOKEN`/`HASSIO_TOKEN` перед запуском процессов. Интеграция находит его в 1 клик через live `get_supervisor_client(hass)` в [`companion_app.py`](../../custom_components/elektronny_gorod/companion_app.py) (`ConfigFlow` и `OptionsFlow`), полностью сохраняя нативный FCM/SIP/Media Source.
 
 ## Next reading

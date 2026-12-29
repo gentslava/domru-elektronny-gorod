@@ -1,26 +1,18 @@
 # syntax=docker/dockerfile:1
 ARG TARGETARCH
-FROM alexxit/go2rtc:1.9.15@sha256:e098de5c2f8040dc3d4784ed2d5cfdac3b0979f9349afe587ef6a670a14b9f4d AS go2rtc
+ARG GO2RTC_IMAGE=alexxit/go2rtc:latest-slim
+FROM ${GO2RTC_IMAGE} AS go2rtc
 
-FROM python:3.14.7-slim-bookworm@sha256:82bc3c539b8813ada9d68c63b40158fa002f7f33de9bf3312a3dfdc0620dff56 AS wheels
+FROM python:3.14-slim-bookworm AS wheels
 WORKDIR /build
-COPY bridge/packaging/requirements-build.lock bridge/packaging/requirements-runtime.lock ./
-RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements-build.lock \
-    && python -c 'from pathlib import Path; w,s,t=[],[],None; [((t:=s if l.strip().lower().startswith("http-ece==") else w) if l.strip() and not l.strip().startswith(("#","--hash=")) else None, (w if t is None else t).append(l)) for l in Path("requirements-runtime.lock").read_text(encoding="utf-8").splitlines()]; assert any(x.lower().startswith("http-ece==") for x in s); Path("/tmp/rw.lock").write_text("\n".join(w)+"\n"); Path("/tmp/rs.lock").write_text("\n".join(s)+"\n")' \
-    && python -m pip download --no-cache-dir --require-hashes --only-binary=:all: --no-deps -r /tmp/rw.lock -d /wheels \
-    && python -m pip wheel --no-cache-dir --require-hashes --no-deps --no-build-isolation --no-binary=http-ece -r /tmp/rs.lock -w /wheels \
-    && rm -f /tmp/rw.lock /tmp/rs.lock \
-    && test -z "$(find /wheels -maxdepth 1 -type f ! -name '*.whl')"
 COPY pyproject.toml MANIFEST.in LICENSE /core-src/
 COPY custom_components/elektronny_gorod/_core/ /core-src/custom_components/elektronny_gorod/_core/
-RUN python -m pip wheel --no-cache-dir --no-build-isolation --no-deps --wheel-dir /wheels /core-src
 COPY bridge/pyproject.toml ./
 COPY bridge/src/ ./src/
-RUN python -m pip wheel --no-cache-dir --no-build-isolation --no-deps --wheel-dir /wheels .
+RUN python -m pip wheel --no-cache-dir --wheel-dir /wheels /core-src ".[fcm]"
 
-FROM python:3.14.7-slim-bookworm@sha256:82bc3c539b8813ada9d68c63b40158fa002f7f33de9bf3312a3dfdc0620dff56 AS runtime
+FROM python:3.14-slim-bookworm AS runtime
 ARG BUILD_VERSION=0.1.0
-ARG FFMPEG_DEB_VERSION=7:5.1.9-0+deb12u1
 LABEL org.opencontainers.image.title="Dom.ru and Elektronny Gorod Bridge" \
       org.opencontainers.image.description="Standalone Dom.ru and Elektronny Gorod RTSP, intercom, Telegram, and HA companion media bridge" \
       org.opencontainers.image.licenses="MIT" \
@@ -28,8 +20,7 @@ LABEL org.opencontainers.image.title="Dom.ru and Elektronny Gorod Bridge" \
       io.hass.version="${BUILD_VERSION}" \
       io.hass.type="app"
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y "ffmpeg=${FFMPEG_DEB_VERSION}" \
-    && apt-mark hold ffmpeg \
+    && apt-get install --no-install-recommends -y ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 1000 bridge \
     && useradd --uid 1000 --gid bridge --no-create-home --home-dir /data bridge \

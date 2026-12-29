@@ -9,7 +9,6 @@
 !bridge/src/**
 !bridge/packaging/
 !bridge/packaging/container_entrypoint.py
-!bridge/packaging/requirements-*.lock
 !bridge/packaging/licenses/
 !bridge/packaging/licenses/**
 **/__pycache__

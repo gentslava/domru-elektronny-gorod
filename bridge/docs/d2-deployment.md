@@ -8,8 +8,8 @@
   - общим ядром (`pyproject.toml`, `MANIFEST.in`, `LICENSE`, `custom_components/elektronny_gorod/_core/**`);
   - пакетом Bridge (`bridge/pyproject.toml`, `bridge/src/**`, `bridge/packaging/**`).
 - Нативная интеграция HA (`custom_components/elektronny_gorod/*.py`), `frontend/`, `tests/` и секреты в контекст и образ не попадают.
-- Стадия `wheels` собирает оба wheel без сетевого скачивания зависимостей сверх закреплённых `requirements-build.lock` и `requirements-runtime.lock`: сначала `myhome-proptech-core`, затем `myhome-bridge` (оба используют только `aiohttp` и `yarl`).
-- В финальном образе `pip install --no-cache-dir --no-index --no-deps /wheels/*.whl` и `pip check` проверяют совместимость без `homeassistant`, `probatio` и `aiomqtt` (опциональные зависимости FCM `firebase-messaging` / `http-ece` закреплены с хешами в `requirements-runtime.lock` для dual-brand слушателя вызовов).
+- Стадия `wheels` собирает wheel-пакеты напрямую из диапазонов в `pyproject.toml` и `bridge/pyproject.toml` (`".[fcm]"`, без жёстких patch-lockфайлов), чтобы пересборка подхватывала patch/security-обновления в рамках мажорных версий.
+- В финальном образе `pip install --no-cache-dir --no-index --no-deps /wheels/*.whl` и `pip check` проверяют совместимость без `homeassistant`, `probatio` и `aiomqtt` (опциональный `firebase-messaging>=0.4.5,<1` используется для dual-brand слушателя вызовов).
 
 ## Воспроизводимые команды сборки и запуска
 

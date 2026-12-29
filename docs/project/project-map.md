@@ -113,7 +113,7 @@ elektronny-gorod/
 │       └── en.json
 │
 ├── bridge/                         ← Standalone Docker Bridge (`mode: standalone`) + HA OS Companion App (`ha-app/`)
-│   ├── Dockerfile                 ← multi-stage (`--target final` / `--target ha-app`), `go2rtc 1.9.15` + `ffmpeg` + wheelhouse
+│   ├── Dockerfile                 ← multi-stage (`--target final` / `--target ha-app`), `go2rtc` + `ffmpeg` + major-bounded Python deps
 │   ├── compose.yaml               ← standalone Compose (UID 1000, `read_only`, `cap_drop: [ALL]`)
 │   ├── ha-app/                    ← манифест HA OS Companion App (`domru_elektronny_gorod`, `mode: ha_companion`, без `discovery:`)
 │   ├── src/myhome_bridge/         ← REST/RTSP/SSE/Webhooks/FCM/Telegram-бот (0 лишних зависимостей) + модульный UI (`player.js`, `controls.js`, `onboarding.js`, `app.js`)

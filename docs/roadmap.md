@@ -386,7 +386,7 @@ Tests
 
 - [x] Выделено общее HA-free ядро `myhome-proptech-core` (`_core/`, актуально на 5.1.0, оба бренда `ntk`/`erth`).
 - [x] Добавлен HA OS Companion App (`mode: ha_companion`, без второго логина и без `discovery:`) с 1-click автодетектом через live Supervisor API в `ConfigFlow` и `OptionsFlow`.
-- [x] Реализован Standalone Docker Bridge (`go2rtc 1.9.15 + ffmpeg`, NVR/Frigate/Scrypted/Generic RTSP, двери/снимки/код/баланс/DND, scoped API + SSE + HMAC webhooks, dual-brand FCM, zero-dep Telegram-бот, модульный UI).
+- [x] Реализован Standalone Docker Bridge (`go2rtc + ffmpeg`, NVR/Frigate/Scrypted/Generic RTSP, двери/снимки/код/баланс/DND, scoped API + SSE + HMAC webhooks, dual-brand FCM, zero-dep Telegram-бот, модульный UI).
 - [x] Добавлены CI workflows (`bridge-tests.yaml`, `bridge-publish.yaml` без GitHub Releases per ADR-0017 §4).
 - [ ] Полевая приёмка: живой тест на реальных договорах ЭГ/Дом.ру (вкл. `CALL_INCOMING` на Дом.ру), установка на реальном HA OS Supervisor и 24h Frigate soak.
 

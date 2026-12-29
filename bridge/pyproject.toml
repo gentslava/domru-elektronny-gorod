@@ -15,10 +15,10 @@ dependencies = [
 
 [project.optional-dependencies]
 operator = [
-    "myhome-proptech-core>=0.1.0,<0.2",
+    "myhome-proptech-core>=0.1,<1",
 ]
 fcm = [
-    "firebase-messaging>=0.4.5,<0.5",
+    "firebase-messaging>=0.4.5,<1",
 ]
 
 [project.scripts]
