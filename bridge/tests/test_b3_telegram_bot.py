@@ -9,6 +9,7 @@ import logging
 from pathlib import Path
 import re
 import time
+import types
 from typing import Any
 
 from aiohttp import ClientSession, web
@@ -94,6 +95,12 @@ class FakeIntercom:
 
     def list_locks(self) -> list[FakeLock]:
         return list(self.locks)
+
+    def list_places(self) -> list[Any]:
+        return [
+            types.SimpleNamespace(place_id="p1", address="ул. Ленина, 1"),
+            types.SimpleNamespace(place_id="p2", address="пр. Мира, 2"),
+        ]
 
     async def async_open_lock(self, lock_id: str) -> dict[str, Any]:
         if self.open_error is not None:

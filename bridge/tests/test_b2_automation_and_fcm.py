@@ -409,12 +409,17 @@ async def test_webhook_delivery_hmac_redirects_retries_and_redaction(
             ) as r:
                 assert await r.json() == {"ok": False, "status_code": 502}
             assert counts["down"] == 4
-            # Verify EventBus.emit() background webhook fan-out completes and respects async_close.
+            # Verify EventBus.emit() background webhook fan-out completes with payload & HMAC.
             await env["storage"].async_mutate(lambda st: clone_state(
                 st, webhooks=[WebhookRecord("we", "Emit", f"{wh_base}/ok", sec, ["doorbell.ring"])]
             ))
+            expected_len = len(received) + 1
             bus.emit("doorbell.ring", {"place_id": "p1"})
-            await _wait_until_len(received, 2)
+            await _wait_until_len(received, expected_len)
+            emitted_hdrs, emitted_raw = received[-1]
+            assert emitted_hdrs["X-MyHome-Event"] == "doorbell.ring"
+            assert emitted_hdrs["X-MyHome-Signature"] == sign_webhook_payload(sec, emitted_raw)
+            assert json.loads(emitted_raw)["data"] == {"place_id": "p1"}
         finally:
             await env["bus"].async_close()
             await runner.cleanup()
