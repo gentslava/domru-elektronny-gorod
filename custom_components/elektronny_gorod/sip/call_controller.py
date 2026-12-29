@@ -817,8 +817,7 @@ class DoorbellCallController:
         if self._go2rtc is None:
             return None  # go2rtc не настроен → счётчик (degrade)
         loop = asyncio.get_running_loop()
-        target_host = getattr(self._go2rtc, "rtsp_host", None)
-        host_ip = await loop.run_in_executor(None, detect_lan_ip, target_host)
+        host_ip = await loop.run_in_executor(None, detect_lan_ip, self._go2rtc.rtsp_host)
         bridge = AudioBridge(host_ip, _DOWNLINK_PT)
         try:
             await bridge.start()
