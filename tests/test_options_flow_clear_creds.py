@@ -50,7 +50,7 @@ def _no_real_clientsession():
     всё равно не используется (validate_go2rtc замокан), поэтому MagicMock.
     """
     with patch(
-        "custom_components.elektronny_gorod.config_flow.async_get_clientsession",
+        "custom_components.elektronny_gorod.options_flow.async_get_clientsession",
         return_value=MagicMock(),
     ):
         yield
@@ -133,7 +133,7 @@ async def test_clear_creds_with_use_go2rtc_on_shows_auth_error(
 
     # Mock validate_go2rtc → returns auth_failed (как реальный server c auth on)
     with patch(
-        "custom_components.elektronny_gorod.config_flow.validate_go2rtc",
+        "custom_components.elektronny_gorod.options_flow.validate_go2rtc",
         new=AsyncMock(
             return_value=Go2RtcValidationResult(
                 ok=False, error="go2rtc_auth_failed", rtsp_host="127.0.0.1"
@@ -164,7 +164,7 @@ async def test_change_creds_to_new_values(
     )
 
     with patch(
-        "custom_components.elektronny_gorod.config_flow.validate_go2rtc",
+        "custom_components.elektronny_gorod.options_flow.validate_go2rtc",
         new=AsyncMock(
             return_value=Go2RtcValidationResult(
                 ok=True, error="", rtsp_host="127.0.0.1"

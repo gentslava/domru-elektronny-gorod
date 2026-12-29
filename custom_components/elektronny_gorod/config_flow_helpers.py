@@ -174,6 +174,32 @@ def build_go2rtc_data(
     }
 
 
+def build_companion_go2rtc_data(
+    *,
+    base_url: str,
+    rtsp_host: str,
+    keep_warm: bool = DEFAULT_GO2RTC_KEEP_WARM,
+    keep_warm_hidden: bool = DEFAULT_GO2RTC_KEEP_WARM_HIDDEN,
+) -> dict[str, Any]:
+    """Собрать поля go2rtc для 1-click подключения companion HA App."""
+    return {
+        CONF_USE_GO2RTC: True,
+        CONF_GO2RTC_BASE_URL: base_url,
+        CONF_GO2RTC_RTSP_HOST: rtsp_host,
+        CONF_GO2RTC_USERNAME: "",
+        CONF_GO2RTC_PASSWORD: "",
+        CONF_GO2RTC_KEEP_WARM: keep_warm,
+        CONF_GO2RTC_KEEP_WARM_HIDDEN: keep_warm_hidden,
+    }
+
+
+def go2rtc_menu_options(*, has_companion_app: bool) -> list[str]:
+    """Пункты меню выбора go2rtc (companion App — первым, если запущен)."""
+    if has_companion_app:
+        return ["use_companion_app", "go2rtc", "skip_go2rtc"]
+    return ["go2rtc", "skip_go2rtc"]
+
+
 def options_schema_and_suggested(
     entry: ConfigEntry,
 ) -> tuple[vol.Schema, dict[str, str]]:

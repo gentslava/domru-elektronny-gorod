@@ -2,6 +2,7 @@
   "domain": "elektronny_gorod",
   "name": "Дом.ру и Электронный город",
   "after_dependencies": [
+    "hassio",
     "media_source"
   ],
   "categories": [

@@ -13,11 +13,15 @@
 from __future__ import annotations
 
 from typing import Any, cast
-from urllib.parse import urlencode
 
 import probatio as vol
-from aiohttp import ClientError, ClientResponse
+from aiohttp import ClientError
 
+from ._core.intercom_api import (
+    async_query_temporal_code,
+    is_temporal_code_unavailable_error,
+    parse_temporal_code_payload,
+)
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, Platform
@@ -39,7 +43,6 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .const import DOMAIN
 from .coordinator import ElektronnyGorodConfigEntry
 from .entity_migration import lock_unique_id
-from .http import HTTP, OperatorResponseError, error_status
 
 SERVICE_GET_TEMPORAL_CODE = "get_temporal_code"
 
@@ -47,64 +50,6 @@ SERVICE_GET_TEMPORAL_CODE = "get_temporal_code"
 def temporal_code_signal(entry_id: str, access_control_id: str) -> str:
     """Сигнал синхронизации аварийного кода для конкретного домофона записи."""
     return f"{DOMAIN}_temporal_code_{entry_id}_{access_control_id}"
-
-
-def is_temporal_code_unavailable_error(err: Exception) -> bool:
-    """Вернуть True, если оператор явно ответил отсутствием кода (`500`/`6000`)."""
-    if isinstance(err, OperatorResponseError) and error_status(err) == 500:
-        err_body = err.error_body
-        if isinstance(err_body, dict) and str(err_body.get("errorCode", "")) == "6000":
-            return True
-    return False
-
-
-def parse_temporal_code_payload(
-    raw: dict[str, Any],
-) -> dict[str, str | None] | None:
-    """Извлечь `{code, type, update_date}` из ответа оператора или `None`."""
-    code = raw.get("code")
-    if not isinstance(code, str) or not code.strip():
-        return None
-    panel_type = raw.get("type")
-    update_date = raw.get("updateDate")
-    return {
-        "code": code,
-        "type": panel_type if isinstance(panel_type, str) else None,
-        "update_date": update_date if isinstance(update_date, str) else None,
-    }
-
-
-async def async_query_temporal_code(
-    http: HTTP, access_control_id: str | int
-) -> dict[str, Any]:
-    """Запросить аварийный код домофона по `access_control_id`.
-
-    `GET /rest/v1/temporal-codes?accessControlIds=<id>` отдаёт голый
-    JSON-массив `[{"accessControlId", "code", "type", "updateDate"}]`
-    (обёртка `{"data": [...]}` также допускается).
-    """
-    target_id = str(access_control_id)
-    query = urlencode({"accessControlIds": target_id})
-    api_url = f"/rest/v1/temporal-codes?{query}"
-    response = await http.get(api_url)
-    if not isinstance(response, ClientResponse):
-        raise TypeError(
-            f"Expected ClientResponse, got {type(response).__name__}"
-        )
-    payload = await response.json()
-    if isinstance(payload, dict):
-        payload = payload.get("data")
-    if not isinstance(payload, list):
-        return {}
-    for item in payload:
-        if (
-            isinstance(item, dict)
-            and item.get("accessControlId") is not None
-            and not isinstance(item.get("accessControlId"), bool)
-            and str(item.get("accessControlId")) == target_id
-        ):
-            return item
-    return {}
 
 
 def _lock_entry(

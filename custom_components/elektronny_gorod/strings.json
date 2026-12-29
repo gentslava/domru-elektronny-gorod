@@ -89,6 +89,7 @@
       },
       "go2rtc_menu": {
         "menu_options": {
+          "use_companion_app": "Connect Dom.ru and Elektronny Gorod app (recommended)",
           "go2rtc": "Set up go2rtc (audio + more stable)",
           "skip_go2rtc": "Skip"
         }
@@ -145,6 +146,13 @@
   },
   "options": {
     "step": {
+      "init_menu": {
+        "title": "go2rtc settings",
+        "menu_options": {
+          "use_companion_app": "Connect Dom.ru and Elektronny Gorod app (recommended)",
+          "manual_go2rtc": "Configure go2rtc manually"
+        }
+      },
       "init": {
         "title": "go2rtc settings",
         "description": "If you enable go2rtc, video will play with audio. External publishing is opt-in; disabled camera entities are never published, and hidden-camera publishing works only with the main publishing option.",

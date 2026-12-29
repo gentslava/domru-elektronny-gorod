@@ -17,4 +17,7 @@ else
 fi
 
 cd "$REPO_ROOT"
+if [[ $# -eq 0 && -d "bridge/src" ]]; then
+    exec "$PYTHON_BIN" .agents/hooks/check-secret-logs.py custom_components/elektronny_gorod bridge/src
+fi
 exec "$PYTHON_BIN" .agents/hooks/check-secret-logs.py "$@"

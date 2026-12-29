@@ -46,17 +46,38 @@ _TS_PACKET = 188  # пакет mpegts; клиентам уходят тольк�
 _DRAIN_TIMEOUT = 2.0  # медленный/мёртвый клиент дольше → выкидываем
 
 
-def detect_lan_ip() -> str:
-    """Primary LAN IP хоста HA — адрес, по которому go2rtc (в контейнере) дотянется
-    до моста. Как `_outbound_ip`, но к публичному IP → отдаёт LAN-интерфейс."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+def _probe_outbound_ip(target_host: str) -> str | None:
+    """Return local socket IP routed toward `target_host`, or `None` on failure."""
     try:
-        s.connect(("8.8.8.8", 80))
-        return s.getsockname()[0]
+        infos = socket.getaddrinfo(target_host, 80, type=socket.SOCK_DGRAM)
     except OSError:
-        return "127.0.0.1"
-    finally:
-        s.close()
+        return None
+    infos.sort(key=lambda item: 0 if item[0] == socket.AF_INET else 1)
+    for family, socktype, proto, _, sockaddr in infos:
+        s = socket.socket(family, socktype, proto)
+        try:
+            s.connect(sockaddr)
+            return str(s.getsockname()[0])
+        except OSError:
+            continue
+        finally:
+            s.close()
+    return None
+
+
+def detect_lan_ip(target_host: str | None = None) -> str:
+    """Local IP facing `target_host` (or primary LAN IP fallback).
+
+    On HA OS with `host_network: false` companion App, routing toward
+    `<addon_hostname>` returns `172.30.32.1` (the `hassio` bridge IP) instead
+    of a LAN/VPN address unreachable from inside the container.
+    """
+    if target_host:
+        if ip := _probe_outbound_ip(target_host):
+            return ip
+    if ip := _probe_outbound_ip("8.8.8.8"):
+        return ip
+    return "127.0.0.1"
 
 
 class AudioBridge:
@@ -89,7 +110,8 @@ class AudioBridge:
 
         Порт известен только после `start()`: контроллер отдаёт мост наружу
         лишь поднятым."""
-        return f"http://{self._host_ip}:{self._port}"
+        host = f"[{self._host_ip}]" if ":" in self._host_ip else self._host_ip
+        return f"http://{host}:{self._port}"
 
     def _ffmpeg_args(self) -> list[str]:
         """ffmpeg: G.711 (mulaw/alaw) из stdin → mpegts/aac в stdout (pipe:1)."""

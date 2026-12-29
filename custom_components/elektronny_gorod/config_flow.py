@@ -7,7 +7,6 @@ from typing import Any
 
 from homeassistant.config_entries import (
     SOURCE_REAUTH, SOURCE_RECONFIGURE, ConfigEntry, ConfigFlow, ConfigFlowResult,
-    OptionsFlow,
 )
 from homeassistant.core import callback
 from homeassistant.const import CONF_NAME
@@ -25,17 +24,20 @@ from .const import (
     DEFAULT_GO2RTC_KEEP_WARM_HIDDEN,
 )
 from .api import ElektronnyGorodAPI
+from .companion_app import CompanionAppInfo, async_detect_companion_app
 from .config_flow_helpers import (
     apply_contract_account as _apply_contract_account,
     as_id as _as_id,
+    build_companion_go2rtc_data as _build_companion_go2rtc_data,
     build_go2rtc_data as _build_go2rtc_data,
     credentials_schema as _credentials_schema,
     form_error as _form_error,
+    go2rtc_menu_options as _go2rtc_menu_options,
     go2rtc_setup_schema as _go2rtc_setup_schema,
-    options_schema_and_suggested as _options_schema_and_suggested,
     valid_subscriber as _valid_subscriber,
     verify_target_subscriber as _verify_target_subscriber,
 )
+from .options_flow import ElektronnyGorodOptionsFlowHandler
 from .helpers import hash_password, hash_password_timestamp, normalize_login
 from .brand import brand_for_operator
 from .user_agent import UserAgent
@@ -510,13 +512,45 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
         return result
 
     async def async_step_go2rtc_menu(self, user_input=None) -> ConfigFlowResult:
-        """Small decision step: configure go2rtc or skip it."""
+        """Small decision step: companion app, manual go2rtc, or skip."""
+        app = await async_detect_companion_app(self.hass)
+        self._companion_app: CompanionAppInfo | None = (
+            app if app is not None and app.is_running else None
+        )
         return self._record_step(
             self.async_show_menu(
                 step_id="go2rtc_menu",
-                menu_options=["go2rtc", "skip_go2rtc"],
+                menu_options=_go2rtc_menu_options(
+                    has_companion_app=self._companion_app is not None
+                ),
             )
         )
+
+    async def async_step_use_companion_app(self, user_input=None) -> ConfigFlowResult:
+        """Connect the running HA OS Companion App in 1 click."""
+        if self._entry_data is None:
+            return self.async_abort(reason="missing_entry_data")
+        app = getattr(self, "_companion_app", None) or await async_detect_companion_app(
+            self.hass
+        )
+        if app is None or not app.is_running:
+            return await self.async_step_go2rtc()
+        result = await validate_go2rtc(
+            app.base_url, async_get_clientsession(self.hass)
+        )
+        if not result.ok:
+            return self.async_show_form(
+                step_id="go2rtc",
+                data_schema=_go2rtc_setup_schema(),
+                errors={"base": result.error},
+            )
+        data = {
+            **self._entry_data,
+            **_build_companion_go2rtc_data(
+                base_url=app.base_url, rtsp_host=result.rtsp_host
+            ),
+        }
+        return self.async_create_entry(title=data[CONF_NAME], data=data)
 
     async def async_step_skip_go2rtc(self, user_input=None) -> ConfigFlowResult:
         """Create the entry without go2rtc configuration."""
@@ -572,50 +606,3 @@ class ElektronnyGorodConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry):
         """Return the options flow handler."""
         return ElektronnyGorodOptionsFlowHandler(config_entry)
-
-
-class ElektronnyGorodOptionsFlowHandler(OptionsFlow):
-    """Options flow for Elektronny Gorod integration (go2rtc settings)."""
-
-    def __init__(self, entry: ConfigEntry) -> None:
-        """Initialize the options flow state."""
-        self.entry = entry
-
-    async def async_step_init(self, user_input=None) -> ConfigFlowResult:
-        """Edit go2rtc settings after the integration has been set up."""
-        errors: dict[str, str] = {}
-        result = None
-
-        if user_input is not None:
-            use_go2rtc = bool(user_input.get(CONF_USE_GO2RTC, False))
-            base_url = normalize_base_url(user_input.get(CONF_GO2RTC_BASE_URL))
-            username = user_input.get(CONF_GO2RTC_USERNAME) or ""
-            password = user_input.get(CONF_GO2RTC_PASSWORD) or ""
-
-            if use_go2rtc:
-                if not base_url:
-                    errors["base"] = "go2rtc_required_fields"
-                else:
-                    result = await validate_go2rtc(
-                        base_url, async_get_clientsession(self.hass), username, password
-                    )
-                    if not result.ok:
-                        errors["base"] = result.error
-
-            if not errors:
-                data = _build_go2rtc_data(
-                    user_input,
-                    use_go2rtc=use_go2rtc,
-                    base_url=base_url,
-                    rtsp_host=result.rtsp_host if (use_go2rtc and result) else None,
-                    username=username,
-                    password=password,
-                )
-                return self.async_create_entry(title="", data=data)
-
-        schema, suggested_values = _options_schema_and_suggested(self.entry)
-        return self.async_show_form(
-            step_id="init",
-            data_schema=self.add_suggested_values_to_schema(schema, suggested_values),
-            errors=errors,
-        )

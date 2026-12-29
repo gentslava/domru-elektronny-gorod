@@ -104,12 +104,15 @@ async def test_options_flow_persists_keep_warm_flags(
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     with patch(
-        "custom_components.elektronny_gorod.config_flow.validate_go2rtc",
+        "custom_components.elektronny_gorod.options_flow.validate_go2rtc",
         new=AsyncMock(
             return_value=Go2RtcValidationResult(
                 ok=True, error="", rtsp_host="127.0.0.1"
             )
         ),
+    ), patch(
+        "custom_components.elektronny_gorod.options_flow.async_get_clientsession",
+        return_value=MagicMock(),
     ):
         finish = await hass.config_entries.options.async_configure(
             result["flow_id"],
