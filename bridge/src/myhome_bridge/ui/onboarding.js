@@ -56,7 +56,14 @@
     return ERROR_LABELS[code] || `Ошибка подключения (${code}). Попробуйте повторить.`;
   }
 
-  window.MyHomeOnboarding = function createOnboardingController({ $, show, showError, apiJson, onReloadAll }) {
+  window.MyHomeOnboarding = function createOnboardingController({
+    $,
+    show,
+    showError,
+    apiJson,
+    onReloadAll,
+    confirmAction,
+  }) {
     const op = {
       available: false,
       account: { connected: false },
@@ -345,6 +352,16 @@
       $("op-disconnect-btn").addEventListener("click", async () => {
         if (op.busy) {
           return;
+        }
+        if (confirmAction) {
+          const ok = await confirmAction(
+            "Отключить договор?",
+            "Текущие потоки и публикации NVR будут остановлены.",
+            "Отключить",
+          );
+          if (!ok) {
+            return;
+          }
         }
         showError("op-error", "");
         show($("op-notice"), false);

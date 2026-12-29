@@ -13,7 +13,8 @@
         <h1>MyHome Bridge</h1>
         <p id="status-line" class="muted">Проверка состояния…</p>
       </div>
-      <div class="topbar-actions">
+      <div class="topbar-actions row-gap">
+        <span id="balance-badge" class="status-pill hidden"></span>
         <button id="logout-btn" class="secondary hidden" type="button">Выйти</button>
       </div>
     </header>
@@ -41,144 +42,259 @@
     </section>
 
     <section id="dashboard-panel" class="hidden stack">
-      <section id="operator-panel" class="card stack">
-        <div class="row-between">
-          <h2>Договор оператора</h2>
-          <span id="op-status-badge" class="status-pill hidden"></span>
-        </div>
-        <p id="operator-unavailable" class="muted hidden">Операторский модуль недоступен в текущей сборке (режим без <code>myhome_core</code>).</p>
-        <div id="operator-body" class="stack hidden">
-          <div id="op-connected-box" class="stack hidden">
-            <p id="op-account-summary" class="muted"></p>
-            <p id="op-reauth-banner" class="notice warn hidden" role="status">Доступ к потокам приостановлен. Выполните повторный вход по действующему договору — после подтверждения камеры и предпросмотр восстановятся автоматически.</p>
-            <div class="row-gap">
-              <button id="op-reauth-btn" type="button">Повторный вход</button>
-              <button id="op-disconnect-btn" type="button" class="secondary danger-btn">Отключить договор</button>
-            </div>
-          </div>
+      <nav class="tabs row-gap" role="tablist" aria-label="Разделы панели">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab-btn="media">Камеры и двери</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-btn="automation">Автоматизация</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-btn="integrations">Интеграции</button>
+      </nav>
 
-          <div id="op-wizard-box" class="stack hidden">
-            <p id="op-reauth-mode-note" class="notice hidden">Повторный вход сохраняет выбранные публикации NVR после подтверждения того же договора.</p>
-            <div id="op-flow-actions" class="row-between hidden">
-              <strong id="op-flow-summary" class="small"></strong>
+      <div id="tab-media" class="stack">
+        <section id="operator-panel" class="card stack">
+          <div class="row-between">
+            <h2>Договор оператора</h2>
+            <span id="op-status-badge" class="status-pill hidden"></span>
+          </div>
+          <p id="operator-unavailable" class="muted hidden">Операторский модуль недоступен в текущей сборке (режим без <code>myhome_core</code>).</p>
+          <div id="operator-body" class="stack hidden">
+            <div id="op-connected-box" class="stack hidden">
+              <p id="op-account-summary" class="muted"></p>
+              <p id="op-reauth-banner" class="notice warn hidden" role="status">Доступ к потокам приостановлен. Выполните повторный вход по действующему договору — после подтверждения камеры и предпросмотр восстановятся автоматически.</p>
               <div class="row-gap">
-                <button id="op-back-btn" type="button" class="secondary">Назад</button>
-                <button id="op-cancel-btn" type="button" class="secondary">Отменить вход</button>
+                <button id="op-reauth-btn" type="button">Повторный вход</button>
+                <button id="op-disconnect-btn" type="button" class="secondary danger-btn">Отключить договор</button>
               </div>
             </div>
 
-            <div id="op-step-start" class="stack hidden">
-              <form id="op-start-form" class="stack">
-                <label>Телефон или номер договора
-                  <input id="op-phone" type="text" required autocomplete="tel" placeholder="+79990000001">
-                </label>
+            <div id="op-wizard-box" class="stack hidden">
+              <p id="op-reauth-mode-note" class="notice hidden">Повторный вход сохраняет выбранные публикации NVR после подтверждения того же договора.</p>
+              <div id="op-flow-actions" class="row-between hidden">
+                <strong id="op-flow-summary" class="small"></strong>
                 <div class="row-gap">
-                  <button id="op-start-btn" type="submit">Продолжить</button>
+                  <button id="op-back-btn" type="button" class="secondary">Назад</button>
+                  <button id="op-cancel-btn" type="button" class="secondary">Отменить вход</button>
                 </div>
-              </form>
-              <details id="op-token-details" class="token-details">
-                <summary>Запасной вход по готовому токену</summary>
-                <form id="op-token-form" class="stack">
-                  <label>Токен доступа
-                    <input id="op-token" type="password" required autocomplete="off">
+              </div>
+
+              <div id="op-step-start" class="stack hidden">
+                <form id="op-start-form" class="stack">
+                  <label>Телефон или номер договора
+                    <input id="op-phone" type="text" required autocomplete="tel" placeholder="+79990000001">
                   </label>
                   <div class="row-gap">
-                    <button id="op-token-btn" type="submit" class="secondary">Подключить токеном</button>
+                    <button id="op-start-btn" type="submit">Продолжить</button>
                   </div>
                 </form>
-              </details>
+                <details id="op-token-details" class="token-details">
+                  <summary>Запасной вход по готовому токену</summary>
+                  <form id="op-token-form" class="stack">
+                    <label>Токен доступа
+                      <input id="op-token" type="password" required autocomplete="off">
+                    </label>
+                    <div class="row-gap">
+                      <button id="op-token-btn" type="submit" class="secondary">Подключить токеном</button>
+                    </div>
+                  </form>
+                </details>
+              </div>
+
+              <form id="op-password-form" class="stack hidden">
+                <div id="op-step-password" class="stack hidden">
+                  <label>Пароль от приложения оператора
+                    <input id="op-password" type="password" required autocomplete="current-password">
+                  </label>
+                  <div class="row-gap">
+                    <button id="op-pass-submit" type="submit">Войти</button>
+                  </div>
+                </div>
+              </form>
+
+              <form id="op-contract-form" class="stack hidden">
+                <div id="op-step-contract" class="stack hidden">
+                  <p class="muted small">Выберите договор для получения SMS-кода:</p>
+                  <div id="op-contracts-list" class="stack" role="radiogroup" aria-label="Договоры оператора"></div>
+                  <div class="row-gap">
+                    <button id="op-contract-submit" type="submit">Выбрать и получить SMS</button>
+                  </div>
+                </div>
+              </form>
+
+              <form id="op-sms-form" class="stack hidden">
+                <div id="op-step-sms" class="stack hidden">
+                  <label>Код из SMS
+                    <input id="op-sms" type="text" inputmode="numeric" required autocomplete="one-time-code">
+                  </label>
+                  <div class="row-gap">
+                    <button id="op-sms-submit" type="submit">Подтвердить код</button>
+                  </div>
+                </div>
+              </form>
             </div>
 
-            <form id="op-password-form" class="stack hidden">
-              <div id="op-step-password" class="stack hidden">
-                <label>Пароль от приложения оператора
-                  <input id="op-password" type="password" required autocomplete="current-password">
-                </label>
-                <div class="row-gap">
-                  <button id="op-pass-submit" type="submit">Войти</button>
-                </div>
-              </div>
-            </form>
-
-            <form id="op-contract-form" class="stack hidden">
-              <div id="op-step-contract" class="stack hidden">
-                <p class="muted small">Выберите договор для получения SMS-кода:</p>
-                <div id="op-contracts-list" class="stack" role="radiogroup" aria-label="Договоры оператора"></div>
-                <div class="row-gap">
-                  <button id="op-contract-submit" type="submit">Выбрать и получить SMS</button>
-                </div>
-              </div>
-            </form>
-
-            <form id="op-sms-form" class="stack hidden">
-              <div id="op-step-sms" class="stack hidden">
-                <label>Код из SMS
-                  <input id="op-sms" type="text" inputmode="numeric" required autocomplete="one-time-code">
-                </label>
-                <div class="row-gap">
-                  <button id="op-sms-submit" type="submit">Подтвердить код</button>
-                </div>
-              </div>
-            </form>
+            <p id="op-notice" class="notice ok-box hidden" role="status"></p>
+            <p id="op-error" class="error hidden" role="alert"></p>
           </div>
+        </section>
 
-          <p id="op-notice" class="notice ok-box hidden" role="status"></p>
-          <p id="op-error" class="error hidden" role="alert"></p>
-        </div>
-      </section>
+        <section id="preview-panel" class="card hidden">
+          <div class="row-between">
+            <div>
+              <h2 id="preview-title">Предпросмотр</h2>
+              <p id="preview-badge" class="muted"></p>
+            </div>
+            <div class="row-gap">
+              <button id="unmute-btn" type="button" class="secondary hidden">Включить звук</button>
+              <button id="close-preview-btn" type="button" class="secondary">Закрыть просмотр</button>
+            </div>
+          </div>
+          <div class="video-wrap">
+            <video id="live-video" muted playsinline autoplay></video>
+          </div>
+          <p id="preview-telemetry" class="muted small"></p>
+        </section>
 
-      <section id="preview-panel" class="card hidden">
-        <div class="row-between">
-          <div>
-            <h2 id="preview-title">Предпросмотр</h2>
-            <p id="preview-badge" class="muted"></p>
-          </div>
-          <div class="row-gap">
-            <button id="unmute-btn" type="button" class="secondary hidden">Включить звук</button>
-            <button id="close-preview-btn" type="button" class="secondary">Закрыть просмотр</button>
-          </div>
-        </div>
-        <div class="video-wrap">
-          <video id="live-video" muted playsinline autoplay></video>
-        </div>
-        <p id="preview-telemetry" class="muted small"></p>
-      </section>
+        <section id="locks-panel" class="card stack">
+          <h2>Двери и режим «Не беспокоить»</h2>
+          <p id="controls-error" class="error hidden" role="alert"></p>
+          <div id="locks-list" class="cameras-grid"></div>
+          <div id="dnd-list" class="stack"></div>
+        </section>
 
-      <div class="card">
-        <div class="row-between">
-          <h2>Камеры</h2>
-          <div class="row-gap">
-            <label id="place-filter-wrap" class="inline-label hidden">Адрес
-              <select id="place-select"></select>
-            </label>
-            <label class="inline-label">Адрес NVR/LAN
-              <input id="rtsp-host-input" type="text" placeholder="192.168.1.20">
-            </label>
-            <button id="refresh-list-btn" class="secondary" type="button">Обновить</button>
+        <div class="card">
+          <div class="row-between">
+            <h2>Камеры</h2>
+            <div class="row-gap">
+              <label id="place-filter-wrap" class="inline-label hidden">Адрес
+                <select id="place-select"></select>
+              </label>
+              <label class="inline-label">Адрес NVR/LAN
+                <input id="rtsp-host-input" type="text" placeholder="192.168.1.20">
+              </label>
+              <button id="refresh-list-btn" class="secondary" type="button">Обновить</button>
+            </div>
           </div>
+          <div id="sync-banner" class="notice hidden" role="status">
+            <span id="sync-banner-text"></span>
+            <button id="sync-retry-btn" class="secondary hidden" type="button">Синхронизировать</button>
+          </div>
+          <p id="rtsp-note" class="muted"></p>
+          <p id="cameras-error" class="error hidden" role="alert"></p>
+          <div id="cameras-list" class="cameras-grid"></div>
         </div>
-        <div id="sync-banner" class="notice hidden" role="status">
-          <span id="sync-banner-text"></span>
-          <button id="sync-retry-btn" class="secondary hidden" type="button">Синхронизировать</button>
-        </div>
-        <p id="rtsp-note" class="muted"></p>
-        <p id="cameras-error" class="error hidden" role="alert"></p>
-        <div id="cameras-list" class="cameras-grid"></div>
       </div>
 
-      <section class="card">
-        <div class="row-between">
-          <h2>Frigate YAML (только опубликованные)</h2>
+      <div id="tab-automation" class="stack hidden">
+        <section class="card stack">
+          <h2>Push-уведомления FCM (мгновенные звонки)</h2>
+          <p id="fcm-status" class="muted small"></p>
           <div class="row-gap">
-            <button id="load-frigate-btn" class="secondary" type="button">Показать Frigate YAML</button>
-            <button id="rotate-rtsp-btn" class="secondary" type="button">Сменить RTSP-пароль</button>
+            <label class="inline-label"><input id="fcm-enabled" type="checkbox"> Включить FCM-слушатель</label>
+            <button id="fcm-save-btn" type="button">Сохранить</button>
+            <button id="fcm-reset-btn" type="button" class="secondary">Сбросить ключи</button>
           </div>
-        </div>
-        <pre id="frigate-yaml" class="code-box hidden"></pre>
-        <p id="frigate-error" class="error hidden" role="alert"></p>
-      </section>
+        </section>
+
+        <section class="card stack">
+          <h2>Telegram-бот</h2>
+          <p id="tg-status" class="muted small"></p>
+          <form id="tg-form" class="stack">
+            <label class="inline-label"><input id="tg-enabled" type="checkbox"> Включить бота</label>
+            <label>Bot Token (хранится зашифрованно/0600, не возвращается в API)
+              <input id="tg-token" type="password" autocomplete="off" placeholder="Оставьте пустым, чтобы сохранить текущий">
+            </label>
+            <label>Разрешённые chat_id (через запятую)
+              <input id="tg-chats" type="text" placeholder="123456789, -100987654321">
+            </label>
+            <div class="row-gap">
+              <label class="inline-label small"><input id="tg-notify-doorbell" type="checkbox"> Вызовы</label>
+              <label class="inline-label small"><input id="tg-notify-balance" type="checkbox"> Баланс</label>
+              <label class="inline-label small"><input id="tg-allow-code" type="checkbox"> Разрешить /code</label>
+            </div>
+            <div class="row-gap">
+              <button type="submit">Сохранить Telegram</button>
+              <button id="tg-test-btn" type="button" class="secondary">Отправить тест</button>
+            </div>
+            <p id="tg-error" class="error hidden" role="alert"></p>
+          </form>
+        </section>
+
+        <section class="card stack">
+          <h2>Scoped API-токены</h2>
+          <form id="token-form" class="row-gap">
+            <input id="token-name" type="text" placeholder="Например, Node-RED" required>
+            <select id="token-scope">
+              <option value="read">read (камеры, снимки, баланс)</option>
+              <option value="control">control (+ двери, код, DND)</option>
+            </select>
+            <button type="submit">Создать токен</button>
+          </form>
+          <div id="token-once-wrap" class="notice ok-box hidden">
+            <span class="small">Токен (показывается один раз):</span>
+            <input id="token-once-value" type="text" readonly class="rtsp-secret-box">
+          </div>
+          <div id="tokens-list" class="stack small"></div>
+        </section>
+
+        <section class="card stack">
+          <h2>HMAC-вебхуки</h2>
+          <form id="webhook-form" class="stack">
+            <div class="row-gap">
+              <input id="webhook-name" type="text" placeholder="Имя" required>
+              <input id="webhook-url" type="url" placeholder="http://192.168.1.50:1880/doorbell" required>
+              <input id="webhook-secret" type="password" placeholder="HMAC-секрет (необязательно)" autocomplete="off">
+            </div>
+            <div id="webhook-events" class="row-gap"></div>
+            <div><button type="submit">Добавить вебхук</button></div>
+          </form>
+          <p id="webhook-notice" class="notice ok-box hidden" role="status"></p>
+          <div id="webhooks-list" class="stack small"></div>
+        </section>
+      </div>
+
+      <div id="tab-integrations" class="stack hidden">
+        <section class="card stack">
+          <div class="row-between">
+            <h2>Конфигурации NVR (только опубликованные)</h2>
+            <div class="row-gap">
+              <button id="load-frigate-btn" class="secondary" type="button">Показать Frigate YAML</button>
+              <button id="rotate-rtsp-btn" class="secondary danger-btn" type="button">Сменить RTSP-пароль</button>
+            </div>
+          </div>
+          <div class="row-gap">
+            <button type="button" class="secondary" data-snippet-tab="frigate">Frigate YAML</button>
+            <button type="button" class="secondary" data-snippet-tab="rtsp">Generic RTSP</button>
+            <button type="button" class="secondary" data-snippet-tab="scrypted">Scrypted</button>
+          </div>
+          <pre id="snippet-output" class="code-box hidden"></pre>
+          <pre id="frigate-yaml" class="code-box hidden"></pre>
+          <p id="frigate-error" class="error hidden" role="alert"></p>
+        </section>
+      </div>
     </section>
   </main>
+
+  <section id="snapshot-dialog-wrap" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="card modal-card stack">
+      <div class="row-between">
+        <strong id="snapshot-title">Снимок</strong>
+        <button id="snapshot-close-btn" type="button" class="secondary">Закрыть</button>
+      </div>
+      <img id="snapshot-img" class="snapshot-preview" alt="Снимок камеры">
+    </div>
+  </section>
+
+  <dialog id="confirm-dialog" class="card confirm-dialog">
+    <div class="stack">
+      <h3 id="confirm-title">Подтверждение</h3>
+      <p id="confirm-message" class="muted"></p>
+      <div class="row-gap">
+        <button id="confirm-cancel-btn" type="button" class="secondary">Отмена</button>
+        <button id="confirm-ok-btn" type="button" class="danger-btn">Подтвердить</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="./player.js" defer></script>
+  <script src="./controls.js" defer></script>
   <script src="./onboarding.js" defer></script>
   <script src="./app.js" defer></script>
 </body>

@@ -13,13 +13,17 @@ from aiohttp import ClientSession
 
 from .auth import BridgeAuth
 from .config import BridgeConfig
+from .events import EventBus
+from .fcm_listener import FcmListener
 from .fixture import SyntheticFlvFixture
 from .go2rtc_client import Go2RtcClient
+from .intercom_service import IntercomService
 from .media_proxy import ScopedMediaProxy
 from .server import BridgeHttpServer
 from .storage import BridgeStorage
 from .streams import BridgeStreamManager
 from .supervisor import Go2RtcSupervisor
+from .telegram_bot import TelegramBotService
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +46,10 @@ class BridgeApplication:
         self.streams: BridgeStreamManager | None = None
         self.onboarding: Any = None
         self.operator_media: Any = None
+        self.event_bus: EventBus | None = None
+        self.intercom: IntercomService | None = None
+        self.fcm: FcmListener | None = None
+        self.telegram: TelegramBotService | None = None
         self.server: BridgeHttpServer | None = None
 
     async def _resolve_source_provider(self, camera_id: str) -> str:
@@ -52,10 +60,18 @@ class BridgeApplication:
         return await _empty_source_provider(camera_id)
 
     async def _on_account_connected(self, mode: Any, account: Any) -> None:
+        if self.intercom is not None:
+            self.intercom.clear_caches()
         if self.operator_media is not None:
             await self.operator_media.async_on_account_connected(mode, account)
+        if self.fcm is not None:
+            await self.fcm.async_on_account_changed()
 
     async def _on_disconnect_prepare(self) -> None:
+        if self.intercom is not None:
+            self.intercom.clear_caches()
+        if self.fcm is not None:
+            await self.fcm.async_on_disconnect()
         if self.operator_media is not None:
             await self.operator_media.async_prepare_disconnect()
 
@@ -110,8 +126,32 @@ class BridgeApplication:
             await self._start_media_stack(state.rtsp.username, state.rtsp.password)
             self.onboarding = self._create_onboarding_service()
             self.operator_media = self._create_operator_media()
+            self.event_bus = EventBus(
+                storage=self.storage, session_getter=lambda: self.session
+            )
+            if self.onboarding is not None and self.operator_media is not None:
+                self.intercom = IntercomService(
+                    onboarding=self.onboarding,
+                    catalog=self.operator_media.catalog,
+                    storage=self.storage,
+                    event_bus=self.event_bus,
+                )
+                self.fcm = FcmListener(
+                    storage=self.storage,
+                    event_bus=self.event_bus,
+                    session_getter=lambda: self.session,
+                    api_base_url=self._api_base_url,
+                )
+            self.telegram = TelegramBotService(
+                storage=self.storage,
+                event_bus=self.event_bus,
+                intercom=self.intercom,
+            )
             if self.operator_media is not None:
                 await self.operator_media.async_startup_sync()
+            if self.fcm is not None:
+                await self.fcm.async_start()
+            await self.telegram.async_start()
             assert self.supervisor is not None and self.streams is not None
             await self.streams.async_start()
             proxy = ScopedMediaProxy(
@@ -132,6 +172,10 @@ class BridgeApplication:
                 fixture=self.fixture,
                 onboarding=self.onboarding,
                 operator_media=self.operator_media,
+                event_bus=self.event_bus,
+                intercom=self.intercom,
+                fcm_listener=self.fcm,
+                telegram_service=self.telegram,
             )
             await self.server.async_start()
         except BaseException:
@@ -182,20 +226,38 @@ class BridgeApplication:
             await self.streams.async_reconcile()
 
     async def async_stop(self) -> None:
-        """Stop HTTP server, onboarding, operator media, streams, go2rtc, fixture, session."""
+        """Stop HTTP server, bots, FCM, event bus, media stack, fixture, and session."""
         server, self.server = self.server, None
+        telegram, self.telegram = self.telegram, None
+        fcm, self.fcm = self.fcm, None
+        event_bus, self.event_bus = self.event_bus, None
+        self.intercom = None
         onboarding, self.onboarding = self.onboarding, None
         operator_media, self.operator_media = self.operator_media, None
         streams, self.streams = self.streams, None
         supervisor, self.supervisor = self.supervisor, None
         fixture, self.fixture = self.fixture, None
         session, self.session = self.session, None
-        for component in (server, onboarding, operator_media, streams, supervisor, fixture):
+        for component in (
+            server,
+            telegram,
+            fcm,
+            onboarding,
+            operator_media,
+            streams,
+            supervisor,
+            fixture,
+        ):
             if component is not None:
                 try:
                     await component.async_stop()
                 except Exception as err:
                     _LOGGER.warning("Error stopping %s: %s", type(component).__name__, err)
+        if event_bus is not None:
+            try:
+                await event_bus.async_close()
+            except Exception as err:
+                _LOGGER.warning("Error closing EventBus: %s", err)
         if session is not None and not session.closed:
             await session.close()
 

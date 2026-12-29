@@ -232,6 +232,8 @@ async def _exercise_ntk_lan(page: CdpPage, secret: str) -> None:
 
 async def _exercise_erth_contract(page: CdpPage, ingress_url: str) -> None:
     await _click(page, "#op-disconnect-btn")
+    await _wait_js(page, "return document.getElementById('confirm-dialog').open === true;")
+    await _click(page, "#confirm-ok-btn")
     await _wait_js(
         page, "return !document.getElementById('op-wizard-box').classList.contains('hidden');"
     )
@@ -509,7 +511,7 @@ async def test_real_browser_preview_race_and_cancel() -> None:
     if _find_chrome() is None:
         pytest.skip("Chrome/Chromium binary not available")
     http_app = web.Application()
-    for asset in ("styles.css", "onboarding.js", "app.js"):
+    for asset in ("styles.css", "player.js", "controls.js", "onboarding.js", "app.js"):
         async def _serve_asset(
             _req: web.Request, name: str = asset
         ) -> web.StreamResponse:

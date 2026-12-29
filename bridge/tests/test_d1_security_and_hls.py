@@ -324,11 +324,12 @@ async def test_sec04_frigate_crlf_and_supervisor_yaml_unlink(tmp_path: Path) -> 
 
 def test_sec03_ui_no_auto_credentials_and_runtime_dir_mode(tmp_path: Path) -> None:
     assert myhome_bridge.__file__ is not None
-    app_js = Path(myhome_bridge.__file__).resolve().parent / "ui" / "app.js"
-    text = app_js.read_text(encoding="utf-8")
-    load_body = text.split("async function loadCameras()", 1)[1].split("async function ", 1)[0]
+    ui_dir = Path(myhome_bridge.__file__).resolve().parent / "ui"
+    app_text = (ui_dir / "app.js").read_text(encoding="utf-8")
+    player_text = (ui_dir / "player.js").read_text(encoding="utf-8")
+    load_body = app_text.split("async function loadCameras()", 1)[1].split("async function ", 1)[0]
     assert "include_credentials" not in load_body
-    assert "canPlayNativeHls" in text and "choosePreviewTransport" in text
+    assert "canPlayNativeHls" in player_text and "choosePreviewTransport" in player_text
     cfg = BridgeConfig.from_env(
         {"BRIDGE_DATA_DIR": str(tmp_path / "d"), "BRIDGE_RUNTIME_DIR": str(tmp_path / "r")}
     )

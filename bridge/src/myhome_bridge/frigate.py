@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 import json
 import re
+from typing import Any
 
 _SAFE_CAMERA_KEY_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
@@ -56,3 +57,42 @@ def render_frigate_yaml(entries: Iterable[FrigateCameraEntry]) -> str:
             ]
         )
     return "\n".join(lines) + "\n"
+
+
+def _validated_camera_name(item: FrigateCameraEntry) -> str:
+    if not _SAFE_CAMERA_KEY_RE.fullmatch(item.camera_id):
+        raise ValueError("Invalid camera_id for integration snippet")
+    return _sanitize_yaml_comment(item.name) or item.camera_id
+
+
+def render_generic_rtsp_entries(entries: Iterable[FrigateCameraEntry]) -> list[dict[str, Any]]:
+    """Render generic RTSP camera entries with sanitized display names."""
+    result: list[dict[str, Any]] = []
+    for item in entries:
+        result.append(
+            {
+                "camera_id": item.camera_id,
+                "name": _validated_camera_name(item),
+                "stream_name": item.stream_name,
+                "rtsp_url": item.rtsp_url,
+                "has_audio": item.has_audio,
+            }
+        )
+    return result
+
+
+def render_scrypted_snippet(entries: Iterable[FrigateCameraEntry]) -> str:
+    """Render valid JSON snippet ready for the Scrypted RTSP Camera plugin."""
+    payload = {
+        "plugin": "@scrypted/rtsp",
+        "cameras": [
+            {
+                "id": f"myhome_{item.camera_id}",
+                "name": _validated_camera_name(item),
+                "rtspUrl": item.rtsp_url,
+                "audio": item.has_audio is not False,
+            }
+            for item in entries
+        ],
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"

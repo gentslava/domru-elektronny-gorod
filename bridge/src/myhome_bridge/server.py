@@ -12,17 +12,24 @@ from aiohttp import web
 
 from .auth import SESSION_COOKIE, AuthContext, BridgeAuth, hash_password, verify_password
 from .config import BridgeConfig
+from .events import EventBus
+from .fcm_listener import FcmListener, FcmRouteHandler
 from .fixture import SyntheticFlvFixture
 from .frigate import FrigateCameraEntry, render_frigate_yaml
+from .intercom_routes import IntercomRouteHandler
+from .intercom_service import IntercomService
 from .media_proxy import ScopedMediaProxy
 from .onboarding_routes import OnboardingRouteHandler
 from .storage import AdminAccount, BridgeStorage
 from .streams import BridgeStreamManager, CameraDescriptor
 from .supervisor import Go2RtcSupervisor
+from .telegram_bot import TelegramBotService
+from .telegram_routes import TelegramRouteHandler
+from .token_routes import TokenAndAutomationRouteHandler
 
 _CSP_HEADER = (
     "default-src 'self'; media-src 'self' blob:; connect-src 'self' ws: wss:; "
-    "img-src 'self' data:; style-src 'self'; script-src 'self'"
+    "img-src 'self' data: blob:; style-src 'self'; script-src 'self'"
 )
 
 
@@ -54,6 +61,10 @@ class BridgeHttpServer:
         fixture: SyntheticFlvFixture | None = None,
         onboarding: Any = None,
         operator_media: Any = None,
+        event_bus: EventBus | None = None,
+        intercom: IntercomService | None = None,
+        fcm_listener: FcmListener | None = None,
+        telegram_service: TelegramBotService | None = None,
     ) -> None:
         self._config = config
         self._storage = storage
@@ -64,6 +75,10 @@ class BridgeHttpServer:
         self._fixture = fixture
         self._onboarding = onboarding
         self._operator_media = operator_media
+        self._event_bus = event_bus
+        self._intercom = intercom
+        self._fcm_listener = fcm_listener
+        self._telegram_service = telegram_service
         self._onboarding_routes = OnboardingRouteHandler(
             storage=storage,
             onboarding=onboarding,
@@ -106,6 +121,33 @@ class BridgeHttpServer:
         )
         r.add_get("/api/v1/nvr/frigate-config", self._handle_frigate_config)
         r.add_post("/api/v1/rtsp/rotate", self._handle_rotate_rtsp)
+        r.add_put("/api/v1/settings/rtsp-host", self._handle_set_rtsp_host)
+        if self._intercom is not None:
+            IntercomRouteHandler(
+                service=self._intercom,
+                streams=self._streams,
+                storage=self._storage,
+                config=self._config,
+                require_access=self._require_access,
+                require_control=self._require_control,
+                read_json_dict=self._read_json_dict,
+            ).register(r)
+        if self._event_bus is not None:
+            TokenAndAutomationRouteHandler(
+                self._storage,
+                self._event_bus,
+                self._require_access,
+                self._require_admin,
+                self._read_json_dict,
+            ).register(r)
+        if self._fcm_listener is not None:
+            FcmRouteHandler(
+                self._fcm_listener, self._storage, self._require_admin, self._read_json_dict
+            ).register(r)
+        if self._telegram_service is not None:
+            TelegramRouteHandler(
+                self._telegram_service, self._storage, self._require_admin, self._read_json_dict
+            ).register(r)
         if self._fixture is not None:
             r.add_post("/api/v1/fixture/{camera_id}/expire", self._handle_fixture_expire)
             r.add_get("/api/v1/fixture/{camera_id}/status", self._handle_fixture_status)
@@ -376,6 +418,7 @@ class BridgeHttpServer:
             return web.json_response({"error": "admin_required"}, status=403)
         rtsp_host = (
             _clean_rtsp_host(request.query.get("rtsp_host"))
+            or self._storage.state.rtsp_public_host
             or self._config.rtsp_public_host
         )
         place_id = (request.query.get("place_id") or "").strip() or None
@@ -459,7 +502,9 @@ class BridgeHttpServer:
         if self._config.rtsp_public_port is None:
             return web.json_response({"error": "rtsp_port_disabled"}, status=400)
         rtsp_host = (
-            _clean_rtsp_host(request.query.get("rtsp_host")) or self._config.rtsp_public_host
+            _clean_rtsp_host(request.query.get("rtsp_host"))
+            or self._storage.state.rtsp_public_host
+            or self._config.rtsp_public_host
         )
         if not rtsp_host:
             return web.json_response({"error": "rtsp_host_required"}, status=400)
@@ -487,6 +532,18 @@ class BridgeHttpServer:
             self._media_proxy._session, rtsp_username=rtsp.username, rtsp_password=rtsp.password
         )
         return web.json_response({"rotated": True, "username": rtsp.username})
+
+    async def _handle_set_rtsp_host(self, request: web.Request) -> web.Response:
+        self._require_admin(request, check_csrf=True)
+        body = await self._read_json_dict(request)
+        raw = body.get("rtsp_public_host")
+        if raw is not None and not isinstance(raw, str):
+            return web.json_response({"error": "invalid_rtsp_host"}, status=400)
+        cleaned = _clean_rtsp_host(raw) if isinstance(raw, str) and raw.strip() else None
+        if isinstance(raw, str) and raw.strip() and cleaned is None:
+            return web.json_response({"error": "invalid_rtsp_host"}, status=400)
+        saved = await self._storage.async_set_rtsp_public_host(cleaned)
+        return web.json_response({"rtsp_public_host": saved})
 
     async def _handle_fixture_expire(self, request: web.Request) -> web.Response:
         self._require_admin(request, check_csrf=True)
