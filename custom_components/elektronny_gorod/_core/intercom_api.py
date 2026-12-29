@@ -177,7 +177,7 @@ class CoreIntercomMixin:
         )
         try:
             response = await self.http.post(api_url, json.dumps(items))
-            ok = hasattr(response, "ok") and bool(response.ok)
+            ok = bool(getattr(response, "ok", False))
             release_if_response(response)
             return ok
         except TRANSPORT_ERRORS:

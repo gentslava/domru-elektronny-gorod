@@ -5,7 +5,6 @@
 !src/**
 !packaging/
 !packaging/container_entrypoint.py
-!packaging/requirements-*.lock
 !packaging/licenses/
 !packaging/licenses/**
 **/__pycache__

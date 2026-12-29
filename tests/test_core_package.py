@@ -133,7 +133,7 @@ def test_core_imports_without_homeassistant_or_probatio(tmp_path: Path) -> None:
     base_py = getattr(sys, "_base_executable", sys.executable)
     env = {"PATH": "", "PYTHONPATH": f"{pkg_root}:{deps_dir}"}
     result = subprocess.run(
-        [base_py, "-s", "-c", script],
+        [base_py, "-S", "-c", script],
         cwd=tmp_path,
         env=env,
         capture_output=True,

@@ -97,18 +97,20 @@ def test_core_modules_have_zero_forbidden_imports() -> None:
 
 def _run_uv_build(src_dir: Path, flag: str, out_dir: Path) -> None:
     env = {
-        "PATH": os.environ.get("PATH", ""),
-        "HOME": os.environ.get("HOME", ""),
-        "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(Path.home() / ".cache" / "uv")),
+        k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "VIRTUAL_ENV"}
     }
-    res = subprocess.run(
-        ["uv", "build", "--offline", flag, "--out-dir", str(out_dir), str(src_dir)],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    env.setdefault("UV_CACHE_DIR", str(Path.home() / ".cache" / "uv"))
+    cmd = ["uv", "build", "--offline", flag, "--out-dir", str(out_dir), str(src_dir)]
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60, check=False)
+    if res.returncode != 0 and "network was disabled" in (res.stderr or ""):
+        res = subprocess.run(
+            ["uv", "build", flag, "--out-dir", str(out_dir), str(src_dir)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
     assert res.returncode == 0, res.stderr or res.stdout
 
 
@@ -131,7 +133,7 @@ def _verify_isolated_coinstall(tmp_path: Path, core_whl: Path, bridge_whl: Path)
     )
     base_py = getattr(sys, "_base_executable", sys.executable)
     res = subprocess.run(
-        [base_py, "-s", "-c", check_code],
+        [base_py, "-S", "-c", check_code],
         cwd=tmp_path,
         env={"PATH": "", "PYTHONPATH": str(site)},
         capture_output=True,
