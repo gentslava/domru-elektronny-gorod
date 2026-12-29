@@ -87,12 +87,16 @@ def render_go2rtc_config(
         }
     lines: list[str] = []
     for section, values in config_obj.items():
-        if not values:
-            lines.append(f"{section}: {{}}")
-            continue
         lines.append(f"{section}:")
+        if not values:
+            continue
         for key, value in values.items():
-            lines.append(f"  {key}: {json.dumps(value, ensure_ascii=False)}")
+            if isinstance(value, list):
+                lines.append(f"  {key}:")
+                for item in value:
+                    lines.append(f"    - {json.dumps(item, ensure_ascii=False)}")
+            else:
+                lines.append(f"  {key}: {json.dumps(value, ensure_ascii=False)}")
     return "\n".join(lines) + "\n"
 
 

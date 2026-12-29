@@ -1,0 +1,102 @@
+name: Bridge Tests
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'bridge/**'
+      - 'custom_components/elektronny_gorod/_core/**'
+      - 'pyproject.toml'
+      - 'MANIFEST.in'
+      - '.agents/hooks/check-secret-logs.py'
+      - '.agents/hooks/check-secret-logs.sh'
+      - '.github/workflows/bridge-tests.yaml'
+  pull_request:
+    paths:
+      - 'bridge/**'
+      - 'custom_components/elektronny_gorod/_core/**'
+      - 'pyproject.toml'
+      - 'MANIFEST.in'
+      - '.agents/hooks/check-secret-logs.py'
+      - '.agents/hooks/check-secret-logs.sh'
+      - '.github/workflows/bridge-tests.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge-python:
+    name: bridge (no-HA venv + pytest + ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Build wheels and install into clean venv without Home Assistant
+        run: |
+          python -m pip install --upgrade pip build ruff==0.17.5
+          python -m build --wheel --outdir /tmp/bridge-wheels .
+          python -m build --wheel --outdir /tmp/bridge-wheels ./bridge
+          python -m venv /tmp/bridge-venv
+          /tmp/bridge-venv/bin/python -m pip install --upgrade pip
+          /tmp/bridge-venv/bin/python -m pip install \
+            -r bridge/requirements_test.txt \
+            /tmp/bridge-wheels/myhome_proptech_core-*.whl \
+            /tmp/bridge-wheels/myhome_bridge-*.whl
+          /tmp/bridge-venv/bin/python -c \
+            "import importlib.util; assert importlib.util.find_spec('homeassistant') is None"
+
+      - name: Run bridge pytest suite
+        run: /tmp/bridge-venv/bin/pytest bridge/tests/ -q
+
+      - name: Run Ruff on bridge
+        run: ruff check --config bridge/pyproject.toml bridge/src bridge/tests bridge/packaging
+
+      - name: Run secret log scan
+        run: bash .agents/hooks/check-secret-logs.sh
+
+      - name: Run bridge readability report
+        run: python .agents/hooks/check-readability.py --report bridge/src/myhome_bridge
+
+  bridge-docker-smoke:
+    name: bridge (docker build smoke)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [final, ha-app]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.target }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: bridge/Dockerfile
+          target: ${{ matrix.target }}
+          push: false
+          load: true
+          tags: myhome-bridge:ci-${{ matrix.target }}
+          cache-from: type=gha,scope=bridge-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=bridge-${{ matrix.target }}
+
+      - name: Smoke check image runtime
+        run: |
+          docker run --rm --entrypoint python myhome-bridge:ci-${{ matrix.target }} -c \
+            "import importlib.util, firebase_messaging; assert importlib.util.find_spec('homeassistant') is None"
+          docker run --rm --entrypoint python myhome-bridge:ci-${{ matrix.target }} -m pip check
+          docker run --rm --entrypoint /usr/local/bin/go2rtc myhome-bridge:ci-${{ matrix.target }} --version
+          docker run --rm --entrypoint ffmpeg myhome-bridge:ci-${{ matrix.target }} -version | head -n 1

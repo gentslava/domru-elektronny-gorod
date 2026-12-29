@@ -70,7 +70,8 @@ def test_sanitize_media_log_line_and_render_config() -> None:
     )
     assert "127.0.0.1:1984" in yaml_text
     assert 'username: "nvr_1"' in yaml_text
-    assert "streams: {}" in yaml_text
+    assert "streams:\n" in yaml_text
+    assert "streams: {}" not in yaml_text
 
 
 def test_ffmpeg_source_video_only_has_no_audio_or_silence() -> None:
