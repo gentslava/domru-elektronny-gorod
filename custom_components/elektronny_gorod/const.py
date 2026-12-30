@@ -69,9 +69,10 @@ AREA_INTERCOM: Final = "Домофоны"
 AREA_INDOOR_CAM: Final = "Камеры дома"
 AREA_PUBLIC_CAM: Final = "Городские камеры"
 
-# Realtime doorbell-call signal: fcm.py (sender) → event.py (entity listener).
-# Shared cross-module → в const.py (см. constants-locality.md).
-SIGNAL_DOORBELL: Final = f"{DOMAIN}_doorbell"
+def doorbell_signal(entry_id: str) -> str:
+    """Return the realtime doorbell dispatcher signal for one config entry."""
+    return f"{DOMAIN}_doorbell_{entry_id}"
+
 
 # Дверь домофона открыта из HA: lock.py (sender, аргумент — `access_control_id: str`)
 # → DoorbellCallController (listener, __init__.py подписывает). Shared → в const.py.

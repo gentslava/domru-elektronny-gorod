@@ -36,8 +36,8 @@ from .const import (
     STREAM_MANAGER_DATA,
     RECONFIGURE_RELOAD_DATA,
     SIGNAL_DOOR_OPENED,
-    SIGNAL_DOORBELL,
     SIP_DATA as _SIP_DATA,
+    doorbell_signal,
 )
 from .coordinator import (
     ElektronnyGorodConfigEntry,
@@ -224,7 +224,7 @@ async def async_setup_entry(
     fcm_listener = DoorbellFcmListener(hass, entry, coordinator.api)
 
     # Two-way audio: контроллер приёма вызова (REGISTER-on-ring). Трекает
-    # активный FCM-вызов (SIGNAL_DOORBELL) и драйвит SipManager по сервису
+    # активный FCM-вызов этой записи и драйвит SipManager по сервису
     # `answer`/`hangup`. FCM-токен берёт у listener (push-params REGISTER).
     sip_controller = DoorbellCallController(
         hass,
@@ -237,7 +237,9 @@ async def async_setup_entry(
         camera_resolver=lambda ac: _resolve_call_camera_id(coordinator, ac),
     )
     entry.async_on_unload(
-        async_dispatcher_connect(hass, SIGNAL_DOORBELL, sip_controller.handle_signal)
+        async_dispatcher_connect(
+            hass, doorbell_signal(entry.entry_id), sip_controller.handle_signal
+        )
     )
     entry.async_on_unload(
         async_dispatcher_connect(

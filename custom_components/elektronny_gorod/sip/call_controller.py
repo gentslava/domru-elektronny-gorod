@@ -1,7 +1,7 @@
 """DoorbellCallController — HA-glue приёма вызова домофона (register-on-ring, ADR-0012).
 
 Связывает части:
-- FCM `SIGNAL_DOORBELL` (ring/ended) → трекинг активного вызова + окно `CallInvalidated`;
+- FCM-сигнал записи (ring/ended) → трекинг активного вызова + окно `CallInvalidated`;
   на `ring` сразу **держим** SIP (`SipManager.register_and_hold`: REGISTER → forked
   INVITE → `100 Trying`) — зеркало приложения, чтобы получать `CANCEL` и быстро отвечать;
 - сервис `answer` → `SipManager.accept` (200 OK на держимый INVITE) → RTP-latching;
@@ -178,10 +178,10 @@ class DoorbellCallController:
         self._last_call_id: str | None = None
         self._call_started_at: str | None = None
 
-    # ---- трекинг активного вызова (из SIGNAL_DOORBELL) ----
+    # ---- трекинг активного вызова по FCM-сигналу записи ----
     @callback
     def handle_signal(self, payload: dict[str, Any]) -> None:
-        """SIGNAL_DOORBELL: `ring` → запомнить + держать SIP; `ended` → снять."""
+        """`ring` → запомнить + держать SIP; `ended` → снять."""
         event_type = payload.get("event_type")
         attrs = payload.get("attributes") or {}
         # Диагностика гонки двух звонков (какой `ended` какой вызов трогает).

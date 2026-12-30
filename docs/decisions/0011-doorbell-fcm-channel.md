@@ -22,7 +22,7 @@
 **Принимать FCM-пуш вызова внутри интеграции (in-HA), не отдельным sidecar'ом.**
 
 1. **`event`-сущность** `EventDeviceClass.DOORBELL` на домофон, типы `ring` (`CALL_INCOMING`) и `ended` (`CALL_END_ANSWERED_MOBILE`). Открытие двери — существующий `lock` (`accessControlOpen`), видео — go2rtc.
-2. **Изолированный модуль `fcm.py`** держит FCM-соединение (firebase-messaging), парсит push и рассылает `SIGNAL_DOORBELL` → event-сущность. Запуск — background-task в `async_setup_entry`, teardown — `async_on_unload`.
+2. **Изолированный модуль `fcm.py`** держит FCM-соединение (firebase-messaging), парсит push и отправляет `doorbell_signal(entry_id)` → event-сущность и SIP-контроллер той же записи. Запуск — background-task в `async_setup_entry`, teardown — `async_on_unload`.
 3. **Публичный Firebase-конфиг приложения** (`FCM_PROJECT_ID/APP_ID/SENDER_ID/ API_KEY/BUNDLE_ID`) — в `const.py`, как `BASE_API_URL`. Это **не секреты и не привязаны к юзеру/устройству**: одинаковы у всех пользователей приложения, зашиты в APK (`google-services.json`). Google официально считает Firebase API key не-секретом (защита — package + SHA-1 restriction). Per-device/user данные (FCM-токен, FCM-creds, операторский токен) — генерятся в рантайме и хранятся в `entry.data`, НЕ хардкодятся.
 4. **Graceful degradation.** Весь FCM-флоу под try/except: при сбое (Google сломал приватный API, нет сети, протух токен) — warning, остальная интеграция (polling) работает, событие просто не стреляет. `async_setup_entry` не падает.
 5. **Scope v1** — только NTK/myhome-вариант (`myhome.proptech.ru`). Дом.ру (Huawei Push / HMS) и двусторонний звук (SIP) — отдельные будущие фичи.
@@ -47,7 +47,7 @@
 
 ### Mitigation
 - **Graceful degradation** — слом FCM не ломает интеграцию, только отключает событие.
-- Логика изолирована в `fcm.py` за чётким интерфейсом (`SIGNAL_DOORBELL`) — замена механизма (другая библиотека, sidecar-bridge) не задевает event-сущность.
+- Логика изолирована в `fcm.py` за чётким интерфейсом (`doorbell_signal(entry_id)`) — замена механизма (другая библиотека, sidecar-bridge) не задевает event-сущность.
 - `firebase-messaging` — поддерживаемая библиотека (линия Lemoine→sdb9696), переживает изменения приватного API через bump зависимости.
 
 ## Alternatives considered

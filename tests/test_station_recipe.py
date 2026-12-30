@@ -428,7 +428,9 @@ def test_doorbell_and_lock_share_device() -> None:
     assert call_sensor.device_info is not None
     assert call_sensor.native_value == CALL_STATE_IDLE
     fake_coordinator = SimpleNamespace(data={"places": []})
-    doorbell_event = ElektronnyGorodDoorbellEvent(fake_coordinator, lock_meta, None)  # type: ignore[arg-type]
+    doorbell_event = ElektronnyGorodDoorbellEvent(
+        fake_coordinator, lock_meta, entry_id="test-entry"  # type: ignore[arg-type]
+    )
     door_lock = ElektronnyGorodLock(fake_coordinator, lock_meta, None)  # type: ignore[arg-type]
     assert doorbell_event.device_info is not None and door_lock.device_info is not None
     assert (

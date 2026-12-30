@@ -1,7 +1,7 @@
 """Doorbell call `event` entity — приём realtime-события вызова домофона.
 
 Событие приходит по FCM data-push (см. fcm.py), парсится и рассылается через
-dispatcher (`SIGNAL_DOORBELL`). Эта сущность ловит его и стреляет `event`:
+dispatcher (`doorbell_signal(entry_id)`). Сущность этой записи публикует `event`:
 - `ring`  — входящий вызов (`CALL_INCOMING`);
 - `ended` — вызов завершён/принят на другом устройстве (`CALL_END_ANSWERED_MOBILE`).
 
@@ -33,7 +33,7 @@ from .const import (
     DOMAIN,
     DOORBELL_CALL_WINDOW_FALLBACK_SEC,
     LOGGER,
-    SIGNAL_DOORBELL,
+    doorbell_signal,
 )
 from .coordinator import (
     ElektronnyGorodConfigEntry,
@@ -172,6 +172,7 @@ async def async_setup_entry(
             coordinator,
             lock_info,
             place_device_id(hass, entry.entry_id, str(lock_info["place_id"])),
+            entry_id=entry.entry_id,
         )
         for lock_info in by_ac.values()
     )
@@ -453,8 +454,11 @@ class ElektronnyGorodDoorbellEvent(
         coordinator: ElektronnyGorodUpdateCoordinator,
         lock_info: dict[str, Any],
         via_device_id: str | None = None,
+        *,
+        entry_id: str,
     ) -> None:
         super().__init__(coordinator)
+        self._doorbell_signal = doorbell_signal(entry_id)
         self._place_id: str = lock_info["place_id"]
         self._access_control_id: str = lock_info["access_control_id"]
         self._entrance_id = lock_info.get("entrance_id")
@@ -479,7 +483,9 @@ class ElektronnyGorodDoorbellEvent(
         """Подписка на realtime-сигнал вызова + baseline «нет вызова»."""
         await super().async_added_to_hass()
         self.async_on_remove(
-            async_dispatcher_connect(self.hass, SIGNAL_DOORBELL, self._handle_doorbell)
+            async_dispatcher_connect(
+                self.hass, self._doorbell_signal, self._handle_doorbell
+            )
         )
         self.async_on_remove(self._cancel_auto_end)
         # EventEntity(RestoreEntity) сам восстанавливает последнее событие после
