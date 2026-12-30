@@ -522,6 +522,23 @@ class DoorbellFcmListener:
             data={**self._entry.data, CONF_FCM_CREDENTIALS: credentials},
         )
 
+    def _resolve_doorbell_place(self, place_id: str, access_control_id: str) -> str:
+        """Use the account's place for a uniquely matched shared intercom."""
+        if not access_control_id:
+            return place_id
+        coordinator = getattr(self._entry, "runtime_data", None)
+        snapshot = getattr(coordinator, "data", None) or {}
+        places = {
+            str(lock["place_id"])
+            for lock in snapshot.get("locks", ())
+            if str(lock.get("access_control_id") or "") == access_control_id
+            and lock.get("place_id")
+        }
+        if place_id not in places and len(places) == 1:
+            LOGGER.info("FCM: using the account's place for a shared intercom")
+            return next(iter(places))
+        return place_id
+
     @callback
     def _on_notification(self, notification: dict, persistent_id: str, *_: Any) -> None:
         """Callback firebase-messaging: парсит push → SIGNAL_DOORBELL."""
@@ -545,13 +562,17 @@ class DoorbellFcmListener:
         }
         if event_type == "ended":
             attributes["reason"] = "answered_elsewhere"
+        access_control_id = str(data.get("AccessControlId") or "")
+        place_id = self._resolve_doorbell_place(
+            str(data.get("PlaceId") or ""), access_control_id
+        )
         async_dispatcher_send(
             self._hass,
             SIGNAL_DOORBELL,
             {
                 "event_type": event_type,
-                "place_id": str(data.get("PlaceId") or ""),
-                "access_control_id": str(data.get("AccessControlId") or ""),
+                "place_id": place_id,
+                "access_control_id": access_control_id,
                 "attributes": attributes,
             },
         )
