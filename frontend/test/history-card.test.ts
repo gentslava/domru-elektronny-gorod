@@ -80,4 +80,87 @@ describe("eg-event-history-card", () => {
     expect(card.shadowRoot?.querySelector('[role="alert"]')).toBeNull();
     expect(card.shadowRoot?.querySelector("li")?.textContent).toContain("Gate 1");
   });
+
+  it("renders key_activated events with key-round icon, .key class, and Russian titles", async () => {
+    const entityId = "event.account_1_place_1_event_history";
+    const callWS = vi.fn().mockResolvedValue({
+      entity_id: entityId,
+      source_name: "ул. Ленина 1",
+      page: 0,
+      last: true,
+      events: [
+        {
+          event_id: "k1",
+          event_type: "key_activated",
+          occurred_at: 1770033700,
+          place_id: "1",
+          key_name: "Денис",
+        },
+        {
+          event_id: "k2",
+          event_type: "key_activated",
+          occurred_at: 1770033600,
+          place_id: "1",
+          source_id: "2",
+          source_name: "Подъезд 1",
+        },
+      ],
+    });
+
+    card = document.createElement("eg-event-history-card") as EgEventHistoryCard;
+    card.setConfig({ entity: entityId });
+    card.hass = { states: {}, locale: { language: "ru" }, callWS };
+    document.body.append(card);
+    await vi.waitFor(() => expect(card?.shadowRoot?.querySelectorAll("li")).toHaveLength(2));
+
+    const items = [...card.shadowRoot!.querySelectorAll("li")];
+    expect(items[0]?.classList.contains("key")).toBe(true);
+    expect(items[0]?.querySelector("eg-icon")?.getAttribute("name")).toBe("key-round");
+    expect(items[0]?.querySelector(".event-title")?.textContent).toBe("Открытие ключом: Денис");
+    expect(items[0]?.querySelector(".source")?.textContent).toBe("ул. Ленина 1");
+
+    expect(items[1]?.classList.contains("key")).toBe(true);
+    expect(items[1]?.querySelector("eg-icon")?.getAttribute("name")).toBe("key-round");
+    expect(items[1]?.querySelector(".event-title")?.textContent).toBe("Открытие ключом");
+    expect(items[1]?.querySelector(".source")?.textContent).toBe("Подъезд 1");
+  });
+
+  it("renders key_activated events with English titles with and without key_name", async () => {
+    const entityId = "event.account_1_place_1_event_history";
+    const callWS = vi.fn().mockResolvedValue({
+      entity_id: entityId,
+      source_name: "Home",
+      page: 0,
+      last: true,
+      events: [
+        {
+          event_id: "k1",
+          event_type: "key_activated",
+          occurred_at: 1770033700,
+          key_name: "Denis",
+        },
+        {
+          event_id: "k2",
+          event_type: "key_activated",
+          occurred_at: 1770033600,
+        },
+      ],
+    });
+
+    card = document.createElement("eg-event-history-card") as EgEventHistoryCard;
+    card.setConfig({ entity: entityId });
+    card.hass = { states: {}, locale: { language: "en" }, callWS };
+    document.body.append(card);
+    await vi.waitFor(() => expect(card?.shadowRoot?.querySelectorAll("li")).toHaveLength(2));
+
+    const items = [...card.shadowRoot!.querySelectorAll("li")];
+    expect(items[0]?.classList.contains("key")).toBe(true);
+    expect(items[0]?.querySelector("eg-icon")?.getAttribute("name")).toBe("key-round");
+    expect(items[0]?.querySelector(".event-title")?.textContent).toBe("Opened with key: Denis");
+    expect(items[0]?.querySelector(".source")?.textContent).toBe("Home");
+
+    expect(items[1]?.classList.contains("key")).toBe(true);
+    expect(items[1]?.querySelector("eg-icon")?.getAttribute("name")).toBe("key-round");
+    expect(items[1]?.querySelector(".event-title")?.textContent).toBe("Opened with key");
+  });
 });

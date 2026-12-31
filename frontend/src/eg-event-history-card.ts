@@ -16,10 +16,17 @@ import {
   resolveHistoryConfig,
   type HistoryCardConfig,
   type HistoryEventRow,
+  type HistoryEventType,
   type HistoryFeedState,
   type HistorySource,
 } from "./history/model.js";
 import { historyCardStyles } from "./history/styles.js";
+
+const EVENT_STYLE: Record<HistoryEventType, { cls: string; icon: string }> = {
+  call_accepted: { cls: "accepted", icon: "phone" },
+  call_missed: { cls: "missed", icon: "phone-off" },
+  key_activated: { cls: "key", icon: "key-round" },
+};
 
 interface HassLike {
   states: Record<string, { state: string; attributes: Record<string, unknown> }>;
@@ -213,14 +220,17 @@ export class EgEventHistoryCard extends LitElement {
     strings: ReturnType<typeof historyStrings>,
     sources: HistorySource[],
   ): TemplateResult {
-    const missed = event.event_type === "call_missed";
+    const { cls, icon } = EVENT_STYLE[event.event_type];
     const occurred = new Date(event.occurred_at * 1000);
     const source = sources.find((item) => item.key === event.source_key)?.label
       ?? event.source_name;
-    return html`<li class="event ${missed ? "missed" : "accepted"}">
-      <span class="event-icon"><eg-icon name=${missed ? "phone-off" : "phone"}></eg-icon></span>
+    const title = event.event_type === "key_activated" && event.key_name
+      ? `${strings.event.key_activated}: ${event.key_name}`
+      : strings.event[event.event_type];
+    return html`<li class="event ${cls}">
+      <span class="event-icon"><eg-icon name=${icon}></eg-icon></span>
       <span class="event-copy">
-        <span class="event-title">${strings.event[event.event_type]}</span>
+        <span class="event-title">${title}</span>
         ${source ? html`<span class="source">${source}</span>` : nothing}
       </span>
       <time datetime=${occurred.toISOString()}>${formatHistoryTime(event.occurred_at, this._lang)}</time>
