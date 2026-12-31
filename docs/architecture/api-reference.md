@@ -1638,6 +1638,30 @@ Data-payload (структура, плейсхолдеры):
 
 **Открытие двери из события:** `AllowOpen: "true"` → существующий `POST /rest/v1/places/{place_id}/accesscontrols/{ac_id}/actions` с телом `{"name": "accessControlOpen"}` (см. раздел Access controls). Видео — go2rtc по `externalCameraId`. Полный цикл «звонок → FCM-пуш → программное открытие» проверен вживую.
 
+### FCM data-push: события места (`data["u"]`, `placeEvent` — static-only APK 9.13.0)
+
+В отличие от звонкового канала (`PushType`), обычные пуш-события приходят JSON-строкой в ключе `data["u"]` (`la4.java`, `PushEventRawJsonAdapter` / `EventRawJsonAdapter` / `PayloadRawJsonAdapter` / `SourceRawJsonAdapter`, подписанный APK 9.13.0):
+
+```jsonc
+{
+  "event": {
+    "type": "placeEvent",
+    "payload": {
+      "id": "<event_id>",
+      "placeId": 12345,
+      "eventTypeName": "<openDoorNotification | belatedOpenDoorNotification | accessKeyActivated | infoNotification | ...>",
+      "timestamp": 1777213000,         // long в Moshi (в пуше может приходить строкой)
+      "message": "<серверный текст>",  // структурированного keyId/keyName нет
+      "source": { "id": 101, "type": "<accessControl | billingSystem | ...>" },
+      "actions": []
+    }
+  }
+}
+```
+
+- В APK 9.13.0 канал уведомлений `OPEN_BY_KEY` (`open_by_key_notification_channel`) привязан к `eventTypeName == "openDoorNotification"`; `ub4.java` отображает `openDoorNotification` и `belatedOpenDoorNotification` как «Открытие ключом» (`event_title_open_by_key`), а `accessKeyActivated` — как `event_title_access_key_activated`.
+- Отдельного поля идентификатора ключа в `PayloadRaw` и `POST /rest/v1/events/search` нет; имя ключа сопоставляется локально по списку `GET /api/mh-access-key/mobile/v1/rest/v1/access-keys?placeId=<place_id>` (`access_keys.py`, S-21: `accessKeyCode` и сырое `message` не выходят за границу парсера).
+
 ## Next reading
 
 - [ADR-0006: Mirror application behavior](../decisions/0006-mirror-app-behavior.md)
