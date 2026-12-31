@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, NoReturn
 from urllib.parse import quote, urlencode
@@ -14,6 +14,12 @@ from aiohttp import ClientError, ClientResponse, ClientResponseError
 from homeassistant.core import HomeAssistant
 
 from ._logging import redact_path
+from .access_keys import (
+    HistoryEvent as HistoryEvent,
+    KeyMatch,
+    async_query_access_keys,
+    parse_history_events,
+)
 from .const import LOGGER
 from .http import HTTP, OperatorResponseError, ServicePipeBlockError, error_status, is_service_pipe_block
 from .user_agent import UserAgent
@@ -29,18 +35,6 @@ _DEVICE_INSTALLATIONS = (
 )
 _SUBSCRIBER_NOTIFICATIONS = "/rest/v1/subscriberNotifications"
 _SUBSCRIBER_PLACES = "/rest/v3/subscriber-places"
-
-
-@dataclass(frozen=True, slots=True)
-class HistoryEvent:
-    """Sanitized event DTO used by the durable-history pipeline."""
-
-    id: str
-    place_id: str
-    event_type: str
-    timestamp: int
-    source_type: str
-    source_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -550,6 +544,7 @@ class ElektronnyGorodAPI:
         place_ids: list[int],
         *,
         page: int = 0,
+        key_resolver: Callable[[str, Any], KeyMatch | None] | None = None,
     ) -> HistoryPage:
         """Query one page of sanitized durable events for the given places."""
         api_url = f"/rest/v1/events/search?page={page}&sort=occurredAt%2CDESC"
@@ -561,22 +556,18 @@ class ElektronnyGorodAPI:
         )
 
         payload = await response.json()
-        events = tuple(
-            HistoryEvent(
-                id=str(item["id"]),
-                place_id=str(item["placeId"]),
-                event_type=str(item["eventTypeName"]),
-                timestamp=int(item["timestamp"]),
-                source_type=str((item.get("source") or {})["type"]),
-                source_id=str((item.get("source") or {})["id"]),
-            )
-            for item in (payload or {}).get("content") or []
-        )
         return HistoryPage(
-            events=events,
+            events=parse_history_events(payload, key_resolver=key_resolver),
             number=int((payload or {}).get("number") or 0),
             last=bool((payload or {}).get("last")),
         )
+
+    async def query_access_keys(
+        self,
+        place_id: str,
+    ) -> list[dict[str, Any]] | None:
+        """Query access keys for a place without exposing raw credentials."""
+        return await async_query_access_keys(self.http, place_id)
 
     async def query_camera_events(
         self,

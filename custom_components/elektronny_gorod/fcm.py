@@ -20,6 +20,7 @@ polling-данные (камеры, замки, баланс, история) п
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
@@ -32,14 +33,17 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .access_keys import KeyMatch, classify_key_event, parse_place_event
 from .api import ElektronnyGorodAPI
 from .brand import AppBrand
 from .const import (
     CONF_FCM_CREDENTIALS,
     DOMAIN,
+    EVENT_KEY_ACTIVATED,
     LOGGER,
     doorbell_signal,
 )
+from .history import history_signal
 
 if TYPE_CHECKING:
     from firebase_messaging import (
@@ -220,11 +224,17 @@ class DoorbellFcmListener:
     """Держит FCM-соединение и рассылает событие вызова через dispatcher."""
 
     def __init__(
-        self, hass: HomeAssistant, entry: ConfigEntry, api: ElektronnyGorodAPI
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        api: ElektronnyGorodAPI,
+        *,
+        key_resolver: Callable[[str, Any], KeyMatch | None] | None = None,
     ) -> None:
         self._hass = hass
         self._entry = entry
         self._api = api
+        self._key_resolver = key_resolver
         self._client: Any = None
         # Watchdog: unsub периодического контроля живости + guard от
         # перекрытия повторных переподнятий.
@@ -547,11 +557,55 @@ class DoorbellFcmListener:
         return place_id
 
     @callback
+    def _handle_place_event(self, raw: str) -> None:
+        """Parse FCM `placeEvent` push and dispatch sanitized key openings."""
+        parsed = parse_place_event(raw)
+        if parsed is None:
+            LOGGER.debug("FCM: placeEvent payload не распознан — пропуск")
+            return
+        event_type = parsed["event_type"]
+        place_id = parsed["place_id"]
+        is_key, match = classify_key_event(
+            event_type,
+            parsed["message"],
+            place_id,
+            self._key_resolver,
+        )
+        if not is_key:
+            LOGGER.debug(
+                "FCM: placeEvent %s не обрабатывается — пропуск",
+                event_type,
+            )
+            return
+        payload: dict[str, Any] = {
+            "event_type": EVENT_KEY_ACTIVATED,
+            "event_id": parsed["id"],
+            "occurred_at": parsed["timestamp"],
+            "place_id": place_id,
+            "source_type": parsed["source_type"],
+            "source_id": parsed["source_id"],
+        }
+        if match is not None:
+            if match.key_name is not None:
+                payload["key_name"] = match.key_name
+            if match.key_service_id is not None:
+                payload["key_service_id"] = match.key_service_id
+        async_dispatcher_send(
+            self._hass,
+            history_signal(self._entry.entry_id),
+            payload,
+        )
+
+    @callback
     def _on_notification(self, notification: dict, persistent_id: str, *_: Any) -> None:
-        """Parse a push and dispatch it to this config entry's listeners."""
+        """Parse a push and dispatch it to this config entry's doorbell or history listeners."""
         if self._stopping:
             return
         data = (notification or {}).get("data") or {}
+        raw_place_event = data.get("u")
+        if isinstance(raw_place_event, str) and raw_place_event:
+            self._handle_place_event(raw_place_event)
+            return
         push_type = data.get("PushType") or data.get("google.c.a.m_l")
         event_type = _PUSH_TYPE_EVENT.get(str(push_type)) if push_type else None
         if not event_type:

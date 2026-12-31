@@ -254,7 +254,9 @@ async def async_setup_entry(
 
     # Build the optional realtime listener now so SIP can read its token later,
     # but do not claim/start FCM until all fallible setup awaits have completed.
-    fcm_listener = DoorbellFcmListener(hass, entry, coordinator.api)
+    fcm_listener = DoorbellFcmListener(
+        hass, entry, coordinator.api, key_resolver=history_manager.resolve_access_key
+    )
     _setup_sip_controller(hass, entry, coordinator, fcm_listener)
     async_register_history_ws_command(hass)
     # Phase C (ADR-0013): WS-команда uplink-микрофона (браузер → HA-WS → SIP)
