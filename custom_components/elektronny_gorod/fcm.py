@@ -3,8 +3,8 @@
 Эмулирует регистрацию Android-устройства в FCM (firebase-messaging, проект
 бренда записи — `brand.py`: ntk-myhome у «Мой Дом», myhome-3b9cc у «Умного
 Дом.ру»), привязывает токен у оператора (api.register_push_device) и держит
-MTalk-сокет. На CALL_INCOMING / CALL_END_ANSWERED_MOBILE рассылает SIGNAL_DOORBELL
-→ event-сущность (event.py).
+MTalk-сокет. На CALL_INCOMING / CALL_END_ANSWERED_MOBILE отправляет сигнал
+записи интеграции → event-сущность (event.py) и SIP-контроллер.
 
 ⚠️ Флоу опирается на приватные API Google (ADR-0011) и работает под graceful
 degradation: сбой подключения логируется warning'ом, setup entry не падает,
@@ -38,7 +38,7 @@ from .const import (
     CONF_FCM_CREDENTIALS,
     DOMAIN,
     LOGGER,
-    SIGNAL_DOORBELL,
+    doorbell_signal,
 )
 
 if TYPE_CHECKING:
@@ -522,9 +522,33 @@ class DoorbellFcmListener:
             data={**self._entry.data, CONF_FCM_CREDENTIALS: credentials},
         )
 
+    def _resolve_doorbell_place(self, place_id: str, access_control_id: str) -> str:
+        """Use the account's place for a uniquely matched shared intercom."""
+        if not access_control_id:
+            return place_id
+        coordinator = getattr(self._entry, "runtime_data", None)
+        snapshot = getattr(coordinator, "data", None) or {}
+        # Lock rows can be missing after a partial refresh. The account's
+        # place list still tells us which pushed IDs should stay untouched.
+        if place_id and any(
+            str((row.get("place") or {}).get("id") or "") == place_id
+            for row in snapshot.get("places", ())
+        ):
+            return place_id
+        places = {
+            str(lock["place_id"])
+            for lock in snapshot.get("locks", ())
+            if str(lock.get("access_control_id") or "") == access_control_id
+            and lock.get("place_id")
+        }
+        if len(places) == 1 and place_id not in places:
+            LOGGER.info("FCM: using the account's place for a shared intercom")
+            return next(iter(places))
+        return place_id
+
     @callback
     def _on_notification(self, notification: dict, persistent_id: str, *_: Any) -> None:
-        """Callback firebase-messaging: парсит push → SIGNAL_DOORBELL."""
+        """Parse a push and dispatch it to this config entry's listeners."""
         if self._stopping:
             return
         data = (notification or {}).get("data") or {}
@@ -545,13 +569,17 @@ class DoorbellFcmListener:
         }
         if event_type == "ended":
             attributes["reason"] = "answered_elsewhere"
+        access_control_id = str(data.get("AccessControlId") or "")
+        place_id = self._resolve_doorbell_place(
+            str(data.get("PlaceId") or ""), access_control_id
+        )
         async_dispatcher_send(
             self._hass,
-            SIGNAL_DOORBELL,
+            doorbell_signal(self._entry.entry_id),
             {
                 "event_type": event_type,
-                "place_id": str(data.get("PlaceId") or ""),
-                "access_control_id": str(data.get("AccessControlId") or ""),
+                "place_id": place_id,
+                "access_control_id": access_control_id,
                 "attributes": attributes,
             },
         )

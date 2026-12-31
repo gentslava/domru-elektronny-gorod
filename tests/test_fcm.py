@@ -1,6 +1,6 @@
 """Тесты FCM-listener (fcm.py).
 
-Без реального Google: парсинг пуша → SIGNAL_DOORBELL; старт регистрирует токен;
+Без реального Google: парсинг пуша → сигнал записи; старт регистрирует токен;
 сбой checkin не валит (graceful degradation). firebase-messaging замокан.
 """
 from __future__ import annotations
@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -28,7 +29,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.elektronny_gorod.const import DOMAIN, LOGGER, SIGNAL_DOORBELL
+from custom_components.elektronny_gorod.const import DOMAIN, LOGGER, doorbell_signal
 from custom_components.elektronny_gorod.fcm import (
     FCM_ABORT_AFTER_ERRORS,
     FCM_RETRY_BACKOFFS,
@@ -61,6 +62,7 @@ def _listener(
     entry.title = title
     entry.data = {}
     entry.disabled_by = None
+    entry.runtime_data = None
     api = MagicMock()
     api.register_push_device = AsyncMock(return_value=True)
     return DoorbellFcmListener(hass, entry, api), api
@@ -81,9 +83,9 @@ def _create_repair_issue(
     )
 
 
-def _capture(hass: HomeAssistant) -> list:
+def _capture(hass: HomeAssistant, entry_id: str = "entry-1") -> list:
     got: list = []
-    async_dispatcher_connect(hass, SIGNAL_DOORBELL, lambda p: got.append(p))
+    async_dispatcher_connect(hass, doorbell_signal(entry_id), got.append)
     return got
 
 
@@ -114,6 +116,81 @@ async def test_call_end_dispatches_ended(hass: HomeAssistant):
     await hass.async_block_till_done()
     assert got[0]["event_type"] == "ended"
     assert got[0]["attributes"]["reason"] == "answered_elsewhere"
+
+
+@pytest.mark.parametrize("push_type,event_type", [
+    ("CALL_INCOMING", "ring"),
+    ("CALL_END_ANSWERED_MOBILE", "ended"),
+])
+async def test_shared_intercom_dispatches_the_accounts_place(
+    hass: HomeAssistant, push_type: str, event_type: str
+) -> None:
+    listener, _ = _listener(hass)
+    listener._entry.runtime_data = SimpleNamespace(data={
+        "places": [{"place": {"id": "GUEST"}}, {"place": {"id": "OTHER"}}],
+        "locks": [
+            {"place_id": "GUEST", "access_control_id": 101, "entrance_id": 1},
+            {"place_id": "GUEST", "access_control_id": 101, "entrance_id": 2},
+            {"place_id": "OTHER", "access_control_id": 102},
+        ],
+    })
+    got = _capture(hass)
+
+    listener._on_notification({"data": {
+        "PushType": push_type, "PlaceId": "OWNER", "AccessControlId": "101",
+        "Call-ID": "call-1",
+    }}, "pid")
+    await hass.async_block_till_done()
+
+    assert len(got) == 1
+    assert got[0]["event_type"] == event_type
+    assert got[0]["place_id"] == "GUEST"
+    assert got[0]["access_control_id"] == "101"
+    assert got[0]["attributes"]["call_id"] == "call-1"
+
+
+@pytest.mark.parametrize("place_id,access_control_id", [
+    ("P2", "101"),  # Exact match across multiple accessible places.
+    ("OTHER", "101"),  # Two possible places: keep the original ID.
+    ("OTHER", "999"),  # Unknown intercom: keep the original ID.
+])
+async def test_doorbell_keeps_place_without_a_unique_replacement(
+    hass: HomeAssistant, place_id: str, access_control_id: str
+) -> None:
+    listener, _ = _listener(hass)
+    listener._entry.runtime_data = SimpleNamespace(data={"locks": [
+        {"place_id": "P1", "access_control_id": 101},
+        {"place_id": "P2", "access_control_id": 101},
+    ]})
+    got = _capture(hass)
+
+    listener._on_notification({"data": {
+        "PushType": "CALL_INCOMING", "PlaceId": place_id,
+        "AccessControlId": access_control_id,
+    }}, "pid")
+    await hass.async_block_till_done()
+
+    assert len(got) == 1
+    assert got[0]["place_id"] == place_id
+
+
+async def test_known_place_is_preserved_when_its_locks_are_missing(
+    hass: HomeAssistant,
+) -> None:
+    listener, _ = _listener(hass)
+    listener._entry.runtime_data = SimpleNamespace(data={
+        "places": [{"place": {"id": 1}}, {"place": {"id": 2}}],
+        "locks": [{"place_id": 1, "access_control_id": 101}],
+    })
+    got = _capture(hass)
+
+    listener._on_notification({"data": {
+        "PushType": "CALL_INCOMING", "PlaceId": "2", "AccessControlId": "101",
+    }}, "pid")
+    await hass.async_block_till_done()
+
+    assert len(got) == 1
+    assert got[0]["place_id"] == "2"
 
 
 async def test_unknown_push_type_ignored(hass: HomeAssistant):

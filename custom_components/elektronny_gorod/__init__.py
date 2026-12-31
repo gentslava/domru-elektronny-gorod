@@ -36,8 +36,8 @@ from .const import (
     STREAM_MANAGER_DATA,
     RECONFIGURE_RELOAD_DATA,
     SIGNAL_DOOR_OPENED,
-    SIGNAL_DOORBELL,
     SIP_DATA as _SIP_DATA,
+    doorbell_signal,
 )
 from .coordinator import (
     ElektronnyGorodConfigEntry,
@@ -180,6 +180,39 @@ def _setup_stream_manager(
     return stream_manager
 
 
+def _setup_sip_controller(
+    hass: HomeAssistant,
+    entry: ElektronnyGorodConfigEntry,
+    coordinator: ElektronnyGorodUpdateCoordinator,
+    fcm_listener: DoorbellFcmListener,
+) -> None:
+    """Create and wire the per-entry SIP call controller."""
+    # Two-way audio: контроллер приёма вызова (REGISTER-on-ring). Трекает
+    # активный FCM-вызов этой записи и драйвит SipManager по сервису
+    # `answer`/`hangup`. FCM-токен берёт у listener (push-params REGISTER).
+    sip_controller = DoorbellCallController(
+        hass,
+        coordinator.api,
+        # `fcm_token` присваивается только внутри `_async_connect`, а тот
+        # достижим лишь после успешной регистрации ниже — до неё токен и так
+        # `None`, отдельный флаг ничего не добавлял.
+        lambda: fcm_listener.fcm_token,
+        go2rtc=_build_go2rtc_config(entry),
+        camera_resolver=lambda ac: _resolve_call_camera_id(coordinator, ac),
+    )
+    entry.async_on_unload(
+        async_dispatcher_connect(
+            hass, doorbell_signal(entry.entry_id), sip_controller.handle_signal
+        )
+    )
+    entry.async_on_unload(
+        async_dispatcher_connect(
+            hass, SIGNAL_DOOR_OPENED, sip_controller.handle_door_opened
+        )
+    )
+    hass.data.setdefault(_SIP_DATA, {})[entry.entry_id] = sip_controller
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ElektronnyGorodConfigEntry
 ) -> None:
@@ -222,29 +255,7 @@ async def async_setup_entry(
     # Build the optional realtime listener now so SIP can read its token later,
     # but do not claim/start FCM until all fallible setup awaits have completed.
     fcm_listener = DoorbellFcmListener(hass, entry, coordinator.api)
-
-    # Two-way audio: контроллер приёма вызова (REGISTER-on-ring). Трекает
-    # активный FCM-вызов (SIGNAL_DOORBELL) и драйвит SipManager по сервису
-    # `answer`/`hangup`. FCM-токен берёт у listener (push-params REGISTER).
-    sip_controller = DoorbellCallController(
-        hass,
-        coordinator.api,
-        # `fcm_token` присваивается только внутри `_async_connect`, а тот
-        # достижим лишь после успешной регистрации ниже — до неё токен и так
-        # `None`, отдельный флаг ничего не добавлял.
-        lambda: fcm_listener.fcm_token,
-        go2rtc=_build_go2rtc_config(entry),
-        camera_resolver=lambda ac: _resolve_call_camera_id(coordinator, ac),
-    )
-    entry.async_on_unload(
-        async_dispatcher_connect(hass, SIGNAL_DOORBELL, sip_controller.handle_signal)
-    )
-    entry.async_on_unload(
-        async_dispatcher_connect(
-            hass, SIGNAL_DOOR_OPENED, sip_controller.handle_door_opened
-        )
-    )
-    hass.data.setdefault(_SIP_DATA, {})[entry.entry_id] = sip_controller
+    _setup_sip_controller(hass, entry, coordinator, fcm_listener)
     async_register_history_ws_command(hass)
     # Phase C (ADR-0013): WS-команда uplink-микрофона (браузер → HA-WS → SIP)
     # + раздача Lovelace-карты микрофона статикой.

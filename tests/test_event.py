@@ -1,6 +1,6 @@
 """Тесты `event`-сущности вызова домофона (event.py).
 
-Проверяем без реального FCM — через ручной `async_dispatcher_send(SIGNAL_DOORBELL)`:
+Проверяем без реального FCM — через dispatcher-сигнал записи интеграции:
 - сущность создаётся (одна на домофон AC1);
 - `ring` стреляет с атрибутами; `ended` стреляет;
 - payload для чужого AC игнорируется.
@@ -32,8 +32,8 @@ from custom_components.elektronny_gorod.const import (
     CONF_USER_AGENT,
     DOORBELL_CALL_WINDOW_FALLBACK_SEC,
     DOMAIN,
-    SIGNAL_DOORBELL,
     SIP_DATA,
+    doorbell_signal,
 )
 from custom_components.elektronny_gorod import history
 
@@ -118,12 +118,21 @@ async def _setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
-def _history_signal_for_entity(hass: HomeAssistant, entity_id: str) -> str:
-    """Resolve the config-entry-scoped history signal for a registry entity."""
+def _config_entry_id_for_entity(hass: HomeAssistant, entity_id: str) -> str:
     registered = er.async_get(hass).async_get(entity_id)
     assert registered is not None
     assert registered.config_entry_id is not None
-    return history.history_signal(registered.config_entry_id)
+    return registered.config_entry_id
+
+
+def _history_signal_for_entity(hass: HomeAssistant, entity_id: str) -> str:
+    """Resolve the config-entry-scoped history signal for a registry entity."""
+    return history.history_signal(_config_entry_id_for_entity(hass, entity_id))
+
+
+def _send_doorbell(hass: HomeAssistant, entity_id: str, payload: dict) -> None:
+    entry_id = _config_entry_id_for_entity(hass, entity_id)
+    async_dispatcher_send(hass, doorbell_signal(entry_id), payload)
 
 
 def _cancel_call_controller_loop_timers(hass: HomeAssistant) -> None:
@@ -142,7 +151,7 @@ def _cancel_call_controller_loop_timers(hass: HomeAssistant) -> None:
 async def _drain_call_controller_timers(hass: HomeAssistant) -> None:
     """Снять таймеры call_controller: ring watchdog и idle reset после `ended`.
 
-    event.py и call_controller слушают один SIGNAL_DOORBELL; после A-72 teardown
+    event.py и call_controller слушают один сигнал записи; после A-72 teardown
     теста без дренажа pytest ловит lingering timer (_on_ring_expired / _on_idle_reset).
     """
     async_fire_time_changed(
@@ -648,10 +657,78 @@ async def test_initial_state_baseline_no_call(hass: HomeAssistant, mock_api):
     assert state.attributes["event_type"] == "ended"
 
 
+async def test_shared_intercom_push_only_updates_the_originating_entry(
+    hass: HomeAssistant, mock_api
+) -> None:
+    owner, guest = _entry(), _entry("A2", "S2")
+    owner.add_to_hass(hass)
+    await _setup_entry(hass, owner)
+
+    api = mock_api.return_value
+    guest_api = MagicMock(wraps=api)
+    guest_api.query_places = AsyncMock(return_value=[{
+        "subscriber": {"id": "S2", "accountId": "A2"},
+        "place": {"id": "P2", "address": {"apartment": "57"}},
+    }])
+    guest_api.query_access_controls = AsyncMock(return_value=[{
+        "id": "AC1", "name": "Door", "allowOpen": True,
+    }])
+    mock_api.return_value = guest_api
+    guest.add_to_hass(hass)
+    await _setup_entry(hass, guest)
+
+    registry = er.async_get(hass)
+    owner_event = registry.async_get_entity_id("event", DOMAIN, _UID)
+    guest_event = registry.async_get_entity_id(
+        "event", DOMAIN, "elektronny_gorod_event_doorbell_P2_AC1"
+    )
+    assert owner_event and guest_event
+    owner_listener = hass.data[f"{DOMAIN}_fcm_listeners"][owner.entry_id]
+    guest_listener = hass.data[f"{DOMAIN}_fcm_listeners"][guest.entry_id]
+    controllers = hass.data[SIP_DATA]
+    owner_controller, guest_controller = (
+        controllers[owner.entry_id], controllers[guest.entry_id]
+    )
+
+    push = {"data": {
+        "PushType": "CALL_INCOMING", "PlaceId": "P1", "AccessControlId": "AC1",
+        "Call-ID": "shared-call",
+    }}
+    with (
+        patch.object(owner_controller, "_async_hold_current", new_callable=AsyncMock) as owner_hold,
+        patch.object(guest_controller, "_async_hold_current", new_callable=AsyncMock) as guest_hold,
+    ):
+        owner_listener._on_notification(push, "owner-ring")
+        await hass.async_block_till_done()
+        assert owner_controller.current_call().place_id == "P1"
+        assert guest_controller.current_call() is None
+        assert hass.states.get(owner_event).attributes["event_type"] == "ring"
+        assert hass.states.get(guest_event).attributes["event_type"] == "ended"
+        owner_hold.assert_awaited_once()
+        guest_hold.assert_not_awaited()
+
+        guest_listener._on_notification(push, "guest-ring")
+        await hass.async_block_till_done()
+        assert owner_controller.current_call().place_id == "P1"
+        assert guest_controller.current_call().place_id == "P2"
+        assert hass.states.get(guest_event).attributes["event_type"] == "ring"
+        owner_hold.assert_awaited_once()
+        guest_hold.assert_awaited_once()
+
+        ended = {"data": {**push["data"], "PushType": "CALL_END_ANSWERED_MOBILE"}}
+        guest_listener._on_notification(ended, "guest-ended")
+        await hass.async_block_till_done()
+        assert owner_controller.current_call().place_id == "P1"
+        assert guest_controller.current_call() is None
+        assert hass.states.get(owner_event).attributes["event_type"] == "ring"
+        assert hass.states.get(guest_event).attributes["event_type"] == "ended"
+    await _drain_call_controller_timers(hass)
+
+
 async def test_ring_event_fires(hass: HomeAssistant, mock_api):
     """CALL_INCOMING-payload → event `ring` с атрибутами."""
     entity_id = await _setup(hass)
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"gate_name": "Подъезд 1", "apartment": "57",
                        "call_id": "C1", "allow_open": "true"},
@@ -667,7 +744,7 @@ async def test_ring_event_fires(hass: HomeAssistant, mock_api):
 async def test_ended_event_fires(hass: HomeAssistant, mock_api):
     """CALL_END_ANSWERED_MOBILE-payload → event `ended`."""
     entity_id = await _setup(hass)
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ended", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"reason": "answered_elsewhere", "call_id": "C1"},
     })
@@ -680,7 +757,7 @@ async def test_other_ac_ignored(hass: HomeAssistant, mock_api):
     """Вызов для другого AC не стреляет на нашей сущности."""
     entity_id = await _setup(hass)
     before = hass.states.get(entity_id).state
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "OTHER",
         "attributes": {},
     })
@@ -693,7 +770,7 @@ async def test_other_place_same_ac_ignored(hass: HomeAssistant, mock_api):
     """Тот же AC, но другой place — не стреляет (нет cross-place leak)."""
     entity_id = await _setup(hass)
     before = hass.states.get(entity_id).state
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "OTHER_PLACE", "access_control_id": "AC1",
         "attributes": {},
     })
@@ -710,7 +787,7 @@ async def test_ring_auto_ends_on_call_invalidated(hass: HomeAssistant, mock_api)
     """
     entity_id = await _setup(hass)
     invalidated = (dt_util.utcnow() + timedelta(seconds=3)).isoformat()
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"call_id": "C1", "gate_name": "Подъезд 1",
                        "call_invalidated": invalidated},
@@ -732,12 +809,12 @@ async def test_real_ended_cancels_auto_end(hass: HomeAssistant, mock_api):
     """Реальный `ended` до таймаута снимает авто-таймер — без дубля `timeout`."""
     entity_id = await _setup(hass)
     invalidated = (dt_util.utcnow() + timedelta(seconds=3)).isoformat()
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"call_id": "C1", "call_invalidated": invalidated},
     })
     await hass.async_block_till_done()
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ended", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"reason": "answered_elsewhere", "call_id": "C1"},
     })
@@ -760,7 +837,7 @@ async def test_apartment_fallback_keeps_push_value(hass: HomeAssistant, mock_api
         e.runtime_data for e in hass.config_entries.async_loaded_entries(DOMAIN)
     )
     coordinator.data["places"][0]["place"]["address"] = "addr-string"
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"apartment": "0009777", "call_id": "C2"},
     })
@@ -773,7 +850,7 @@ async def test_auto_end_call_invalidated_in_past(hass: HomeAssistant, mock_api):
     """call_invalidated уже в прошлом → delay clamp до 1с, авто-end почти сразу."""
     entity_id = await _setup(hass)
     past = (dt_util.utcnow() - timedelta(seconds=5)).isoformat()
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"call_id": "C1", "call_invalidated": past},
     })
@@ -791,7 +868,7 @@ async def test_apartment_canonical_from_place_address(hass: HomeAssistant, mock_
     каноническую из place.address оператора, не сырое значение пуша.
     """
     entity_id = await _setup(hass)
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"apartment": "0009057", "call_id": "C1"},
     })
@@ -803,7 +880,7 @@ async def test_apartment_canonical_from_place_address(hass: HomeAssistant, mock_
 async def test_auto_end_fallback_on_invalid_call_invalidated(hass: HomeAssistant, mock_api):
     """Невалидный call_invalidated → fallback-таймер 35с (не падаем, не сразу)."""
     entity_id = await _setup(hass)
-    async_dispatcher_send(hass, SIGNAL_DOORBELL, {
+    _send_doorbell(hass, entity_id, {
         "event_type": "ring", "place_id": "P1", "access_control_id": "AC1",
         "attributes": {"call_id": "C1", "call_invalidated": "not-a-date"},
     })

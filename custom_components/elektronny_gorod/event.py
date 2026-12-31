@@ -1,7 +1,7 @@
 """Doorbell call `event` entity — приём realtime-события вызова домофона.
 
 Событие приходит по FCM data-push (см. fcm.py), парсится и рассылается через
-dispatcher (`SIGNAL_DOORBELL`). Эта сущность ловит его и стреляет `event`:
+dispatcher (`doorbell_signal(entry_id)`). Сущность этой записи публикует `event`:
 - `ring`  — входящий вызов (`CALL_INCOMING`);
 - `ended` — вызов завершён/принят на другом устройстве (`CALL_END_ANSWERED_MOBILE`).
 
@@ -33,7 +33,7 @@ from .const import (
     DOMAIN,
     DOORBELL_CALL_WINDOW_FALLBACK_SEC,
     LOGGER,
-    SIGNAL_DOORBELL,
+    doorbell_signal,
 )
 from .coordinator import (
     ElektronnyGorodConfigEntry,
@@ -126,39 +126,25 @@ def _migrate_single_place_account_history_entity(
         registry.async_update_entity(legacy_entity_id, new_unique_id=new_unique_id)
 
 
-async def async_setup_entry(
+def _build_entry_event_entities(
     hass: HomeAssistant,
     entry: ElektronnyGorodConfigEntry,
-    async_add_entities: AddEntitiesCallback,
-) -> None:
-    """Set up Elektronny Gorod doorbell call events based on a config entry."""
-    coordinator = entry.runtime_data
-    locks = (coordinator.data or {}).get("locks") or []
-
-    # Дедуп по (place_id, access_control_id) — одна event-сущность на домофон
-    # (FCM-payload несёт AccessControlId, не entrance). При multi-entrance AC
-    # берём lock с min entrance_id → стабильный intercom-device между рестартами.
-    by_ac = dedupe_access_controls(locks)
-
+    coordinator: ElektronnyGorodUpdateCoordinator,
+    by_ac: dict[tuple[str, str | int], dict[str, Any]],
+    entry_history_signal: str,
+) -> list[EventEntity]:
+    """Build place history, doorbell, and access history entities for an entry."""
     entities: list[EventEntity] = []
-    entry_history_signal = history_signal(entry.entry_id)
     account_id = str(entry.data.get(CONF_ACCOUNT_ID) or "")
     subscriber_id = str(entry.data.get(CONF_SUBSCRIBER_ID) or "")
     if account_id and subscriber_id:
         place_ids = sorted({place_id for place_id, _ in by_ac})
         _migrate_single_place_account_history_entity(
-            hass,
-            account_id,
-            subscriber_id,
-            place_ids,
+            hass, account_id, subscriber_id, place_ids
         )
         entities.extend(
             ElektronnyGorodPlaceHistoryEvent(
-                coordinator,
-                account_id,
-                subscriber_id,
-                place_id,
-                entry_history_signal,
+                coordinator, account_id, subscriber_id, place_id, entry_history_signal,
                 [
                     lock
                     for (source_place_id, _), lock in by_ac.items()
@@ -172,6 +158,7 @@ async def async_setup_entry(
             coordinator,
             lock_info,
             place_device_id(hass, entry.entry_id, str(lock_info["place_id"])),
+            entry_id=entry.entry_id,
         )
         for lock_info in by_ac.values()
     )
@@ -184,7 +171,28 @@ async def async_setup_entry(
         )
         for lock_info in by_ac.values()
     )
-    async_add_entities(entities)
+    return entities
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ElektronnyGorodConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up Elektronny Gorod doorbell call events based on a config entry."""
+    coordinator = entry.runtime_data
+    locks = (coordinator.data or {}).get("locks") or []
+
+    # Дедуп по (place_id, access_control_id) — одна event-сущность на домофон
+    # (FCM-payload несёт AccessControlId, не entrance). При multi-entrance AC
+    # берём lock с min entrance_id → стабильный intercom-device между рестартами.
+    by_ac = dedupe_access_controls(locks)
+    entry_history_signal = history_signal(entry.entry_id)
+    async_add_entities(
+        _build_entry_event_entities(
+            hass, entry, coordinator, by_ac, entry_history_signal
+        )
+    )
 
     def _camera_history(
         camera_info: dict[str, Any],
@@ -453,8 +461,11 @@ class ElektronnyGorodDoorbellEvent(
         coordinator: ElektronnyGorodUpdateCoordinator,
         lock_info: dict[str, Any],
         via_device_id: str | None = None,
+        *,
+        entry_id: str,
     ) -> None:
         super().__init__(coordinator)
+        self._doorbell_signal = doorbell_signal(entry_id)
         self._place_id: str = lock_info["place_id"]
         self._access_control_id: str = lock_info["access_control_id"]
         self._entrance_id = lock_info.get("entrance_id")
@@ -479,7 +490,9 @@ class ElektronnyGorodDoorbellEvent(
         """Подписка на realtime-сигнал вызова + baseline «нет вызова»."""
         await super().async_added_to_hass()
         self.async_on_remove(
-            async_dispatcher_connect(self.hass, SIGNAL_DOORBELL, self._handle_doorbell)
+            async_dispatcher_connect(
+                self.hass, self._doorbell_signal, self._handle_doorbell
+            )
         )
         self.async_on_remove(self._cancel_auto_end)
         # EventEntity(RestoreEntity) сам восстанавливает последнее событие после
