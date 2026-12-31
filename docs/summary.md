@@ -1,4 +1,4 @@
-Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-20 (post-merge reconciliation on `master` `645ecc7a`: PR #131 A-156/A-93 Дом.ру, PR #146 A-166, PR #149 A-19..A-21/A-141/S-34/S-39, PR #150 A-142, PR #151 A-144/A-146, PR #152 A-143/S-17/S-18 merged; имя интеграции «Дом.ру и Электронный город», ADR-0017)
+Status: Active Owner: Lead Architect Agent Last reviewed: 2026-12-31 (5.2.0 release preparation on `master` `e154e1b2`: PR #168 access-key door opening events, PR #169 shared intercom calls & per-entry doorbell isolation; 5.1.0 released; имя интеграции «Дом.ру и Электронный город», ADR-0017)
 
 Source files:
 - весь репозиторий — это сжатый обзор
@@ -33,18 +33,18 @@ Home Assistant **custom integration** «Дом.ру и Электронный г
 - **Codeowner:** [@gentslava](https://github.com/gentslava).
 - **PR pre-release:** [`prerelease.yaml`](../.github/workflows/prerelease.yaml) собирает zip в артефакт, [`prerelease-publish.yaml`](../.github/workflows/prerelease-publish.yaml) публикует его как pre-release `pr-N`. Внешний fork-PR требует одобрения запуска. Публикация выполняется отдельным workflow из основного репозитория.
 
-## Состояние (на 2026-12-20)
+## Состояние (на 2026-12-31)
 
 | Аспект | Статус |
 |---|---|
-| Работает у пользователей | ✅ да (релизится через HACS/Marketplace; актуальный релиз 5.0.0, кандидат 5.1.0 подготовлен в `master`) |
+| Работает у пользователей | ✅ да (релизится через HACS/Marketplace; актуальный релиз 5.1.0, кандидат 5.2.0 подготовлен в `master`) |
 | HA hassfest CI | ✅ зелёный |
 | HACS validation CI | ✅ зелёный |
 | pytest CI | ✅ есть; точная matrix задаётся [`python-tests.yaml`](../.github/workflows/python-tests.yaml) |
 | Реальные тесты | ✅ pytest CI и локальный gate настроены; актуальные команды, состав и инварианты — в [`testing/strategy.md`](testing/strategy.md), числа — в CI |
 | Integration Quality Scale | ✅ Silver заявлен: каждый модуль выше порога покрытия CI (95%), нативная переавторизация, внятный отказ действий, `parallel-updates`, документация параметров и удаления |
 | Безопасность (token redaction) | ✅ P0-утечки S-01..S-06, а также S-10, S-14, S-17/S-18, S-30..S-36, S-38, S-39 закрыты в `master` |
-| Документация для пользователя | ✅ RU/EN README, справочники `docs/guides/{ru,en}.md`, сайт, [`releases/5.1.0.md`](releases/5.1.0.md) и [`releases/5.0.0.md`](releases/5.0.0.md); история изменений — в `CHANGELOG.md` |
+| Документация для пользователя | ✅ RU/EN README, справочники `docs/guides/{ru,en}.md`, сайт, [`releases/5.2.0.md`](releases/5.2.0.md) и [`releases/5.1.0.md`](releases/5.1.0.md); история изменений — в `CHANGELOG.md` |
 | AIDD документация для агентов | ✅ process/source-of-truth контракты синхронизированы; актуальные findings — в [`project-audit.md`](audit/project-audit.md) |
 
 Этот обзор фиксирует возможности и риски, но не владеет живым количеством тестов. Состав suite и инварианты описывает [`testing/strategy.md`](testing/strategy.md), текущие числа даёт CI; evidence закрытых findings хранится в [`project-audit.md`](audit/project-audit.md).
