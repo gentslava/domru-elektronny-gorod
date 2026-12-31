@@ -1,0 +1,31 @@
+name: domru-elektronny-gorod
+services:
+  bridge:
+    image: ${BRIDGE_IMAGE:-ghcr.io/gentslava/domru-elektronny-gorod:latest}
+    build:
+      context: ..
+      dockerfile: bridge/Dockerfile
+      args:
+        BUILD_VERSION: "0.1.0"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 30s
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m,mode=1777
+    environment:
+      BRIDGE_MODE: standalone
+      BRIDGE_HTTP_BIND: "0.0.0.0:8080"
+      BRIDGE_RTSP_PUBLIC_HOST: ${BRIDGE_RTSP_PUBLIC_HOST:-}
+      BRIDGE_RTSP_PUBLIC_PORT: ${BRIDGE_RTSP_PUBLIC_PORT:-8554}
+      BRIDGE_FIXTURE_MODE: ${BRIDGE_FIXTURE_MODE:-0}
+    ports:
+      # For reverse-proxy setups, set BRIDGE_HOST_BIND=127.0.0.1 in .env or env.
+      - "${BRIDGE_HOST_BIND:-0.0.0.0}:${BRIDGE_HTTP_PORT:-8080}:8080/tcp"
+      - "${BRIDGE_RTSP_HOST_BIND:-0.0.0.0}:${BRIDGE_RTSP_PUBLIC_PORT:-8554}:8554/tcp"
+    volumes:
+      - data:/data
+volumes:
+  data:

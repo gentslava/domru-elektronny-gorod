@@ -26,19 +26,27 @@ SENSITIVE_NAMES = {
     "api_key",
     "apikey",
     "authorization",
+    "bootstrap_secret",
+    "confirm1",
+    "confirm2",
     "credential",
     "credentials",
     "entry.data",
     "entry.options",
     "fcm_token",
+    "forpost_url",
     "go2rtc_username",
+    "hash1",
+    "hash2",
     "headers",
     "password",
     "refresh_token",
     "refreshtoken",
+    "rtsp_username",
     "secret",
     "sms",
     "token",
+    "upstream_url",
 }
 SENSITIVE_MESSAGE_PATTERN = re.compile(
     r"\b(?:access[\s_-]*token|api[\s_-]*key|auth(?:entication)?[\s_-]*"
@@ -143,11 +151,14 @@ def _contains_sensitive_value(node: ast.AST) -> bool:
     return any(_contains_sensitive_value(child) for child in ast.iter_child_nodes(node))
 
 
+_LOGGER_NAMES = frozenset({"LOGGER", "_LOGGER", "logger", "_logger", "_DEFAULT_LOGGER"})
+
+
 def _logger_method(call: ast.Call) -> str | None:
     if not isinstance(call.func, ast.Attribute) or call.func.attr not in LOGGER_METHODS:
         return None
     owner = _qualified_name(call.func.value)
-    if owner not in {"LOGGER", "_LOGGER"}:
+    if owner is None or owner.split(".")[-1] not in _LOGGER_NAMES:
         return None
     return call.func.attr
 
@@ -331,10 +342,16 @@ def _unsafe_arguments(call: ast.Call) -> list[ast.AST]:
     return unsafe
 
 
+def _default_scan_roots() -> list[Path]:
+    roots = [Path("custom_components/elektronny_gorod")]
+    bridge_src = Path("bridge/src")
+    if bridge_src.is_dir():
+        roots.append(bridge_src)
+    return roots
+
+
 def _python_files(arguments: list[str]) -> list[Path]:
-    roots = [Path(argument) for argument in arguments]
-    if not roots:
-        roots = [Path("custom_components/elektronny_gorod")]
+    roots = [Path(argument) for argument in arguments] if arguments else _default_scan_roots()
 
     files: set[Path] = set()
     for root in roots:

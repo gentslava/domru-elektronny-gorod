@@ -72,6 +72,10 @@ def _is_blocked(scanner: ModuleType, source: str) -> bool:
         'LOGGER.warning("%s", go2rtc_username_default)',
         'LOGGER.warning("%s", auth_response)',
         'LOGGER.warning("%s", entry.as_dict())',
+        'self._logger.warning("token=%s", value)',
+        'logger.debug("url=%s", upstream_url)',
+        '_LOGGER.info("rtsp=%s", rtsp_username)',
+        'self.logger.error("bootstrap=%s", bootstrap_secret)',
     ],
 )
 def test_secret_log_gate_blocks_sensitive_values(scanner: ModuleType, source: str):
@@ -146,3 +150,9 @@ def test_codex_hook_commands_are_repository_relative():
 
     assert commands
     assert all(not Path(command).is_absolute() for command in commands)
+
+
+def test_secret_log_gate_default_roots_include_bridge_src(scanner: ModuleType) -> None:
+    files = scanner._python_files([])
+    assert any("custom_components/elektronny_gorod" in f.as_posix() for f in files)
+    assert any("bridge/src/myhome_bridge" in f.as_posix() for f in files)

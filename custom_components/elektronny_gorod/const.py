@@ -17,8 +17,15 @@ Domain-specific timing (cooldown, poll interval, refresh budget, timeout)
 import logging
 from typing import Final
 
+from ._core.const import (
+    ANDROID_DEVICES,
+    ANDROID_OS_VER,
+    APP_VERSION,
+    BASE_API_URL,
+    OPERATOR_ID_ELEKTRONNY_GOROD,
+)
+
 DOMAIN = "elektronny_gorod"
-BASE_API_URL: Final = "myhome.proptech.ru"
 LOGGER = logging.getLogger(__name__)
 
 CONF_ACCESS_TOKEN: Final = "access_token"
@@ -107,81 +114,11 @@ CONF_FCM_CREDENTIALS: Final = "fcm_credentials"
 # Firebase-конфиг и прочие поля бренда приложения — в `brand.py`: они
 # меняются только набором (A-156).
 
-# `operatorId` Новотелекома («Электронный город»); остальные — филиалы Дом.ру
-# (справочник `GET /public/v1/operators`, api-reference). По нему выбираются
-# производитель устройства адреса (device.py) и приложение записи (brand.py).
-OPERATOR_ID_ELEKTRONNY_GOROD: Final = 1
-
-APP_VERSION: Final = {
-    "name": "9.13.0",
-    "code": "91300000"
-}
-
-ANDROID_OS_VER: Final = "16"
-# ANDROID_DEVICES_CSV: Final = "https://storage.googleapis.com/play_public/supported_devices.csv"
-ANDROID_DEVICES: Final = [
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 6",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 6 Pro",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 6a",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 7",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 7 Pro",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 7a",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 8",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 8 Pro",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 8a",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 9",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 9 Pro",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 9 Pro XL",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 9a",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 10",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 10 Pro",
-    },
-    {
-        "manufacturer": "Google",
-        "model": "Pixel 10 Pro XL",
-    },
+# Shared device/app constants are canonically defined in `._core.const` above.
+__all__ = [
+    "ANDROID_DEVICES",
+    "ANDROID_OS_VER",
+    "APP_VERSION",
+    "BASE_API_URL",
+    "OPERATOR_ID_ELEKTRONNY_GOROD",
 ]

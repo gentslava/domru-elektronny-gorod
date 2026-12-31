@@ -54,8 +54,11 @@ elektronny-gorod/
 ├── custom_components/elektronny_gorod/
 │   ├── manifest.json              ← HA integration manifest
 │   ├── __init__.py                ← entry points + миграции
-│   ├── config_flow.py             ← ConfigFlow (user/reauth/reconfigure) + OptionsFlow
+│   ├── config_flow.py             ← ConfigFlow (user/reauth/reconfigure) + Companion App auto-detection
+│   ├── options_flow.py            ← OptionsFlow (вынесен из config_flow.py): credentials + go2rtc / Companion App
+│   ├── companion_app.py           ← live auto-detection HA OS Companion App через `get_supervisor_client(hass)`
 │   ├── config_flow_helpers.py     ← чистые хелперы config/options flow: сверка аккаунта (S-31), обогащение SMS-договора, схемы и go2rtc payload
+│   ├── _core/                     ← HA-free пакет `myhome-proptech-core` (auth/http/brand/camera/intercom/logging, общий с Bridge)
 │   ├── coordinator.py             ← DataUpdateCoordinator
 │   ├── api.py                     ← REST API клиент
 │   ├── http.py                    ← низкоуровневый HTTP
@@ -109,6 +112,12 @@ elektronny-gorod/
 │       ├── ru.json
 │       └── en.json
 │
+├── bridge/                         ← Standalone Docker Bridge (`mode: standalone`) + HA OS Companion App (`ha-app/`)
+│   ├── Dockerfile                 ← multi-stage (`--target final` / `--target ha-app`), `go2rtc` + `ffmpeg` + major-bounded Python deps
+│   ├── compose.yaml               ← standalone Compose (UID 1000, `read_only`, `cap_drop: [ALL]`)
+│   ├── ha-app/                    ← манифест HA OS Companion App (`domru_elektronny_gorod`, `mode: ha_companion`, без `discovery:`)
+│   ├── src/myhome_bridge/         ← REST/RTSP/SSE/Webhooks/FCM/Telegram-бот (0 лишних зависимостей) + модульный UI (`player.js`, `controls.js`, `onboarding.js`, `app.js`)
+│   └── tests/                     ← изолированный pytest suite без Home Assistant (+ CDP UI тесты)
 ├── tests/                          ← pytest suite (PHC-based, зелёный)
 │   ├── conftest.py
 │   └── …                          ← см. таблицу тестов ниже
@@ -330,6 +339,8 @@ elektronny-gorod/
 | [`hassfest.yaml`](../../.github/workflows/hassfest.yaml) | push / PR | manifest validation |
 | [`hacs.yaml`](../../.github/workflows/hacs.yaml) | push / PR / dispatch | HACS validation |
 | [`python-tests.yaml`](../../.github/workflows/python-tests.yaml) | push / PR | pytest на минимальной и текущей HA, покрытие строк и ветвей, Pyright и узкий Ruff |
+| [`bridge-tests.yaml`](../../.github/workflows/bridge-tests.yaml) | push / PR (`bridge/**`, `_core/**`) | wheel-сборка без HA, `pytest bridge/tests/`, Ruff, secret-log scan и Docker smoke (`final` / `ha-app`) |
+| [`bridge-publish.yaml`](../../.github/workflows/bridge-publish.yaml) | tag `bridge-v*` / dispatch | multi-arch публикация в GHCR (`domru-elektronny-gorod` и `domru-elektronny-gorod-app`) без GitHub Releases (ADR-0017 §4) |
 | [`prerelease.yaml`](../../.github/workflows/prerelease.yaml) | PR opened / sync | сборка pre-release ZIP в артефакт; релиз не создаёт (для форка токен read-only) |
 | [`prerelease-publish.yaml`](../../.github/workflows/prerelease-publish.yaml) | завершение `PR Pre-Release` | публикует pre-release `pr-N`; запуск для внешнего fork-PR требует одобрения |
 | [`prerelease-cleanup.yaml`](../../.github/workflows/prerelease-cleanup.yaml) | PR closed (не из форка) | удаляет pre-release и тег `pr-N`; пререлиз форка — вручную |

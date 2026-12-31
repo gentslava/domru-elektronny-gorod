@@ -35,6 +35,7 @@ PAT/PMT (~раз в 0.1с) и декодирует AAC сразу.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import socket
 
 from ..const import LOGGER
@@ -46,17 +47,54 @@ _TS_PACKET = 188  # пакет mpegts; клиентам уходят тольк�
 _DRAIN_TIMEOUT = 2.0  # медленный/мёртвый клиент дольше → выкидываем
 
 
-def detect_lan_ip() -> str:
-    """Primary LAN IP хоста HA — адрес, по которому go2rtc (в контейнере) дотянется
-    до моста. Как `_outbound_ip`, но к публичному IP → отдаёт LAN-интерфейс."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+def _is_loopback_ip(value: str) -> bool:
     try:
-        s.connect(("8.8.8.8", 80))
-        return s.getsockname()[0]
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
+
+
+def _probe_outbound_ip(target_host: str, *, allow_loopback: bool = True) -> str | None:
+    """Return local IPv4 socket address routed toward `target_host`, or `None`."""
+    try:
+        infos = socket.getaddrinfo(
+            target_host, 80, family=socket.AF_INET, type=socket.SOCK_DGRAM
+        )
     except OSError:
-        return "127.0.0.1"
-    finally:
-        s.close()
+        return None
+    for family, socktype, proto, _, sockaddr in infos:
+        dest_ip = str(sockaddr[0])
+        if not allow_loopback and _is_loopback_ip(dest_ip):
+            continue
+        s = socket.socket(family, socktype, proto)
+        try:
+            s.connect(sockaddr)
+            local_ip = str(s.getsockname()[0])
+            if not allow_loopback and _is_loopback_ip(local_ip):
+                continue
+            return local_ip
+        except OSError:
+            continue
+        finally:
+            s.close()
+    return None
+
+
+def detect_lan_ip(target_host: str | None = None) -> str:
+    """Local IPv4 facing `target_host` (or primary LAN IPv4 fallback).
+
+    On HA OS with `host_network: false` companion App, routing toward
+    `<addon_hostname>` returns `172.30.32.1` (the `hassio` bridge IP) instead
+    of a LAN/VPN address unreachable from inside the container. Loopback targets
+    (e.g. bridge-networked Docker go2rtc published on `127.0.0.1`) fall back to
+    the host's non-loopback IPv4 so `AudioBridge` remains reachable.
+    """
+    if target_host:
+        if ip := _probe_outbound_ip(target_host, allow_loopback=False):
+            return ip
+    if ip := _probe_outbound_ip("8.8.8.8", allow_loopback=False):
+        return ip
+    return "127.0.0.1"
 
 
 class AudioBridge:
@@ -89,7 +127,8 @@ class AudioBridge:
 
         Порт известен только после `start()`: контроллер отдаёт мост наружу
         лишь поднятым."""
-        return f"http://{self._host_ip}:{self._port}"
+        host = f"[{self._host_ip}]" if ":" in self._host_ip else self._host_ip
+        return f"http://{host}:{self._port}"
 
     def _ffmpeg_args(self) -> list[str]:
         """ffmpeg: G.711 (mulaw/alaw) из stdin → mpegts/aac в stdout (pipe:1)."""

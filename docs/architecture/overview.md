@@ -549,6 +549,14 @@ const + go2rtc ← config_flow
 | [ADR-0014](../decisions/0014-go2rtc-stream-manager.md) | Единый lifecycle внешних RTSP camera streams | **accepted**; A-96 live acceptance complete, A-84 persistence follow-up open |
 | [ADR-0015](../decisions/0015-independent-review-candidate.md) | Неизменяемый candidate, independent review, publication/CI и test baseline | **accepted** |
 
+## Единое ядро `_core/`, Standalone Bridge и HA OS Companion App
+
+Общая логика протокола `myhome.proptech.ru` (`auth_api`, `camera_api`, `intercom_api`, `http`, `brand`, `user_agent`, `_logging`) вынесена в HA-free пакет [`custom_components/elektronny_gorod/_core/`](../../custom_components/elektronny_gorod/_core/) (`myhome-proptech-core`). Нативная интеграция HA использует его через тонкие адаптеры (`http.py`, `api.py`, `brand.py`, `user_agent.py`, `temporal_code.py`, `const.py`).
+
+Из той же кодовой базы и одного multi-stage [`bridge/Dockerfile`](../../bridge/Dockerfile) собираются два образа:
+- **Standalone Bridge** (`--target final`, `mode: standalone`) — для NVR / Frigate / Scrypted / Node-RED / Telegram вне Home Assistant: встроенный `go2rtc + ffmpeg`, управление домофоном/снимками/аварийным кодом/балансом/DND, scoped API-токены (`read`/`control`), SSE + HMAC-вебхуки, dual-brand FCM и встроенный Telegram-бот на чистом `aiohttp`.
+- **HA OS Companion App** (`--target ha-app`, `mode: ha_companion`) — лёгкий `go2rtc`-движок без учётных данных оператора, без `discovery:` и с удалением `SUPERVISOR_TOKEN`/`HASSIO_TOKEN` перед запуском процессов. Интеграция находит его в 1 клик через live `get_supervisor_client(hass)` в [`companion_app.py`](../../custom_components/elektronny_gorod/companion_app.py) (`ConfigFlow` и `OptionsFlow`), полностью сохраняя нативный FCM/SIP/Media Source.
+
 ## Next reading
 
 - For source of truth: `source-of-truth.md`

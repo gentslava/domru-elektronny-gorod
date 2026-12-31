@@ -74,9 +74,17 @@ def read_go2rtc_entry_settings(entry: ConfigEntry) -> Go2RtcEntrySettings:
 
 
 def read_go2rtc_call_settings(entry: ConfigEntry) -> Go2RtcEntrySettings:
-    """Keep the call path's fallback to stored endpoints and credentials."""
+    """Resolve call-path go2rtc settings with safe options precedence.
+
+    When `entry.options` specifies a non-empty `base_url` (e.g. switching to
+    the credential-free Companion App), honor explicit empty options so stale
+    `entry.data` credentials are never inherited. When `options` leaves
+    `base_url` empty/absent, keep the legacy fallback to stored `entry.data`.
+    """
     options = entry.options
     data = entry.data
+    if options.get(CONF_GO2RTC_BASE_URL):
+        return read_go2rtc_entry_settings(entry)
     return Go2RtcEntrySettings(
         use_go2rtc=bool(entry_option_or_data(entry, CONF_USE_GO2RTC, False)),
         base_url=options.get(CONF_GO2RTC_BASE_URL) or data.get(CONF_GO2RTC_BASE_URL),

@@ -53,28 +53,34 @@ def _value_error_keys(tree: ast.AST) -> set[str]:
 
 
 def _api_keys() -> set[str]:
-    """Ключи, которые `api.py` отдаёт шагам входа."""
-    tree = ast.parse((_PACKAGE / "api.py").read_text(encoding="utf-8"))
-    keys = _value_error_keys(tree)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.AnnAssign | ast.Assign):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(isinstance(t, ast.Name) and t.id == "_COMMON_REFUSALS" for t in targets):
+    """Ключи, которые `api.py` и `_core/auth_api.py` отдают шагам входа."""
+    keys: set[str] = set()
+    for rel_path in ("api.py", "_core/auth_api.py"):
+        tree = ast.parse((_PACKAGE / rel_path).read_text(encoding="utf-8"))
+        keys |= _value_error_keys(tree)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.AnnAssign | ast.Assign):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if any(
+                    isinstance(t, ast.Name) and t.id == "_COMMON_REFUSALS" for t in targets
+                ):
+                    keys |= _dict_values(node.value)
+            elif isinstance(node, ast.keyword) and node.arg in ("statuses", "error_codes"):
                 keys |= _dict_values(node.value)
-        elif isinstance(node, ast.keyword) and node.arg in ("statuses", "error_codes"):
-            keys |= _dict_values(node.value)
-        elif isinstance(node, ast.FunctionDef) and node.name == "_refusal_key":
-            keys |= {
-                text
-                for inner in ast.walk(node)
-                if isinstance(inner, ast.Return) and (text := _text(inner.value))
-            }
-        elif isinstance(node, ast.ClassDef) and node.name == "OperatorMessageError":
-            keys |= {
-                text
-                for inner in ast.walk(node)
-                if isinstance(inner, ast.Call) and inner.args and (text := _text(inner.args[0]))
-            }
+            elif isinstance(node, ast.FunctionDef) and node.name == "_refusal_key":
+                keys |= {
+                    text
+                    for inner in ast.walk(node)
+                    if isinstance(inner, ast.Return) and (text := _text(inner.value))
+                }
+            elif isinstance(node, ast.ClassDef) and node.name == "OperatorMessageError":
+                keys |= {
+                    text
+                    for inner in ast.walk(node)
+                    if isinstance(inner, ast.Call)
+                    and inner.args
+                    and (text := _text(inner.args[0]))
+                }
     return keys
 
 

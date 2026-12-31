@@ -1,0 +1,4 @@
+include LICENSE pyproject.toml
+exclude README.md
+prune tests
+recursive-include custom_components/elektronny_gorod/_core *.py py.typed
