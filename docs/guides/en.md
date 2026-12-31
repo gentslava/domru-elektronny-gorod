@@ -33,6 +33,7 @@ Complete reference covering installation, setup parameters, go2rtc and external 
 - [Known limitations](#known-limitations)
 - [Removal](#removal)
 - [Release highlights](#release-highlights)
+  - [What's new in 5.2.0](#whats-new-in-520)
   - [What's new in 5.1.0](#whats-new-in-510)
   - [What's new in 5.0.0](#whats-new-in-500)
   - [What was in 4.1.0](#what-was-in-410)
@@ -160,7 +161,7 @@ The integration combines scheduled cloud polling, instant push events, and on-de
 - **On-demand / lazy operations:**
   - **Live camera stream URLs and snapshots:** expiring operator URLs are fetched lazily when a camera stream or snapshot is requested. When go2rtc external RTSP publishing is enabled, streams are refreshed in the background every **28 minutes 30 seconds** without dropping active viewers.
   - **SIP two-way audio (register-on-ring):** SIP credentials and registration are performed only when an incoming call arrives rather than maintaining a permanent idle registration.
-  - **Durable call and motion history:** answered and missed calls are polled on a separate 5-minute schedule with restart-safe deduplication; per-camera motion history event entities are **disabled by default** and make zero API requests until you explicitly enable the motion history entity for a camera. Older pages in the history card load on demand over WebSocket.
+  - **Durable call, key-opening, and motion history:** answered and missed calls plus access-key door openings (`key_activated`, where sent by the operator) are polled on a separate 5-minute schedule with restart-safe deduplication, while key-opening events also arrive in real time via FCM (`placeEvent`) without duplicates; per-camera motion history event entities are **disabled by default** and make zero API requests until you explicitly enable the motion history entity for a camera. Older pages in the history card load on demand over WebSocket.
   - **Archive clips (Media Source):** day/event listings, on-demand MP4 rendering, and HLS remuxing for in-progress motion events run only when you browse or play clips in Media Browser.
   - **Emergency intercom code:** cached via `RestoreSensor` for up to 7 days without 5-minute background polling, and refreshed on demand via `elektronny_gorod.get_temporal_code` or `homeassistant.update_entity`.
 
@@ -689,7 +690,7 @@ Installation and HTTPS/go2rtc requirements: [`call-card-install.md`](../features
 
 ## Event history
 
-Browse answered and missed calls in a dedicated Home Assistant card and use new calls in automations.
+Browse answered and missed calls plus access-key door openings (`key_activated`) in a dedicated Home Assistant card and use them in automations.
 
 <p align="center">
   <img src="../features/mobile-app-parity/screenshots/en/history.png" alt="Answered and missed intercom call history card" width="860"/>
@@ -709,7 +710,7 @@ entity: event.account_123456_place_7890_event_history
 title: Events
 ```
 
-Use `entities:` to merge multiple places or configured accounts into one timeline. Device filters remain account-aware, and operator text or personal data is not shown in the card.
+Use `entities:` to merge multiple places or configured accounts into one timeline. Device filters remain account-aware. On accounts and plans where the operator sends key-opening events (primarily Dom.ru with key notifications enabled), `key_activated` events arrive in real time over FCM and reconcile on the 5-minute history poll without duplicates; when a key has a name in the operator app, it is exposed in `key_name` and shown in the card as "Opened with key: <Name>". Raw operator text (`message`), physical key codes (`accessKeyCode`), and personal data never enter Home Assistant states, attributes, logs, or diagnostics.
 
 Configuration and limitations: [`history-card.md`](../features/mobile-app-parity/history-card.md).
 
@@ -826,6 +827,13 @@ What happens on removal:
 To remove the integration itself rather than one account: open "Дом.ру и Электронный город" (Dom.ru and Elektronny Gorod) in the Marketplace and remove it, or delete the `custom_components/elektronny_gorod` directory for a manual install. Restart Home Assistant afterwards.
 
 ## Release highlights
+
+### What's new in 5.2.0
+
+> ℹ️ Minor release on top of 5.1.0 (requires Home Assistant **2026.12.0+**). No breaking changes for 5.0.0/5.1.0 users and no re-authentication required. Full release notes are in [`docs/releases/5.2.0.md`](../releases/5.2.0.md) (in Russian).
+
+- **Access-key door opening events (`key_activated`):** key openings arrive in real time over FCM (`placeEvent`) and reconcile on the 5-minute history poll without duplicates, resolve key names from the operator app (`key_name`), and render in `custom:eg-event-history-card` ("Opened with key: <Name>"). Available on accounts/plans where the operator sends key events; physical key codes (`accessKeyCode`) and raw `message` never enter HA states, attributes, Recorder, `Store`, WS, logs, or diagnostics.
+- **Shared intercom calls on guest accounts & per-entry isolation (thanks to [@wzrayyy](https://github.com/wzrayyy)):** shared-intercom pushes carrying a different `PlaceId` (e.g. on Dom.ru guest accounts) now resolve to your account's place when `AccessControlId` maps uniquely, restoring doorbell events and `/sipdevices` SIP calls; doorbell signals are also isolated per config entry (`doorbell_signal(entry_id)`) so multi-account setups do not cross-talk.
 
 ### What's new in 5.1.0
 

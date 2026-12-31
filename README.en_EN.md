@@ -54,7 +54,7 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 
 ### 📹 Cameras, History & Archive
 - **[Intercom, yard & neighbouring-entrance cameras](https://gentslava.github.io/domru-elektronny-gorod/features/video/)** — instant last-frame previews and live streams for every camera on the contract; connecting **go2rtc** adds audio and reduces latency.
-- **[Call history](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — a dedicated history card groups answered and missed calls by day and device and merges multiple addresses into one timeline.
+- **[Call & key-opening history](https://gentslava.github.io/domru-elektronny-gorod/features/call-history/)** — a dedicated history card groups answered and missed calls plus access-key door openings (`key_activated`, where sent by the operator) by day and device and merges multiple addresses into one timeline.
 - **[Camera archive in Media Browser](https://gentslava.github.io/domru-elektronny-gorod/features/camera-archive/)** — seekable motion-event clips directly inside Home Assistant's Media Browser (14 days for intercoms, 7 days for other cameras), including in-progress motion events from the beginning.
 - **[Persistent RTSP for Frigate & NVRs](https://gentslava.github.io/domru-elektronny-gorod/features/frigate/)** — opt-in stream publishing to an external go2rtc instance with automatic background refresh of expiring operator URLs every 28.5 minutes without dropping viewers.
 
@@ -79,7 +79,7 @@ The integration mirrors the official **Umnyy Dom.ru** and **My Home** mobile app
 |---|---|---|
 | `camera` | Intercom, gate, yard, neighbouring-entrance cameras + `camera.intercom_call` (when go2rtc is enabled) | Live video, notification snapshots, and guest video+audio during an active call (browser mic runs separately over HA WebSocket) |
 | `lock` | Entrance door, gate, and barrier locks | Unlock from dashboards, widgets, notifications, or voice; stops ringing on panel |
-| `event` | `event.<door>_doorbell_call` (`ring` / `ended`), call history, motion events | Instant doorbell automations and missed-call tracking |
+| `event` | `event.<door>_doorbell_call` (`ring` / `ended`), call & key-opening history (`key_activated`), motion events | Instant doorbell and key-opening automations plus missed-call tracking |
 | `sensor` / `binary_sensor` | Balance, days to block, blocked status, call state, intercom emergency code, published RTSP streams | Payment reminders, active call state, backup keypad PIN, and external RTSP diagnostics |
 | `switch` | Do Not Disturb master toggle, no intercom calls, no management calls | Nighttime silence schedules or bedside mute button |
 | **Lovelace cards** | `custom:eg-intercom-call-card` and `custom:eg-event-history-card` | Served by the integration — add `/elektronny_gorod_static/eg-intercom-call-card.js` once as a JavaScript Module in Lovelace resources (loads both cards) |
@@ -170,7 +170,7 @@ Full examples with camera snapshots, actionable unlock buttons, and Yandex Stati
 | **[Two-Way Audio & Call Card](docs/guides/en.md#call-screen-card)** | `custom:eg-intercom-call-card` layouts, HTTPS requirements, tablet & mobile blueprints |
 | **[Event History & Camera Archive](docs/guides/en.md#event-history)** | `custom:eg-event-history-card`, Media Browser archive, 14/7-day retention |
 | **[Home Invites, Temporary Access & Emergency Code](docs/guides/en.md#home-invitation)** | `create_home_invite`, `*_temporary_access`, [`get_temporal_code`](docs/guides/en.md#emergency-intercom-code), permissions & debug-log privacy notes |
-| **[Releases & Changelog](docs/releases/5.1.0.md)** | [5.1.0 release notes](docs/releases/5.1.0.md) (RU), [version highlights](docs/guides/en.md#release-highlights), and [`CHANGELOG.md`](CHANGELOG.md) |
+| **[Releases & Changelog](docs/releases/5.2.0.md)** | [5.2.0 release notes](docs/releases/5.2.0.md) (RU), [version highlights](docs/guides/en.md#release-highlights), and [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---
 
