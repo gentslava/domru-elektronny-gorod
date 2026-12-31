@@ -59,8 +59,9 @@ custom_components/elektronny_gorod/
 ├── sensor.py              # Balance/days-to-block/call-state + RTSP diagnostics
 ├── binary_sensor.py       # account_blocked
 ├── switch.py              # DND switches (intercom / management calls)
-├── event.py               # doorbell call event (ADR-0011)
-├── history.py             # durable REST history: baseline, dedup, Store lifecycle
+├── event.py               # doorbell call event (ADR-0011) + durable/realtime access & motion history
+├── access_keys.py         # индекс ключей доступа, разбор FCM `placeEvent` и событий открытия ключом (#167, S-21)
+├── history.py             # durable REST history: baseline, dedup, Store lifecycle, key-index refresh
 ├── history_ws.py          # entity-scoped browse старых событий для Lovelace
 ├── media_source.py        # HA Media Source: archive clips place → camera → day → event
 ├── archive_hls.py         # same-origin EVENT HLS remux & views для идущих событий (A-124)

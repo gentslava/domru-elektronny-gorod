@@ -88,6 +88,81 @@ describe("history page transport", () => {
     expect(page.events).toEqual([ROWS[0]]);
     expect(JSON.stringify(page)).not.toContain("PII-SENTINEL");
   });
+
+  it("normalizes key_activated events with and without key_name and drops sensitive fields", () => {
+    const page = normalizeHistoryPage({
+      entity_id: "event.account_one",
+      source_name: "ул. Ленина 1",
+      page: 0,
+      last: true,
+      events: [
+        {
+          event_id: "k1",
+          event_type: "key_activated",
+          occurred_at: 1770033700,
+          place_id: "1001",
+          source_id: "2001",
+          source_name: "Подъезд 1",
+          key_name: "  Денис  ",
+          message: "Открыто ключом Денис",
+          accessKeyCode: "010203040506",
+        },
+        {
+          event_id: "k2",
+          event_type: "key_activated",
+          occurred_at: 1770033650,
+          place_id: "1001",
+          key_name: "   ",
+          message: "SECRET-MESSAGE",
+          accessKeyCode: "AABBCCDD",
+        },
+        {
+          event_id: "k3",
+          event_type: "key_activated",
+          occurred_at: 1770033600,
+          key_name: 42,
+        },
+      ],
+    });
+
+    expect(page.events).toEqual([
+      {
+        event_id: "k1",
+        event_type: "key_activated",
+        occurred_at: 1770033700,
+        feed_id: "event.account_one",
+        feed_name: "ул. Ленина 1",
+        source_key: "event.account_one:1001:2001",
+        source_name: "Подъезд 1",
+        key_name: "Денис",
+      },
+      {
+        event_id: "k2",
+        event_type: "key_activated",
+        occurred_at: 1770033650,
+        feed_id: "event.account_one",
+        feed_name: "ул. Ленина 1",
+        source_key: "event.account_one",
+        source_name: "ул. Ленина 1",
+      },
+      {
+        event_id: "k3",
+        event_type: "key_activated",
+        occurred_at: 1770033600,
+        feed_id: "event.account_one",
+        feed_name: "ул. Ленина 1",
+        source_key: "event.account_one",
+        source_name: "ул. Ленина 1",
+      },
+    ]);
+    expect("key_name" in page.events[1]!).toBe(false);
+    expect("key_name" in page.events[2]!).toBe(false);
+    const serialized = JSON.stringify(page);
+    expect(serialized).not.toContain("SECRET-MESSAGE");
+    expect(serialized).not.toContain("010203040506");
+    expect(serialized).not.toContain("AABBCCDD");
+    expect(serialized).not.toContain("accessKeyCode");
+  });
 });
 
 describe("history presentation model", () => {
@@ -182,10 +257,12 @@ describe("history presentation model", () => {
     ]);
   });
 
-  it("provides matching Russian and English call labels", () => {
+  it("provides matching Russian and English event labels", () => {
     expect(historyStrings("ru").event.call_missed).toBe("Домофон: пропущен звонок");
     expect(historyStrings("ru").event.call_accepted).toBe("Домофон: принят звонок");
+    expect(historyStrings("ru").event.key_activated).toBe("Открытие ключом");
     expect(historyStrings("en").event.call_missed).toBe("Intercom: missed call");
     expect(historyStrings("en").event.call_accepted).toBe("Intercom: answered call");
+    expect(historyStrings("en").event.key_activated).toBe("Opened with key");
   });
 });

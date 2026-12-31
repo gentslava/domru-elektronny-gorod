@@ -28,10 +28,20 @@ def test_history_event_types_have_translations(relative_path: str) -> None:
 
     assert set(
         event["access_history"]["state_attributes"]["event_type"]["state"]
-    ) == {"call_accepted", "call_missed"}
+    ) == {"call_accepted", "call_missed", "key_activated"}
     assert set(
         event["account_history"]["state_attributes"]["event_type"]["state"]
-    ) == {"call_accepted", "call_missed"}
+    ) == {"call_accepted", "call_missed", "key_activated"}
+    assert set(event["access_history"]["state_attributes"]) == {
+        "event_type",
+        "key_name",
+        "key_service_id",
+    }
+    assert set(event["account_history"]["state_attributes"]) == {
+        "event_type",
+        "key_name",
+        "key_service_id",
+    }
     assert set(
         event["camera_history"]["state_attributes"]["event_type"]["state"]
     ) == {"motion"}

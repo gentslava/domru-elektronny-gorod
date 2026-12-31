@@ -126,6 +126,10 @@ export const historyCardStyles: CSSResult[] = [
       color: var(--eg-error);
       background: var(--eg-error-bg);
     }
+    .event.key .event-icon {
+      color: var(--eg-primary);
+      background: var(--eg-primary-bg);
+    }
     .event-icon eg-icon {
       --eg-icon-size: 22px;
     }

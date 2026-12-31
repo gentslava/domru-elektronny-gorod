@@ -222,8 +222,8 @@ async_unload_entry:
 | **Domain coordinator** | `coordinator.py` | построение `coordinator.data`, границы ошибок запросов по адресу и пропуск некорректных строк в списках личных и общедомовых камер |
 | **Entity migration** | `entity_migration.py` | stable `unique_id` для camera/lock (legacy → new) |
 | **API client** | `api.py` | REST-обёртка над `myhome.proptech.ru`: coordinator polling, typed/sanitized history, H264 live stream, push bind и `mint_sip_device` (A-81) |
-| **History subsystem** | `history.py` | отдельный 5-minute poll: page-0 baseline на каждый source, bounded per-stream dedup, Store schema v1, config-entry-scoped dispatcher, opt-in camera polling и форматы постоянных ID для регистрации, миграции и выбора источника |
-| **History browse** | `history_ws.py`, `frontend/src/eg-event-history-card.ts` | авторизованный read-only browse предыдущих accepted/missed calls по выбранной EventEntity; on-demand pagination без replay в state/automation; partial refresh сохраняет недоступные feeds |
+| **History subsystem** | `history.py`, `access_keys.py` | отдельный 5-minute poll: page-0 baseline на каждый source, bounded per-stream dedup, Store schema v1, config-entry-scoped dispatcher, opt-in camera polling, кэш ключей доступа (`AccessKeyIndexCache`, ~30 мин) и форматы постоянных ID для регистрации, миграции и выбора источника |
+| **History browse** | `history_ws.py`, `frontend/src/eg-event-history-card.ts` | авторизованный read-only browse предыдущих `call_accepted`/`call_missed`/`key_activated` событий по выбранной EventEntity; on-demand pagination без replay в state/automation; partial refresh сохраняет недоступные feeds |
 | **Archive playback** | `media_source.py`, `archive_hls.py`, `clip_proxy.py` | подготовка архива и подписанные ссылки на медиа. Media Source проверяет регистрацию архивной сессии после ожидания сегмента и использует эфир при вытеснении. Remux владеет контейнером и буфером MPEG-TS от открытия до освобождения ресурсов |
 | **Transport** | `http.py` | shared HA `ClientSession`, headers, conditional Bearer с узким pre-auth allowlist |
 | **Logging redaction** | `_logging.py` | `redact()` для headers/dict, `redact_path()` для auth URLs |
@@ -232,7 +232,7 @@ async_unload_entry:
 | **SIP subsystem** | `sip/` (14 модулей) | SIP-UAS: REGISTER-on-ring → held-INVITE → 200 OK → RTP-latching; отбой и успешное открытие двери гасят вызов на панели: держимый — `200 OK` → `ACK` своего диалога (повтор `200 OK` до `ACK_TIMEOUT`) → `BYE`, активный — `BYE` (A-120); AudioBridge (downlink → go2rtc); `uplink.py` `UplinkSink` (микрофон-PCM → G.711) + дрейф-компенсированный RTP-uplink (`rtp.py`); ADR-0012, ADR-0013 |
 | **Uplink transport** | `uplink_ws.py`, `www/eg-intercom-mic-card.js` | WS-команда `elektronny_gorod/intercom_uplink` (`async_register_binary_handler`): Int16-PCM микрофона из Lovelace-карты `getUserMedia` → `DoorbellCallController.feed_uplink` → `UplinkSink`; static-регистрация JS-карты (ADR-0013) |
 | **Call camera** | `call_camera.py` | camera-сущность активного вызова: `stream_source()` собирает свежий `eg_intercom_call` (видео + аудио-мост) → RTSP; вне вызова → `None` |
-| **FCM listener** | `fcm.py` | `DoorbellFcmListener` — FCM-триггер вызова → `SIGNAL_DOORBELL` → `DoorbellCallController.handle_signal`; per-entry circuit breaker ограничивает reconnect-loop паузами 15 мин / 1 ч / 6 ч / 24 ч и показывает persistent Repairs issue с названием затронутого аккаунта. Startup, watchdog и unload сериализованы; failed stop сохраняет owner и блокирует replacement. Owner claim/start выполняются после последнего fallible setup-await; surviving owner не заменяется, entry остаётся loaded без realtime FCM и без setup-retry loop. После failed unload removal повторяет stop; повторный failure требует restart и сохраняет owner до него |
+| **FCM listener** | `fcm.py`, `access_keys.py` | `DoorbellFcmListener` — FCM-триггер вызова → `doorbell_signal(entry_id)` → `DoorbellCallController.handle_signal` и разбор `data["u"]` (`placeEvent`) для событий открытия ключом → entry-scoped `history_signal`; per-entry circuit breaker ограничивает reconnect-loop паузами 15 мин / 1 ч / 6 ч / 24 ч и показывает persistent Repairs issue с названием затронутого аккаунта. Startup, watchdog и unload сериализованы; failed stop сохраняет owner и блокирует replacement. Owner claim/start выполняются после последнего fallible setup-await; surviving owner не заменяется, entry остаётся loaded без realtime FCM и без setup-retry loop. После failed unload removal повторяет stop; повторный failure требует restart и сохраняет owner до него |
 | **Auth crypto** | `helpers.py`, `time.py`, `user_agent.py` | reverse-engineered hashing, эмуляция мобильного клиента |
 | **Entities (HA platforms)** | `camera.py`, `lock.py`, `sensor.py`, `switch.py`, `event.py`, `binary_sensor.py` | UI представление; `event.py` — realtime doorbell (ADR-0011) и routed durable access/camera history |
 | **Device registry** | `device.py` | идентификаторы устройств адреса, подъезда и домофона, а также метаданные домофона для платформ HA |
@@ -387,7 +387,7 @@ HA service call lock.unlock
 ```
 Домофон нажата кнопка
   → FCM CALL_INCOMING (fcm.py DoorbellFcmListener)
-    → SIGNAL_DOORBELL → event.py (ring) + DoorbellCallController.handle_signal
+    → doorbell_signal(entry_id) → event.py (ring) + DoorbellCallController.handle_signal
       → api.mint_sip_device(place_id, ac_id)   ← SIP-креды
         → sip/manager.py SipManager.register_and_hold()
           → sip/protocol.py: UDP REGISTER (Expires=30, push-params) → 200 OK от сервера

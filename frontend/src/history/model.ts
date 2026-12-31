@@ -1,6 +1,6 @@
 import type { Lang } from "../i18n.js";
 
-export type HistoryEventType = "call_accepted" | "call_missed";
+export type HistoryEventType = "call_accepted" | "call_missed" | "key_activated";
 
 export interface HistoryEventRow {
   event_id: string;
@@ -13,6 +13,7 @@ export interface HistoryEventRow {
   /** Stable client-side identity for one account/place/access-control source. */
   source_key: string;
   source_name: string;
+  key_name?: string;
 }
 
 export interface HistoryPage {
@@ -72,6 +73,7 @@ const STRINGS: Record<Lang, HistoryStrings> = {
     event: {
       call_accepted: "Домофон: принят звонок",
       call_missed: "Домофон: пропущен звонок",
+      key_activated: "Открытие ключом",
     },
     empty: "Событий пока нет",
     unavailable: "Не удалось загрузить историю",
@@ -87,6 +89,7 @@ const STRINGS: Record<Lang, HistoryStrings> = {
     event: {
       call_accepted: "Intercom: answered call",
       call_missed: "Intercom: missed call",
+      key_activated: "Opened with key",
     },
     empty: "No events yet",
     unavailable: "Unable to load history",
@@ -99,48 +102,78 @@ const STRINGS: Record<Lang, HistoryStrings> = {
   },
 };
 
+const HISTORY_EVENT_TYPES = new Set<string>([
+  "call_accepted",
+  "call_missed",
+  "key_activated",
+]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isHistoryType(value: unknown): value is HistoryEventType {
-  return value === "call_accepted" || value === "call_missed";
+  return typeof value === "string" && HISTORY_EVENT_TYPES.has(value);
+}
+
+function stringOrEmpty(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function trimmedOrEmpty(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+interface CoreHistoryFields {
+  event_id: string;
+  event_type: HistoryEventType;
+  occurred_at: number;
+}
+
+function parseCoreHistoryFields(raw: Record<string, unknown>): CoreHistoryFields | null {
+  if (typeof raw.event_id !== "string" || raw.event_id.length === 0) return null;
+  if (!isHistoryType(raw.event_type)) return null;
+  if (typeof raw.occurred_at !== "number" || !Number.isFinite(raw.occurred_at)) return null;
+  return {
+    event_id: raw.event_id,
+    event_type: raw.event_type,
+    occurred_at: raw.occurred_at,
+  };
+}
+
+function normalizeHistoryRow(
+  raw: unknown,
+  entityId: string,
+  feedName: string,
+): HistoryEventRow | null {
+  if (!isRecord(raw)) return null;
+  const core = parseCoreHistoryFields(raw);
+  if (!core) return null;
+  const placeId = stringOrEmpty(raw.place_id);
+  const sourceId = stringOrEmpty(raw.source_id);
+  const sourceName = stringOrEmpty(raw.source_name) || feedName;
+  const keyName = trimmedOrEmpty(raw.key_name);
+  return {
+    ...core,
+    feed_id: entityId,
+    feed_name: feedName,
+    source_key: placeId && sourceId ? `${entityId}:${placeId}:${sourceId}` : entityId,
+    source_name: sourceName,
+    ...(keyName ? { key_name: keyName } : {}),
+  };
 }
 
 /** Keep only the documented, privacy-safe response shape. */
 export function normalizeHistoryPage(value: unknown): HistoryPage {
   const page = isRecord(value) ? value : {};
-  const entityId = typeof page.entity_id === "string" ? page.entity_id : "";
-  const feedName = typeof page.source_name === "string" ? page.source_name : "";
+  const entityId = stringOrEmpty(page.entity_id);
+  const feedName = stringOrEmpty(page.source_name);
   const rawEvents = Array.isArray(page.events) ? page.events : [];
-  const events = rawEvents.flatMap((raw): HistoryEventRow[] => {
-    if (
-      !isRecord(raw)
-      || typeof raw.event_id !== "string"
-      || raw.event_id.length === 0
-      || !isHistoryType(raw.event_type)
-      || typeof raw.occurred_at !== "number"
-      || !Number.isFinite(raw.occurred_at)
-    ) {
-      return [];
-    }
-    const placeId = typeof raw.place_id === "string" ? raw.place_id : "";
-    const sourceId = typeof raw.source_id === "string" ? raw.source_id : "";
-    const sourceName = typeof raw.source_name === "string" && raw.source_name
-      ? raw.source_name
-      : feedName;
-    return [{
-      event_id: raw.event_id,
-      event_type: raw.event_type,
-      occurred_at: raw.occurred_at,
-      feed_id: entityId,
-      feed_name: feedName,
-      source_key: placeId && sourceId
-        ? `${entityId}:${placeId}:${sourceId}`
-        : entityId,
-      source_name: sourceName,
-    }];
-  });
+  const events: HistoryEventRow[] = [];
+  for (const raw of rawEvents) {
+    const row = normalizeHistoryRow(raw, entityId, feedName);
+    if (row) events.push(row);
+  }
   return {
     entity_id: entityId,
     source_name: feedName,

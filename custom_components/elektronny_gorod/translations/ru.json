@@ -243,8 +243,15 @@
           "event_type": {
             "state": {
               "call_accepted": "Вызов принят",
-              "call_missed": "Вызов пропущен"
+              "call_missed": "Вызов пропущен",
+              "key_activated": "Открытие ключом"
             }
+          },
+          "key_name": {
+            "name": "Ключ"
+          },
+          "key_service_id": {
+            "name": "Идентификатор ключа"
           }
         }
       },
@@ -254,8 +261,15 @@
           "event_type": {
             "state": {
               "call_accepted": "Вызов принят",
-              "call_missed": "Вызов пропущен"
+              "call_missed": "Вызов пропущен",
+              "key_activated": "Открытие ключом"
             }
+          },
+          "key_name": {
+            "name": "Ключ"
+          },
+          "key_service_id": {
+            "name": "Идентификатор ключа"
           }
         }
       },

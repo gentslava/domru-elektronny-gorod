@@ -32,6 +32,7 @@ from .const import (
     CONF_SUBSCRIBER_ID,
     DOMAIN,
     DOORBELL_CALL_WINDOW_FALLBACK_SEC,
+    EVENT_KEY_ACTIVATED,
     LOGGER,
     doorbell_signal,
 )
@@ -68,6 +69,9 @@ EVENT_ENDED = "ended"
 EVENT_CALL_ACCEPTED = "call_accepted"
 EVENT_CALL_MISSED = "call_missed"
 EVENT_MOTION = "motion"
+
+_RECENT_EVENT_ID_LIMIT = 128
+_SAFE_HISTORY_ATTRS = ("event_id", "occurred_at", "key_name", "key_service_id")
 
 # Авто-`ended`: оператор присылает `ended` только при «принят на другом
 # устройстве». На сброс у домофона / истечение времени ответа end-пуша нет —
@@ -126,51 +130,69 @@ def _migrate_single_place_account_history_entity(
         registry.async_update_entity(legacy_entity_id, new_unique_id=new_unique_id)
 
 
+def _sole_intercom_places(
+    by_ac: dict[tuple[Any, Any], dict[str, Any]],
+) -> set[str]:
+    """Return string place IDs that have exactly one deduplicated access control."""
+    counts: dict[str, int] = {}
+    for place_id, _ in by_ac:
+        pid = str(place_id)
+        counts[pid] = counts.get(pid, 0) + 1
+    return {pid for pid, count in counts.items() if count == 1}
+
+
+def _build_place_history_entities(
+    hass: HomeAssistant,
+    entry: ElektronnyGorodConfigEntry,
+    coordinator: ElektronnyGorodUpdateCoordinator,
+    by_ac: dict[tuple[Any, Any], dict[str, Any]],
+    entry_history_signal: str,
+) -> list[EventEntity]:
+    """Build per-place aggregate history entities when account identity exists."""
+    account_id = str(entry.data.get(CONF_ACCOUNT_ID) or "")
+    subscriber_id = str(entry.data.get(CONF_SUBSCRIBER_ID) or "")
+    if not (account_id and subscriber_id):
+        return []
+    place_ids = sorted({str(place_id) for place_id, _ in by_ac})
+    _migrate_single_place_account_history_entity(hass, account_id, subscriber_id, place_ids)
+    return [
+        ElektronnyGorodPlaceHistoryEvent(
+            coordinator, account_id, subscriber_id, place_id, entry_history_signal,
+            [lk for (pid, _), lk in by_ac.items() if str(pid) == place_id],
+        )
+        for place_id in place_ids
+    ]
+
+
 def _build_entry_event_entities(
     hass: HomeAssistant,
     entry: ElektronnyGorodConfigEntry,
     coordinator: ElektronnyGorodUpdateCoordinator,
-    by_ac: dict[tuple[str, str | int], dict[str, Any]],
+    by_ac: dict[tuple[Any, Any], dict[str, Any]],
     entry_history_signal: str,
 ) -> list[EventEntity]:
-    """Build place history, doorbell, and access history entities for an entry."""
-    entities: list[EventEntity] = []
-    account_id = str(entry.data.get(CONF_ACCOUNT_ID) or "")
-    subscriber_id = str(entry.data.get(CONF_SUBSCRIBER_ID) or "")
-    if account_id and subscriber_id:
-        place_ids = sorted({place_id for place_id, _ in by_ac})
-        _migrate_single_place_account_history_entity(
-            hass, account_id, subscriber_id, place_ids
-        )
-        entities.extend(
-            ElektronnyGorodPlaceHistoryEvent(
-                coordinator, account_id, subscriber_id, place_id, entry_history_signal,
-                [
-                    lock
-                    for (source_place_id, _), lock in by_ac.items()
-                    if source_place_id == place_id
-                ],
+    """Build place-history, doorbell, and per-intercom history entities."""
+    entities = _build_place_history_entities(
+        hass, entry, coordinator, by_ac, entry_history_signal
+    )
+    sole_places = _sole_intercom_places(by_ac)
+    for lock_info in by_ac.values():
+        place_id = str(lock_info["place_id"])
+        via_device = place_device_id(hass, entry.entry_id, place_id)
+        entities.append(
+            ElektronnyGorodDoorbellEvent(
+                coordinator, lock_info, via_device, entry_id=entry.entry_id
             )
-            for place_id in place_ids
         )
-    entities.extend(
-        ElektronnyGorodDoorbellEvent(
-            coordinator,
-            lock_info,
-            place_device_id(hass, entry.entry_id, str(lock_info["place_id"])),
-            entry_id=entry.entry_id,
+        entities.append(
+            ElektronnyGorodAccessHistoryEvent(
+                coordinator,
+                lock_info,
+                entry_history_signal,
+                via_device,
+                sole_intercom=place_id in sole_places,
+            )
         )
-        for lock_info in by_ac.values()
-    )
-    entities.extend(
-        ElektronnyGorodAccessHistoryEvent(
-            coordinator,
-            lock_info,
-            entry_history_signal,
-            place_device_id(hass, entry.entry_id, str(lock_info["place_id"])),
-        )
-        for lock_info in by_ac.values()
-    )
     return entities
 
 
@@ -216,27 +238,115 @@ async def async_setup_entry(
     async_add_cameras_as_discovered(entry, async_add_entities, _camera_history)
 
 
-class ElektronnyGorodPlaceHistoryEvent(
+class _HistoryEventEntity(
     CoordinatorEntity[ElektronnyGorodUpdateCoordinator], EventEntity
 ):
-    """Aggregate accepted/missed-call history for one configured place."""
+    """Shared dispatcher subscription for durable history EventEntities."""
 
     _attr_has_entity_name = True
+    _history_signal: str
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to sanitized durable-history events."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, self._history_signal, self._handle_history)
+        )
+
+    @callback
+    def _handle_history(self, payload: dict[str, Any]) -> None:
+        """Handle one history dispatcher payload in subclasses."""
+        raise NotImplementedError
+
+
+def _str_field(payload: dict[str, Any], key: str) -> str:
+    """Return stringified field value, preserving falsy ints like 0."""
+    value = payload.get(key)
+    return "" if value is None else str(value)
+
+
+class _AccessEventEntity(_HistoryEventEntity):
+    """Shared routing, dedup and safe attribute allowlist for call/key history."""
+
+    _attr_event_types = [EVENT_CALL_ACCEPTED, EVENT_CALL_MISSED, EVENT_KEY_ACTIVATED]
+
+    def __init__(
+        self,
+        coordinator: ElektronnyGorodUpdateCoordinator,
+        place_id: str | int,
+        history_dispatch_signal: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self._place_id = str(place_id)
+        self._history_signal = history_dispatch_signal
+        self._recent_event_ids: dict[str, None] = {}
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to history events and seed restored event_id for dedup."""
+        await super().async_added_to_hass()
+        if self.state_attributes:
+            self._record_event_id(self.state_attributes.get("event_id"))
+
+    def _record_event_id(self, event_id: object) -> bool:
+        """Record an event ID and return False if already seen recently."""
+        if event_id is None or event_id == "":
+            return True
+        key = str(event_id)
+        if key in self._recent_event_ids:
+            return False
+        self._recent_event_ids[key] = None
+        if len(self._recent_event_ids) > _RECENT_EVENT_ID_LIMIT:
+            keep = list(self._recent_event_ids)[_RECENT_EVENT_ID_LIMIT // 2 :]
+            self._recent_event_ids = dict.fromkeys(keep)
+        return True
+
+    def _resolve_history_extra(
+        self,
+        event_type: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Return extra attributes if payload targets this entity, else None."""
+        raise NotImplementedError
+
+    @callback
+    def _handle_history(self, payload: dict[str, Any]) -> None:
+        """Route one verified call or access-key event with safe attributes."""
+        event_type = payload.get("event_type")
+        if (
+            not isinstance(event_type, str)
+            or event_type not in self._attr_event_types
+            or _str_field(payload, "place_id") != self._place_id
+        ):
+            return
+        extra = self._resolve_history_extra(event_type, payload)
+        if extra is None or not self._record_event_id(payload.get("event_id")):
+            return
+        attributes = {
+            key: payload[key]
+            for key in _SAFE_HISTORY_ATTRS
+            if payload.get(key) is not None
+        }
+        attributes.update(extra)
+        self._trigger_event(event_type, attributes)
+        self.async_write_ha_state()
+
+
+class ElektronnyGorodPlaceHistoryEvent(_AccessEventEntity):
+    """Aggregate call and access-key history for one configured place."""
+
     _attr_translation_key = "account_history"
-    _attr_event_types = [EVENT_CALL_ACCEPTED, EVENT_CALL_MISSED]
 
     def __init__(
         self,
         coordinator: ElektronnyGorodUpdateCoordinator,
         account_id: str,
         subscriber_id: str,
-        place_id: str,
+        place_id: str | int,
         history_dispatch_signal: str,
         locks: list[dict[str, Any]],
     ) -> None:
-        super().__init__(coordinator)
-        self._place_id = place_id
-        self._history_signal = history_dispatch_signal
+        place_id_str = str(place_id)
+        super().__init__(coordinator, place_id_str, history_dispatch_signal)
         self._sources = {
             (str(lock["place_id"]), str(lock["access_control_id"])): str(
                 lock.get("name") or lock["access_control_id"]
@@ -246,67 +356,41 @@ class ElektronnyGorodPlaceHistoryEvent(
         self._attr_unique_id = place_history_unique_id(
             account_id,
             subscriber_id,
-            place_id,
+            place_id_str,
         )
-        self.entity_id = _place_history_entity_id(account_id, place_id)
+        self.entity_id = _place_history_entity_id(account_id, place_id_str)
         self._attr_device_info = DeviceInfo(
-            identifiers={place_identifier(place_id)},
-            name=place_display_name(coordinator.data, place_id),
-            manufacturer=place_manufacturer(coordinator.data, place_id),
+            identifiers={place_identifier(place_id_str)},
+            name=place_display_name(coordinator.data, place_id_str),
+            manufacturer=place_manufacturer(coordinator.data, place_id_str),
             model="Place",
         )
 
-    async def async_added_to_hass(self) -> None:
-        """Subscribe to sanitized durable-history events."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                self._history_signal,
-                self._handle_history,
-            )
-        )
-
-    @callback
-    def _handle_history(self, payload: dict[str, Any]) -> None:
-        """Route one verified account event and retain safe source metadata."""
-        event_type = payload.get("event_type")
-        source_key = (
-            str(payload.get("place_id") or ""),
-            str(payload.get("source_id") or ""),
-        )
-        source_name = self._sources.get(source_key)
-        if (
-            event_type not in self._attr_event_types
-            or payload.get("source_type") != "accessControl"
-            or source_key[0] != self._place_id
-            or source_name is None
-        ):
-            return
-        attributes = {
-            key: payload[key]
-            for key in ("event_id", "occurred_at")
-            if key in payload
-        }
-        attributes.update(
-            {
-                "place_id": source_key[0],
-                "source_id": source_key[1],
+    def _resolve_history_extra(
+        self,
+        event_type: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Accept known access-control events and place-scoped key activations."""
+        if payload.get("source_type") == "accessControl":
+            source_id = _str_field(payload, "source_id")
+            source_name = self._sources.get((self._place_id, source_id))
+            if source_name is None:
+                return None
+            return {
+                "place_id": self._place_id,
+                "source_id": source_id,
                 "source_name": source_name,
             }
-        )
-        self._trigger_event(event_type, attributes)
-        self.async_write_ha_state()
+        if event_type == EVENT_KEY_ACTIVATED:
+            return {"place_id": self._place_id}
+        return None
 
 
-class ElektronnyGorodAccessHistoryEvent(
-    CoordinatorEntity[ElektronnyGorodUpdateCoordinator], EventEntity
-):
-    """Durable accepted/missed-call history for one access control."""
+class ElektronnyGorodAccessHistoryEvent(_AccessEventEntity):
+    """Durable call and access-key history for one access control."""
 
-    _attr_has_entity_name = True
     _attr_translation_key = "access_history"
-    _attr_event_types = [EVENT_CALL_ACCEPTED, EVENT_CALL_MISSED]
 
     def __init__(
         self,
@@ -314,13 +398,14 @@ class ElektronnyGorodAccessHistoryEvent(
         lock_info: dict[str, Any],
         history_dispatch_signal: str,
         via_device_id: str | None = None,
+        *,
+        sole_intercom: bool = False,
     ) -> None:
-        super().__init__(coordinator)
         place_id = str(lock_info["place_id"])
         access_control_id = str(lock_info["access_control_id"])
-        self._place_id = place_id
+        super().__init__(coordinator, place_id, history_dispatch_signal)
         self._access_control_id = access_control_id
-        self._history_signal = history_dispatch_signal
+        self._sole_intercom = sole_intercom
         entrance_id = lock_info.get("entrance_id")
         self._attr_unique_id = access_history_unique_id(place_id, access_control_id)
         self._attr_device_info = intercom_device_info(
@@ -332,43 +417,31 @@ class ElektronnyGorodAccessHistoryEvent(
             via_device_id,
         )
 
-    async def async_added_to_hass(self) -> None:
-        """Subscribe to sanitized durable-history events."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                self._history_signal,
-                self._handle_history,
-            )
-        )
+    def _is_sole_intercom(self) -> bool:
+        """Return whether this entity is currently the only intercom at its place."""
+        locks = (self.coordinator.data or {}).get("locks")
+        if locks is None:
+            return self._sole_intercom
+        return self._place_id in _sole_intercom_places(dedupe_access_controls(locks))
 
-    @callback
-    def _handle_history(self, payload: dict[str, Any]) -> None:
-        """Route one verified access-control event to this entity."""
-        event_type = payload.get("event_type")
-        if (
-            event_type not in self._attr_event_types
-            or payload.get("source_type") != "accessControl"
-            or str(payload.get("place_id")) != self._place_id
-            or str(payload.get("source_id")) != self._access_control_id
-        ):
-            return
-        attributes = {
-            key: payload[key]
-            for key in ("event_id", "occurred_at")
-            if key in payload
-        }
-        self._trigger_event(event_type, attributes)
-        self.async_write_ha_state()
+    def _resolve_history_extra(
+        self,
+        event_type: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Accept matching access-control events and sole-intercom key events."""
+        if payload.get("source_type") == "accessControl":
+            if _str_field(payload, "source_id") == self._access_control_id:
+                return {}
+            return None
+        if event_type == EVENT_KEY_ACTIVATED and self._is_sole_intercom():
+            return {}
+        return None
 
 
-class ElektronnyGorodCameraHistoryEvent(
-    CoordinatorEntity[ElektronnyGorodUpdateCoordinator], EventEntity
-):
+class ElektronnyGorodCameraHistoryEvent(_HistoryEventEntity):
     """Durable verified motion history for one forpost camera."""
 
-    _attr_has_entity_name = True
     _attr_translation_key = "camera_history"
     _attr_device_class = EventDeviceClass.MOTION
     _attr_event_types = [EVENT_MOTION]
@@ -411,17 +484,6 @@ class ElektronnyGorodCameraHistoryEvent(
                 model=model,
                 suggested_area=area,
             )
-
-    async def async_added_to_hass(self) -> None:
-        """Subscribe to sanitized durable-history events."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                self._history_signal,
-                self._handle_history,
-            )
-        )
 
     @callback
     def _handle_history(self, payload: dict[str, Any]) -> None:

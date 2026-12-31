@@ -249,8 +249,15 @@
           "event_type": {
             "state": {
               "call_accepted": "Call accepted",
-              "call_missed": "Call missed"
+              "call_missed": "Call missed",
+              "key_activated": "Opened with key"
             }
+          },
+          "key_name": {
+            "name": "Key"
+          },
+          "key_service_id": {
+            "name": "Key ID"
           }
         }
       },
@@ -260,8 +267,15 @@
           "event_type": {
             "state": {
               "call_accepted": "Call accepted",
-              "call_missed": "Call missed"
+              "call_missed": "Call missed",
+              "key_activated": "Opened with key"
             }
+          },
+          "key_name": {
+            "name": "Key"
+          },
+          "key_service_id": {
+            "name": "Key ID"
           }
         }
       },

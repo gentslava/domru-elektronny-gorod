@@ -100,6 +100,10 @@ CALL_STATE_ACTIVE: Final = "active"
 CALL_STATE_ENDED: Final = "ended"
 CALL_STATE_ERROR: Final = "error"
 
+# Shared HA event_type for access-key door opening events (#167):
+# access_keys.py / fcm.py / history.py / event.py / history_ws.py.
+EVENT_KEY_ACTIVATED: Final = "key_activated"
+
 # Persisted FCM-credentials (firebase-messaging) — в entry.data, чтобы FCM-токен
 # был стабилен между рестартами (как access_token/refresh_token).
 CONF_FCM_CREDENTIALS: Final = "fcm_credentials"
